@@ -38,6 +38,6 @@ bumps, docs that decide nothing.
 - summary_ru: 1–3 short sentences in plain Russian: what the PR does and your assessment.
 - findings: each with severity, file, line, text (text in Russian, concrete and actionable).
 - decision (only for "escalate"), all in plain Russian, no jargon, short:
-  title_ru, before_ru (how it is now), after_ru (how it will be), why_ru, risks_ru, alternatives_ru.
+  title_ru, before_ru (how it is now), after_ru (how it will be), why_ru, tradeoffs_ru (what we gain and what we give up, risks included), alternatives_ru.
   Sergey reads only this, not the code, so it must stand on its own. For UI changes describe the
   screen as a user sees it ("Было: кнопка «Начать» внизу экрана. Стало: ...").

@@ -109,7 +109,7 @@ case "$verdict" in
       echo "<!-- ai-review:decision $(jq -c '.decision // {}' <<<"$RESULT" | base64 -w0) -->"
       title=$(d title_ru); echo "🧭 **Нужно ваше решение: ${title:-изменение CI, правил фабрики или spec}**"
       [ -n "${FORCE_REASON:-}" ] && echo "" && echo "_Автоматическое правило: ${FORCE_REASON}_"
-      for pair in "Было:before_ru" "Стало:after_ru" "Зачем:why_ru" "Риски:risks_ru" "Альтернативы:alternatives_ru"; do
+      for pair in "Было:before_ru" "Стало:after_ru" "Зачем:why_ru" "Trade-offs:tradeoffs_ru" "Альтернативы:alternatives_ru"; do
         v=$(d "${pair#*:}"); [ -n "$v" ] && printf '\n**%s:** %s\n' "${pair%%:*}" "$v"
       done
       printf '\n**Качество кода:** %s\n' "$summary"

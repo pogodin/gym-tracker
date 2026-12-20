@@ -115,7 +115,7 @@ jobs:
             --add-dir pr-head
             --append-system-prompt-file .github/ai-review/reviewer-prompt.md
             --allowedTools "Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*)"
-            --json-schema '{"type":"object","required":["verdict","summary_ru","findings"],"properties":{"verdict":{"enum":["approve","changes","escalate"]},"summary_ru":{"type":"string"},"findings":{"type":"array","items":{"type":"object","required":["severity","text"],"properties":{"severity":{"enum":["blocker","major","minor"]},"file":{"type":"string"},"line":{"type":"integer"},"text":{"type":"string"}}}},"decision":{"type":"object","properties":{"kind":{"enum":["architecture","ui","spec","cost","security","factory-rules","dispute","other"]},"title_ru":{"type":"string"},"before_ru":{"type":"string"},"after_ru":{"type":"string"},"why_ru":{"type":"string"},"risks_ru":{"type":"string"},"alternatives_ru":{"type":"string"}}}}}'
+            --json-schema '{"type":"object","required":["verdict","summary_ru","findings"],"properties":{"verdict":{"enum":["approve","changes","escalate"]},"summary_ru":{"type":"string"},"findings":{"type":"array","items":{"type":"object","required":["severity","text"],"properties":{"severity":{"enum":["blocker","major","minor"]},"file":{"type":"string"},"line":{"type":"integer"},"text":{"type":"string"}}}},"decision":{"type":"object","properties":{"kind":{"enum":["architecture","ui","spec","cost","security","factory-rules","dispute","other"]},"title_ru":{"type":"string"},"before_ru":{"type":"string"},"after_ru":{"type":"string"},"why_ru":{"type":"string"},"tradeoffs_ru":{"type":"string"},"alternatives_ru":{"type":"string"}}}}}'
 
       - name: Act on the verdict
         env:
