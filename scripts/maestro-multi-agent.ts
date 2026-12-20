@@ -1,5 +1,5 @@
 #!/usr/bin/env npx tsx
-import { execSync, spawn } from 'child_process';
+import { spawn } from 'child_process';
 import chalk from 'chalk';
 
 /**
@@ -24,7 +24,7 @@ const APP_PATHS = {
     ios: 'ios/App/DerivedData/Build/Products/Debug-iphonesimulator/App.app',
 };
 
-async function runMastroCloud(config: any) {
+async function runMastroCloud(config: { platform: string; [key: string]: unknown }) {
     const isAndroid = config.platform === 'android';
     const appFile = isAndroid ? APP_PATHS.android : APP_PATHS.ios;
     const versionFlag = isAndroid ? `--android-api-level=${config.apiLevel}` : `--device-os=${config.version}`;
@@ -85,7 +85,7 @@ async function main() {
         // For this demo, we assume the user has built them already or we run build scripts
         // execSync('npm run build:e2e:android', { stdio: 'inherit' });
         console.log(chalk.gray('Assuming apps are already built via build:e2e:android/ios...'));
-    } catch (err) {
+    } catch {
         console.error(chalk.red('Build failed. Make sure your local environment is set up.'));
         process.exit(1);
     }

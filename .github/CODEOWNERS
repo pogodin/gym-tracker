@@ -1,0 +1,3 @@
+# The spec and CI define what "correct" means; Sergey owns them.
+/spec/ @pogodin
+/.github/ @pogodin

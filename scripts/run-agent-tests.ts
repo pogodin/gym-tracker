@@ -19,7 +19,6 @@
 import { join } from 'path';
 import { existsSync } from 'fs';
 import { runOrchestrator, loadConfig } from '../e2e/agents/orchestrator.js';
-import type { AgentConfig } from '../e2e/lib/types.js';
 
 interface CLIArgs {
   scenario?: string;
