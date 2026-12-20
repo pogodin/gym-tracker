@@ -1,0 +1,144 @@
+name: ai-review
+# Independent AI reviewer + auto-merge (decision 0004, policy: factory/review-policy.md).
+#
+# The agent that wrote a PR never merges it. This workflow runs a separate Claude
+# session that reviews the PR and returns one verdict:
+#   approve  -> wait for the other checks, then squash-merge. No human involved.
+#   changes  -> comment with findings; the author agent fixes and pushes; review runs again.
+#   escalate -> the change needs Sergey (architecture, UI, spec, cost, factory rules).
+#               A plain-language "before / after" goes on the PR and the dashboard.
+#               Sergey approves -> label decision:approved -> this workflow merges.
+#
+# pull_request_target runs THIS FILE FROM main, never the PR's copy, so a PR cannot
+# weaken its own reviewer. The PR's code is checked out into pr-head/ for reading only;
+# nothing from it is executed here.
+#
+# Keep this file identical in pogodin/dim-forge and pogodin/gym-tracker
+# (source of truth: dim-forge). Repo-specific bits live in env below and in
+# .github/ai-review/reviewer-prompt.md.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+
+concurrency:
+  # Unrelated label events get their own group, so they never cancel a running review.
+  group: ai-review-${{ github.event.pull_request.number }}-${{ github.event.action == 'labeled' && github.event.label.name || 'review' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write        # merge
+  pull-requests: write   # comments, labels, merge
+  issues: write          # labels
+  statuses: write        # ai-review commit status on the PR head
+  checks: read           # wait for CI
+  actions: write         # dispatch post-merge workflows
+  id-token: write        # required by claude-code-action
+
+env:
+  OWNER_LOGIN: pogodin                    # only PRs from this account's branches are handled
+  REVIEW_MODEL: claude-sonnet-5-5         # different model from the authors: two opinions, not one
+  MAX_REVIEW_ROUNDS: '3'                  # after this many "changes" rounds, Sergey settles it
+  # Paths that always need Sergey, whatever the AI says (regex on changed file paths).
+  ALWAYS_ESCALATE: '^(\.github/|factory/review-policy\.md|factory/pipeline\.yaml|factory/gates\.md|spec/)'
+  # Workflows to dispatch after a merge (merges made with GITHUB_TOKEN do not fire push events).
+  # Format: "workflow-file:path-regex" separated by spaces.
+  POST_MERGE_DISPATCH: ''
+
+jobs:
+  review:
+    if: >-
+      github.event.action != 'labeled' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'pogodin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Mark review pending
+        run: |
+          gh api -X POST repos/$REPO/statuses/$HEAD_SHA -f state=pending -f context=ai-review \
+            -f description="AI review in progress" >/dev/null
+          # A new push invalidates an earlier human approval.
+          if [ "${{ github.event.action }}" = "synchronize" ]; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/decision:approved" >/dev/null 2>&1 || true
+          fi
+
+      - name: Check out main (trusted)
+        uses: actions/checkout@v4
+
+      - name: Check out the PR (read-only, never executed)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr-head
+          persist-credentials: false
+
+      - name: Deterministic pre-checks
+        id: pre
+        run: |
+          files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          forced=$(grep -E "$ALWAYS_ESCALATE" <<<"$files" || true)
+          gate=$(gh api repos/$REPO/issues/$PR/labels --jq '[.[].name|select(startswith("gate:"))]|join(",")')
+          reason=""
+          [ -n "$forced" ] && reason="Protected files changed: $(echo $forced | tr '\n' ' ')"
+          [ -n "$gate" ] && reason="${reason:+$reason; }Gate label: $gate"
+          rounds=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq '[.[]|select(.body|contains("<!-- ai-review:changes -->"))]|length')
+          echo "force_reason=$reason" >> "$GITHUB_OUTPUT"
+          echo "rounds=$rounds" >> "$GITHUB_OUTPUT"
+          echo "Forced escalation: ${reason:-none}; earlier change rounds: $rounds"
+
+      - name: AI review
+        id: ai
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            You are the independent reviewer of pull request #${{ github.event.pull_request.number }}
+            in ${{ github.repository }}. Another AI agent wrote it; you did not.
+            The PR's files are in ./pr-head (read them there). The current directory is main.
+            Get the diff with: gh pr diff ${{ github.event.pull_request.number }}
+            Get the description with: gh pr view ${{ github.event.pull_request.number }}
+            This is review round ${{ steps.pre.outputs.rounds }} (0 = first).
+            Deterministic checks say: "${{ steps.pre.outputs.force_reason || 'nothing forced' }}".
+
+            Follow the review policy in your system prompt exactly, then return the JSON verdict.
+          claude_args: |
+            --model ${{ env.REVIEW_MODEL }}
+            --add-dir pr-head
+            --append-system-prompt-file .github/ai-review/reviewer-prompt.md
+            --allowedTools "Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --json-schema '{"type":"object","required":["verdict","summary_ru","findings"],"properties":{"verdict":{"enum":["approve","changes","escalate"]},"summary_ru":{"type":"string"},"findings":{"type":"array","items":{"type":"object","required":["severity","text"],"properties":{"severity":{"enum":["blocker","major","minor"]},"file":{"type":"string"},"line":{"type":"integer"},"text":{"type":"string"}}}},"decision":{"type":"object","properties":{"kind":{"enum":["architecture","ui","spec","cost","security","factory-rules","dispute","other"]},"title_ru":{"type":"string"},"before_ru":{"type":"string"},"after_ru":{"type":"string"},"why_ru":{"type":"string"},"risks_ru":{"type":"string"},"alternatives_ru":{"type":"string"}}}}}'
+
+      - name: Act on the verdict
+        env:
+          RESULT: ${{ steps.ai.outputs.structured_output }}
+          FORCE_REASON: ${{ steps.pre.outputs.force_reason }}
+          ROUNDS: ${{ steps.pre.outputs.rounds }}
+          MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN || github.token }}
+        run: bash .github/ai-review/act.sh review
+
+  approved:
+    # Sergey's approval of an escalated PR (dashboard button or the label on GitHub).
+    if: >-
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'decision:approved' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN || github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash .github/ai-review/act.sh approved

@@ -24,3 +24,5 @@ npm run build:android / build:ios   # native builds via Capacitor
 ```
 
 CI (`.github/workflows/ci.yml`) runs lint, unit tests and build on every PR, plus `spec-guard`.
+
+PRs merge by themselves: an independent AI reviewer (`.github/workflows/ai-review.yml`) squash-merges on approval and green CI, and escalates architecture, UI and spec changes to Sergey. Policy: [dim-forge review policy](https://github.com/pogodin/dim-forge/blob/main/factory/review-policy.md).
