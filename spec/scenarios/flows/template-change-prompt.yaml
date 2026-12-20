@@ -1,0 +1,19 @@
+# WR-12: adding an exercise mid-workout asks whether to update the template.
+appId: com.gymtracker.app
+tags: [workout, templates]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Pull Day", EX1: "Deadlift", EX2: "Row" } }
+- tapOn: { id: "template-start-Pull Day" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Curl"
+- tapOn: "Dumbbell / machine"
+- tapOn: { id: "finish-workout" }
+- assertVisible: "Update template?"
+- assertVisible: "Update template"
+- assertVisible: "Save as new template"
+- assertVisible: "Only this time"
+- tapOn: "Update template"
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "template-item-Pull Day" }
+- assertVisible: "Curl"

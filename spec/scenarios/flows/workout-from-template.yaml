@@ -1,0 +1,24 @@
+# WR-9, WR-10, WR-13, WR-19: log a workout from a template; second workout shows previous values.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Overhead Press" } }
+- tapOn: { id: "template-start-Push Day" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- tapOn: { id: "set-0-0-done" }
+- assertVisible: { id: "rest-timer" }            # WR-13
+- assertVisible: { id: "rest-timer-value", text: "2:5.*" }
+- tapOn: { id: "finish-workout" }
+- assertVisible: { id: "journal-item-0" }        # WR-19 saved
+- assertVisible: "Push Day"
+# Second workout: previous values shown (WR-1, WR-9)
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "template-start-Push Day" }
+- assertVisible: { id: "set-0-0-previous", text: "135 × 8" }
+- tapOn: { id: "cancel-workout" }
+- tapOn: "Yes, cancel"

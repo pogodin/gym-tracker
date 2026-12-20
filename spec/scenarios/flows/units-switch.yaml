@@ -1,0 +1,19 @@
+# AC-3: lb by default; switching to kg converts past data without re-entry.
+appId: com.gymtracker.app
+tags: [settings]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Push Day" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- assertVisible: "lb"
+- tapOn: { id: "set-0-0-done" }
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "profile" }
+- tapOn: { id: "settings-units" }
+- tapOn: "kg"
+- back
+- tapOn: { id: "journal-item-0" }
+- assertVisible: "61.2 kg"

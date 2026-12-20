@@ -1,0 +1,26 @@
+# WR-16, AI-2, AI-8: ask the assistant to remove the rest timer; it applies at once; undo and reset bring it back.
+# Runs with AI_MODE=recorded on the dev Worker.
+appId: com.gymtracker.app
+tags: [ai]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Push Day" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-done" }
+- assertVisible: { id: "rest-timer" }
+- tapOn: { id: "assistant-open" }
+- tapOn: { id: "assistant-input" }
+- inputText: "remove the rest timer"
+- tapOn: { id: "assistant-send" }
+- extendedWaitUntil: { visible: { id: "assistant-reply" }, timeout: 15000 }
+- back
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-1-done" }
+- assertNotVisible: { id: "rest-timer" }         # AI-2 applied immediately
+- tapOn: { id: "assistant-open" }
+- tapOn: { id: "layout-undo" }
+- back
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-2-done" }
+- assertVisible: { id: "rest-timer" }            # AI-8 undo

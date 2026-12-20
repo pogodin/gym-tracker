@@ -1,0 +1,14 @@
+# Shared sub-flow: create template ${NAME} with exercises ${EX1} and ${EX2}.
+appId: com.gymtracker.app
+---
+- tapOn: { id: "start-workout" }
+- tapOn: "New template"
+- tapOn: { id: "template-name-input" }
+- inputText: ${NAME}
+- tapOn: { id: "add-exercise" }
+- inputText: ${EX1}
+- tapOn: "Barbell"
+- tapOn: { id: "add-exercise" }
+- inputText: ${EX2}
+- tapOn: "Barbell"
+- tapOn: "Save"
