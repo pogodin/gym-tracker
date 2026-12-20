@@ -19,7 +19,9 @@
     "build:e2e:ios": "npm run build && npx cap sync ios && rm -rf ios/App/DerivedData && xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath ios/App/DerivedData",
     "test:e2e:cloud:android": "npm run build:e2e:android && maestro cloud --app-file=android/app/build/outputs/apk/debug/app-debug.apk e2e/maestro/",
     "test:e2e:cloud:ios": "npm run build:e2e:ios && maestro cloud --app-file=ios/App/DerivedData/Build/Products/Debug-iphonesimulator/App.app e2e/maestro/",
-    "test:e2e:cloud:multi": "npx tsx scripts/maestro-multi-agent.ts"
+    "test:e2e:cloud:multi": "npx tsx scripts/maestro-multi-agent.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^7.0.3",
@@ -59,6 +61,7 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^5.4.21",
+    "vitest": "^3.2.7",
     "yaml": "^2.3.0"
   }
 }

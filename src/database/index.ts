@@ -75,7 +75,7 @@ export async function initDatabase(): Promise<void> {
     await customElements.whenDefined('jeep-sqlite');
 
     // Wait for the component to be ready
-    await (jeepEl as any).componentOnReady();
+    await (jeepEl as HTMLElement & { componentOnReady: () => Promise<unknown> }).componentOnReady();
 
     sqlite = new SQLiteConnection(CapacitorSQLite);
     await sqlite.initWebStore();
