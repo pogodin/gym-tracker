@@ -4,7 +4,7 @@ Protected, like the rest of `spec/` (changes only via `gate:spec`). Builders are
 
 Two kinds:
 - **`rules/*.json`: tests-as-data** for business rules. Each file names its rule ID and lists input → expected cases. A Vitest suite in `src/domain/` must load every file here and run every case; CI fails if a file has no runner.
-- **`flows/*.yaml`: Maestro end-to-end flows**, run on an Android emulator and an iOS simulator for PRs to `master`. The app runs signed out (anonymous) against the dev Worker with `AI_MODE=recorded` (recorded model answers, no live LLM), so runs are repeatable.
+- **`flows/*.yaml`: Maestro end-to-end flows**, run on an Android emulator and an iOS simulator for PRs to `main`. The app runs signed out (anonymous) against the dev Worker with `AI_MODE=recorded` (recorded model answers, no live LLM), so runs are repeatable.
 
 Sync across devices (AC-2) and migrations are checked by Worker and data-layer tests (two simulated devices; fixture DBs), not by Maestro; Sergey checks AC-2 on his two phones at Gate 3.
 
@@ -17,7 +17,7 @@ Every interactive block exposes stable ids. Indexes are 0-based positions on the
 | `start-workout` | central "+" button |
 | `template-item-{name}`, `template-start-{name}`, `template-menu-{name}` | template row, its start button, its menu |
 | `exercise-{i}` / `exercise-{i}-name` | exercise card / its title |
-| `set-{i}-{j}-weight`, `set-{i}-{j}-reps`, `set-{i}-{j}-done`, `set-{i}-{j}-previous` | set row fields |
+| `set-{i}-{j}-weight`, `set-{i}-{j}-reps`, `set-{i}-{j}-done`, `set-{i}-{j}-previous`, `set-{i}-{j}-plates` | set row fields |
 | `add-set-{i}`, `add-exercise`, `add-warmup-{i}` | add buttons |
 | `rest-timer`, `rest-timer-plus`, `rest-timer-minus`, `rest-timer-value` | rest timer block |
 | `plate-calculator`, `plate-calculator-per-side` | plate calculator sheet |
