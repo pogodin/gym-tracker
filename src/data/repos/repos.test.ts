@@ -282,3 +282,36 @@ describe('progress (PR) and settings (AC)', () => {
     expect(rows.map((r) => r.entity)).toEqual(['exercise', 'template', 'template_version']);
   });
 });
+
+describe('export / import (AC-5)', () => {
+  it('round-trips all data into a fresh install', async () => {
+    const a = await testContext();
+    const id = await pushDay(a);
+    await logOneWorkout(a, id);
+    const { exportAll, importAll } = await import('./exportImport');
+    const file = JSON.stringify(await exportAll(a));
+    const b = await testContext();
+    await importAll(b, file);
+    expect((await listJournal(b)).map((j) => [j.templateName, j.setCount])).toEqual([['Push Day', 1]]);
+    expect((await listTemplates(b)).map((t) => t.exercises.length)).toEqual([2]);
+  });
+
+  it('imports the pre-spec app export (weights in lb)', async () => {
+    const ctx = await testContext();
+    const { importAll } = await import('./exportImport');
+    await importAll(ctx, JSON.stringify({
+      version: 1, exportedAt: 0,
+      templates: [{ id: 1, name: 'Day A', createdAt: 0, updatedAt: 0, exercises: [{ id: 1, name: 'Squat', orderIndex: 0 }] }],
+      sessions: [{ id: 1, templateId: 1, startedAt: 1000, completedAt: 2000, exercises: [{ id: 1, name: 'Squat', orderIndex: 0, sets: [{ id: 1, setNumber: 1, weight: 135, reps: 5, completed: true }] }] }],
+    }));
+    const [j] = await listJournal(ctx);
+    const w = await loadWorkout(ctx.db, j.id);
+    expect([j.templateName, w.exercises[0].sets[0].weightG]).toEqual(['Day A', 61235]);
+  });
+
+  it('rejects other files and changes nothing', async () => {
+    const ctx = await testContext();
+    const { importAll } = await import('./exportImport');
+    await expect(importAll(ctx, '{"hello":1}')).rejects.toThrow('not a Gym Tracker export');
+  });
+});

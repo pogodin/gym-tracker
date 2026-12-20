@@ -20,9 +20,13 @@ export default defineConfig([
       globals: globals.browser,
     },
     rules: {
-      // TODO(factory): two components sync props into local state in an effect.
-      // Kept as a warning until those components are reworked under the spec.
+      // NumberField keeps typed text local while focused and re-syncs from props otherwise.
       'react-hooks/set-state-in-effect': 'warn',
     },
+  },
+  {
+    // Provider + hooks modules: fast refresh boundaries don't matter here.
+    files: ['src/features/**/*.{ts,tsx}'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
 ])

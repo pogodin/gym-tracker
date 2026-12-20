@@ -1,59 +1,43 @@
-// Pure business rules for workouts. No React, no database: unit-tested in
-// workoutRules.test.ts. Rule IDs (WR-n) will be linked to spec/ once it exists.
-import type {
-  DayTemplateWithExercises,
-  SessionExerciseWithSets,
-  SessionSet,
-  WorkoutSessionWithExercises,
-} from '../types';
+// WR-1..WR-5 for the v2 model (pure).
+import type { WorkoutSet } from './model';
 
-export interface PlannedSet {
-  setNumber: number;
-  weight: number | null;
-  reps: number | null;
-}
-
-export interface PlannedExercise {
-  name: string;
-  orderIndex: number;
-  sets: PlannedSet[];
-}
+export interface PlannedSet { setNumber: number; weightG: number | null; reps: number | null; durationS: number | null }
+export interface PlannedExercise { exerciseId: string; sets: PlannedSet[] }
 
 /**
- * WR-1: A new workout copies exercises and sets (weight, reps, set number) from the
- * last completed session of the same template.
- * WR-2: With no usable last session, it takes the template's exercises with no sets.
- * WR-3: With neither, the workout starts empty.
+ * WR-1: exercises and sets come from the last completed workout of the template.
+ * WR-2: with no previous workout, the template's exercises with no sets. WR-3: with neither, empty.
+ * The exercise list follows the template's current version (so "Update template" / "Only this time"
+ * from WR-12 are honoured); for each exercise, sets are copied from the last workout. Warm-up sets
+ * are not copied (they are regenerated from the working weight, WR-17).
  */
-export function planNewSession(
-  lastCompleted: WorkoutSessionWithExercises | null | undefined,
-  template: DayTemplateWithExercises | null | undefined,
+export function planWorkout(
+  templateExerciseIds: string[] | null,
+  last: { exerciseId: string; sets: WorkoutSet[] }[] | null,
 ): PlannedExercise[] {
-  if (lastCompleted && lastCompleted.exercises.length > 0) {
-    return lastCompleted.exercises.map((e) => ({
-      name: e.name,
-      orderIndex: e.orderIndex,
-      sets: e.sets.map((s) => ({ setNumber: s.setNumber, weight: s.weight, reps: s.reps })),
-    }));
-  }
-  if (template && template.exercises.length > 0) {
-    return template.exercises.map((e) => ({ name: e.name, orderIndex: e.orderIndex, sets: [] }));
-  }
-  return [];
+  const copySets = (sets: WorkoutSet[]): PlannedSet[] =>
+    sets.filter((s) => !s.isWarmup).map((s) => ({ setNumber: s.setNumber, weightG: s.weightG, reps: s.reps, durationS: s.durationS }));
+  const lastById = new Map((last ?? []).map((e) => [e.exerciseId, e.sets]));
+  const ids = templateExerciseIds ?? (last ?? []).map((e) => e.exerciseId);
+  return ids.map((exerciseId) => ({ exerciseId, sets: copySets(lastById.get(exerciseId) ?? []) }));
 }
 
-/** WR-4: A new set is pre-filled with the weight of the exercise's last set; an explicit weight wins. */
-export function initialWeightForNewSet(sets: SessionSet[], explicit?: number | null): number | null {
+/** WR-4: weight of the exercise's last working set; an explicit weight wins. */
+export function weightForNewSet(sets: WorkoutSet[], explicit?: number | null): number | null {
   if (explicit !== undefined && explicit !== null) return explicit;
-  return sets.length > 0 ? sets[sets.length - 1].weight : null;
+  const working = sets.filter((s) => !s.isWarmup);
+  return working.length ? working[working.length - 1].weightG : null;
 }
 
-/** WR-5: Set numbers continue from the highest existing number (gaps after deletes are kept). */
-export function nextSetNumber(sets: Pick<SessionSet, 'setNumber'>[]): number {
-  return sets.reduce((max, s) => Math.max(max, s.setNumber), 0) + 1;
+/** WR-5: working set numbers continue from the highest existing number. */
+export function nextWorkingSetNumber(sets: Pick<WorkoutSet, 'setNumber' | 'isWarmup'>[]): number {
+  return sets.filter((s) => !s.isWarmup).reduce((max, s) => Math.max(max, s.setNumber), 0) + 1;
 }
 
-/** WR-6: After a reorder, order indexes are 0..n-1 in the new display order. */
-export function reindexExercises<T extends Pick<SessionExerciseWithSets, 'orderIndex'>>(exercises: T[]): T[] {
-  return exercises.map((e, index) => ({ ...e, orderIndex: index }));
+/** WR-12: exercises added to or removed from the template during the workout. */
+export function templateDiff(templateExerciseIds: string[], workoutExerciseIds: string[]) {
+  return {
+    added: workoutExerciseIds.filter((id) => !templateExerciseIds.includes(id)),
+    removed: templateExerciseIds.filter((id) => !workoutExerciseIds.includes(id)),
+  };
 }

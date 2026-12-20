@@ -1,75 +1,73 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { initDatabase } from './database';
-import HomePage from './pages/HomePage';
-import TemplatePage from './pages/TemplatePage';
-import WorkoutPage from './pages/WorkoutPage';
-import HistoryPage from './pages/HistoryPage';
-import SessionHistoryPage from './pages/SessionHistoryPage';
-import SettingsPage from './pages/SettingsPage';
+import { useEffect } from 'react';
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { DataProvider, useSettings } from './features/data';
+import { wireBackButton } from './platform/lifecycle';
+import { Shell } from './ui/screens/Shell';
+import { Journal } from './ui/screens/Journal';
+import { Analytics, ExerciseHistory } from './ui/screens/Analytics';
+import { Start } from './ui/screens/Start';
+import { TemplateDetail, TemplateEdit, TemplateVersions } from './ui/screens/Templates';
+import { Workout } from './ui/screens/Workout';
+import { WorkoutDetail, WorkoutVersions } from './ui/screens/History';
+import { Profile, Trash } from './ui/screens/Profile';
+import { AssistantPanel, } from './ui/screens/Assistant';
+import { useAssistantStore } from './features/assistant';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60, // 1 minute
-      retry: 1,
-    },
-  },
-});
-
-function App() {
-  const [dbReady, setDbReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
+/** AC-4: light, dark, or follow the phone. */
+function ThemeSync() {
+  const { theme } = useSettings();
   useEffect(() => {
-    initDatabase()
-      .then(() => setDbReady(true))
-      .catch((err) => {
-        console.error('Database initialization failed:', err);
-        setError(err.message);
-      });
-  }, []);
-
-  if (error) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-        <div className="bg-white rounded-lg shadow-lg p-6 max-w-md">
-          <h1 className="text-xl font-bold text-red-600 mb-2">Database Error</h1>
-          <p className="text-gray-600">{error}</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!dbReady) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <div className="min-h-screen bg-gray-100">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/template/:id" element={<TemplatePage />} />
-            <Route path="/template/new" element={<TemplatePage />} />
-            <Route path="/workout/:templateId" element={<WorkoutPage />} />
-            <Route path="/history" element={<HistoryPage />} />
-            <Route path="/history/:sessionId" element={<SessionHistoryPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-          </Routes>
-        </div>
-      </BrowserRouter>
-    </QueryClientProvider>
-  );
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => document.documentElement.classList.toggle('dark', theme === 'dark' || (theme === 'system' && media.matches));
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [theme]);
+  return null;
 }
 
-export default App;
+/** Android back: close the assistant first, then go back; exit from the journal. */
+function BackButton() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  useEffect(() => wireBackButton(() => {
+    const assistant = useAssistantStore.getState();
+    if (assistant.open) { assistant.setOpen(false); return true; }
+    if (location.pathname === '/') return false;
+    navigate(-1);
+    return true;
+  }), [navigate, location.pathname]);
+  return null;
+}
+
+export default function App() {
+  return (
+    <DataProvider>
+      <ThemeSync />
+      <BrowserRouter>
+        <BackButton />
+        <div className="h-full bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+          <Routes>
+            <Route element={<Shell />}>
+              <Route path="/" element={<Journal />} />
+              <Route path="/analytics" element={<Analytics />} />
+            </Route>
+            <Route path="/start" element={<Start />} />
+            <Route path="/templates/new" element={<TemplateEdit />} />
+            <Route path="/templates/:id" element={<TemplateDetail />} />
+            <Route path="/templates/:id/edit" element={<TemplateEdit />} />
+            <Route path="/templates/:id/versions" element={<TemplateVersions />} />
+            <Route path="/workout" element={<Workout />} />
+            <Route path="/history/:id" element={<WorkoutDetail />} />
+            <Route path="/history/:id/versions" element={<WorkoutVersions />} />
+            <Route path="/exercise/:id" element={<ExerciseHistory />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/profile/trash" element={<Trash />} />
+            <Route path="*" element={<Journal />} />
+          </Routes>
+          <AssistantPanel />
+        </div>
+      </BrowserRouter>
+    </DataProvider>
+  );
+}
