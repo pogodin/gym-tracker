@@ -57,6 +57,18 @@ if [ "$mode" = approved ]; then
     echo "::error::decision:approved was added, but the latest AI review of $HEAD_SHA is '$desc', not an escalation. Not merging."
     label_rm "decision:approved"; exit 1
   fi
+  # With DECISION_SIGNING_KEY set, only a dashboard approval counts: it carries an HMAC of
+  # "repo#pr@sha" that agents cannot make, because they don't have the key.
+  if [ -n "${DECISION_SIGNING_KEY:-}" ]; then
+    want=$(printf '%s' "$REPO#$PR@$HEAD_SHA" | openssl dgst -sha256 -hmac "$DECISION_SIGNING_KEY" -r | cut -d' ' -f1)
+    have=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" \
+      --jq "[.[].body | capture(\"<!-- decision:approved sha=$HEAD_SHA sig=(?<s>[0-9a-f]{64}) -->\").s] | last // \"\"")
+    if [ "$have" != "$want" ]; then
+      echo "::error::decision:approved has no valid dashboard signature for $HEAD_SHA. Not merging."
+      label_rm "decision:approved"; exit 1
+    fi
+    echo "Dashboard approval signature verified."
+  fi
   status pending "Approved by Sergey, waiting for checks"
   if wait_for_ci; then
     status success "Approved by Sergey"
