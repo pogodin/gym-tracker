@@ -14,6 +14,6 @@ tags: [workout]
 - assertVisible: { id: "set-0-2-weight", text: "155" }
 - assertVisible: { id: "set-0-3-weight", text: "190" }
 - assertVisible: { id: "set-0-4-weight", text: "225" }
-- longPressOn: { id: "set-0-4-weight" }
+- tapOn: { id: "set-0-4-plates" }              # plate icon next to the weight
 - assertVisible: { id: "plate-calculator" }
 - assertVisible: { id: "plate-calculator-per-side", text: "45 \\+ 45" }

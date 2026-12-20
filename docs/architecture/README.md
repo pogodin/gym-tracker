@@ -112,7 +112,7 @@ Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they ar
 2. **Sync bugs lose trust fast.** Mitigation: append-only versions, LWW per row, sync tests with two simulated devices, export always available.
 3. **AI returns something odd.** Mitigation: schema validation, locked core blocks, undo, reset; the AI never sees or writes workout data.
 4. **Issue spam from AI requests.** Mitigation: dedupe by normalized request, per-user cap, label for triage.
-5. **WebView feel on iPhone** (keyboard, safe areas, drag to reorder). Mitigation: Maestro on iOS simulator each PR to master; Sergey's phone at Gate 3.
+5. **WebView feel on iPhone** (keyboard, safe areas, drag to reorder). Mitigation: Maestro on iOS simulator each PR to main; Sergey's phone at Gate 3.
 
 ## 11. Build order after approval
 
