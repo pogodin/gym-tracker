@@ -13,12 +13,12 @@ import {
   useDeleteSet,
   useSession,
 } from '../database/hooks/useSessions';
-import { useTemplateWithExercises } from '../database/hooks/useTemplates';
 import * as exerciseRepo from '../database/repositories/sessionExerciseRepository';
 import * as setRepo from '../database/repositories/sessionSetRepository';
 import * as sessionRepo from '../database/repositories/workoutSessionRepository';
 import * as templateRepo from '../database/repositories/dayTemplateRepository';
 import type { SessionExerciseWithSets, UpdateSessionSet } from '../types';
+import { initialWeightForNewSet, planNewSession, reindexExercises } from '../domain/workoutRules';
 
 export function useWorkout(templateId: number) {
   const {
@@ -37,7 +37,6 @@ export function useWorkout(templateId: number) {
 
   const { data: activeSession, isLoading: activeLoading } = useActiveSession(templateId);
   const { data: lastCompleted } = useLastCompletedSession(templateId);
-  const { data: _template } = useTemplateWithExercises(templateId);
   const { data: sessionData, refetch: refetchSession } = useSession(currentSession?.id);
 
   const createSessionMutation = useCreateSession();
@@ -78,34 +77,15 @@ export function useWorkout(templateId: number) {
       // Fetch template directly to ensure we have the latest data
       const freshTemplate = await templateRepo.getTemplateWithExercises(templateId);
 
-      // Auto-populate from last completed session or template
-      if (lastCompleted && lastCompleted.exercises.length > 0) {
-        // Copy exercises and sets from last completed session
-        for (const exercise of lastCompleted.exercises) {
-          const newExercise = await exerciseRepo.createSessionExercise({
-            sessionId: newSession.id,
-            name: exercise.name,
-            orderIndex: exercise.orderIndex,
-          });
-
-          // Copy sets
-          for (const set of exercise.sets) {
-            await setRepo.createSet({
-              exerciseId: newExercise.id,
-              setNumber: set.setNumber,
-              weight: set.weight,
-              reps: set.reps,
-            });
-          }
-        }
-      } else if (freshTemplate && freshTemplate.exercises.length > 0) {
-        // Create exercises from template (no sets - those come from history or are added manually)
-        for (const exercise of freshTemplate.exercises) {
-          await exerciseRepo.createSessionExercise({
-            sessionId: newSession.id,
-            name: exercise.name,
-            orderIndex: exercise.orderIndex,
-          });
+      // Auto-populate from last completed session or template (WR-1..3)
+      for (const planned of planNewSession(lastCompleted, freshTemplate)) {
+        const newExercise = await exerciseRepo.createSessionExercise({
+          sessionId: newSession.id,
+          name: planned.name,
+          orderIndex: planned.orderIndex,
+        });
+        for (const plannedSet of planned.sets) {
+          await setRepo.createSet({ exerciseId: newExercise.id, ...plannedSet });
         }
       }
 
@@ -124,6 +104,7 @@ export function useWorkout(templateId: number) {
     lastCompleted,
     templateId,
     createSessionMutation,
+    refetchSession,
     setCurrentSession,
     setLoading,
     setError,
@@ -180,10 +161,7 @@ export function useWorkout(templateId: number) {
     async (exercises: SessionExerciseWithSets[]) => {
       if (!currentSession) return;
 
-      const reordered = exercises.map((e, index) => ({
-        ...e,
-        orderIndex: index,
-      }));
+      const reordered = reindexExercises(exercises);
 
       reorderExercisesLocally(reordered);
 
@@ -200,15 +178,9 @@ export function useWorkout(templateId: number) {
     async (exerciseId: number, weight?: number, reps?: number) => {
       if (!currentSession) return;
 
-      // Get weight from the last set if not provided
-      let initialWeight = weight ?? null;
-      if (initialWeight === null) {
-        const exercise = currentSession.exercises.find((e) => e.id === exerciseId);
-        if (exercise && exercise.sets.length > 0) {
-          const lastSet = exercise.sets[exercise.sets.length - 1];
-          initialWeight = lastSet.weight;
-        }
-      }
+      // Pre-fill weight from the last set if not provided (WR-4)
+      const exercise = currentSession.exercises.find((e) => e.id === exerciseId);
+      const initialWeight = initialWeightForNewSet(exercise?.sets ?? [], weight);
 
       const setNumber = await setRepo.getNextSetNumber(exerciseId);
       const newSet = await createSetMutation.mutateAsync({
