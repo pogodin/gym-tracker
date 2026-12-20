@@ -1,0 +1,27 @@
+# HI-2, HI-3: edit a finished workout; previous version is kept and restorable.
+appId: com.gymtracker.app
+tags: [history]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Push Day" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- tapOn: { id: "set-0-0-done" }
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "journal-item-0" }
+- tapOn: { id: "workout-edit" }
+- tapOn: { id: "set-0-0-weight" }
+- eraseText
+- inputText: "145"
+- tapOn: "Save"
+- assertVisible: { id: "edited-badge" }
+- assertVisible: "145"
+- tapOn: { id: "workout-versions" }
+- tapOn: "Version 1"
+- assertVisible: "135"
+- tapOn: "Restore"
+- assertVisible: "135"

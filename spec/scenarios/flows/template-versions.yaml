@@ -1,0 +1,23 @@
+# TP-2, TP-3: duplicate a template; edits create versions; restoring an old version adds a new one.
+appId: com.gymtracker.app
+tags: [templates]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Legs", EX1: "Squat", EX2: "Lunge" } }
+- tapOn: { id: "template-menu-Legs" }
+- tapOn: "Duplicate"
+- assertVisible: { id: "template-item-Legs (copy)" }
+- tapOn: { id: "template-item-Legs" }
+- tapOn: "Edit"
+- tapOn: "Remove Lunge"
+- tapOn: "Save"
+- tapOn: { id: "template-menu-Legs" }
+- tapOn: "Versions"
+- assertVisible: "Version 2"
+- tapOn: "Version 1"
+- tapOn: "Restore"
+- assertVisible: "Version 3"
+- assertVisible: "restored v1"
+- back
+- tapOn: { id: "template-item-Legs (copy)" }
+- assertVisible: "Lunge"                         # copy unaffected

@@ -1,0 +1,23 @@
+# TP-4, HI-4, HI-5: deleting a template keeps its workouts; deleted items go to trash and can be restored.
+appId: com.gymtracker.app
+tags: [templates, history]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Arms", EX1: "Curl", EX2: "Dips" } }
+- tapOn: { id: "template-start-Arms" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-done" }
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "template-menu-Arms" }
+- tapOn: "Delete"
+- tapOn: "Move to trash"
+- back
+- assertVisible: { id: "journal-item-0" }
+- assertVisible: "Arms"                          # TP-4 history keeps the name
+- tapOn: { id: "profile" }
+- tapOn: { id: "trash" }
+- assertVisible: { id: "trash-item-0" }
+- assertVisible: "Arms"
+- tapOn: { id: "trash-restore-0" }
+- assertNotVisible: { id: "trash-item-0" }

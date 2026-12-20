@@ -1,0 +1,98 @@
+# Data model, migrations, versioning, sync
+
+Part of [architecture](README.md). Local SQLite is the source of truth on the phone; D1 holds a synced copy per user.
+
+## Conventions
+
+- Primary keys: UUID v7 text (sortable, generated offline). No autoincrement ids in synced tables.
+- Every synced table has `updated_at` (HLC string), `deleted_at` (null or ms; set = in trash) and `device_id`.
+- **Weights are stored in grams** (`weight_g INTEGER`), the one canonical unit (spec conventions, AC-3). Display converts to lb or kg and rounds to 0.1; entry converts back. 135 lb → 61,235 g → shows 135.0 lb.
+- Durations in seconds, timestamps in ms since epoch (UTC).
+- No `ON DELETE CASCADE` from templates to workouts. Child rows (exercises, sets) cascade only inside one workout or one template version.
+
+## Schema v2 (sketch)
+
+```sql
+-- exercises: free-text names reused across templates (TP-5)
+CREATE TABLE exercise (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE,
+  kind TEXT NOT NULL CHECK (kind IN ('barbell','dumbbell_machine','bodyweight','timed')),
+  rest_seconds INTEGER NOT NULL DEFAULT 180,          -- WR-14, last used value
+  updated_at TEXT NOT NULL, deleted_at INTEGER, device_id TEXT NOT NULL);
+CREATE UNIQUE INDEX ux_exercise_name ON exercise(name) WHERE deleted_at IS NULL;
+
+-- template = stable identity; content lives in versions (TP-3)
+CREATE TABLE template (
+  id TEXT PRIMARY KEY, current_version_id TEXT,
+  updated_at TEXT NOT NULL, deleted_at INTEGER, device_id TEXT NOT NULL);
+CREATE TABLE template_version (            -- immutable
+  id TEXT PRIMARY KEY, template_id TEXT NOT NULL REFERENCES template(id),
+  version_no INTEGER NOT NULL, name TEXT NOT NULL,
+  exercises_json TEXT NOT NULL,            -- [{exerciseId, order}]
+  change_note TEXT,                        -- "added Dips", "restored v3"
+  created_at INTEGER NOT NULL, device_id TEXT NOT NULL,
+  UNIQUE (template_id, version_no));
+
+-- workouts
+CREATE TABLE workout (
+  id TEXT PRIMARY KEY,
+  template_id TEXT, template_version_id TEXT, template_name TEXT,  -- name kept even if template is trashed (TP-4)
+  started_at INTEGER NOT NULL, finished_at INTEGER,
+  finish_reason TEXT CHECK (finish_reason IN ('user','auto_inactive')),   -- WR-20
+  last_activity_at INTEGER NOT NULL,
+  trash_reason TEXT CHECK (trash_reason IN ('deleted','cancelled')),      -- HI-5
+  edit_count INTEGER NOT NULL DEFAULT 0,                                  -- HI-3 "Edited"
+  updated_at TEXT NOT NULL, deleted_at INTEGER, device_id TEXT NOT NULL);
+CREATE TABLE workout_exercise (
+  id TEXT PRIMARY KEY, workout_id TEXT NOT NULL REFERENCES workout(id) ON DELETE CASCADE,
+  exercise_id TEXT NOT NULL REFERENCES exercise(id), position INTEGER NOT NULL,
+  updated_at TEXT NOT NULL, deleted_at INTEGER, device_id TEXT NOT NULL);
+CREATE TABLE workout_set (
+  id TEXT PRIMARY KEY, workout_exercise_id TEXT NOT NULL REFERENCES workout_exercise(id) ON DELETE CASCADE,
+  set_number INTEGER NOT NULL, is_warmup INTEGER NOT NULL DEFAULT 0,      -- WR-17
+  weight_g INTEGER, reps INTEGER, duration_s INTEGER, done INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL, deleted_at INTEGER, device_id TEXT NOT NULL);
+CREATE TABLE workout_version (             -- immutable snapshot of a finished workout before each edit (HI-3)
+  id TEXT PRIMARY KEY, workout_id TEXT NOT NULL REFERENCES workout(id),
+  version_no INTEGER NOT NULL, snapshot_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL, device_id TEXT NOT NULL, UNIQUE (workout_id, version_no));
+
+-- per-user settings and layout (AC-3, AC-4, AC-8, AI-3)
+CREATE TABLE setting (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT NOT NULL, device_id TEXT NOT NULL);
+CREATE TABLE layout_version (              -- append-only; current = highest version_no (AI-8)
+  id TEXT PRIMARY KEY, version_no INTEGER NOT NULL UNIQUE,
+  config_json TEXT NOT NULL, source TEXT NOT NULL CHECK (source IN ('default','ai','undo','reset','app_update')),
+  ai_request_id TEXT, created_at INTEGER NOT NULL, device_id TEXT NOT NULL);
+
+-- local only
+CREATE TABLE sync_outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, row_id TEXT NOT NULL, op TEXT NOT NULL, payload_json TEXT NOT NULL);
+CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- cursor, device_id, user_id
+```
+
+Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
+
+## Versioning rules
+
+- **Template save** (TP-3): in one transaction, insert `template_version` with `version_no + 1`, point `template.current_version_id` at it. Restore v3 = new version whose content equals v3, note "restored v3".
+- **Duplicate** (TP-2): new `template` + version 1 copied from the source's current version.
+- **Edit finished workout** (HI-3): in one transaction, snapshot the current workout (exercises + sets as JSON) into `workout_version`, apply the edit, `edit_count + 1`. Restore = snapshot current, then write the old snapshot back.
+- **Trash** (HI-4, HI-5, TP-4, WR-19): set `deleted_at` (+ `trash_reason`). Trash screen = rows with `deleted_at` set. Restore clears it. "Delete forever" and the 30-day purge hard-delete the row and its versions, the only hard delete in the app. Queries for history/progress always filter `deleted_at IS NULL`.
+
+## Migrations
+
+- Files `src/data/migrations/NNN_name.sql` (+ optional `NNN_name.ts` for data transforms). Runner reads `PRAGMA user_version`, copies the DB file to `backup-vN.db`, runs each pending step in its own transaction, sets `user_version`. Failure = rollback + keep backup + crash report.
+- **002_v2** converts today's schema: integer ids → UUIDs, `weight` (lb, as entered today) → `weight_g`, template exercises → `template_version` v1, sessions → `workout` with `template_name` copied, exercise names → `exercise` rows (kind guessed `barbell`, editable).
+- CI: fixture DBs for v1 and every later version are migrated to head and checked against expected rows.
+- D1 has its own migrations in `worker/migrations/` (Wrangler).
+
+## Sync protocol
+
+```
+POST /sync  { deviceId, cursor, changes: [{entity, id, updatedAt, deletedAt, row}] }
+→          { accepted: [ids], cursor: newCursor, changes: [...rows from other devices since cursor] }
+```
+
+- D1 table `row(user_id, entity, id, updated_at, deleted_at, payload_json, server_seq)`; primary key `(user_id, entity, id)`. Upsert only if incoming `updated_at` > stored (last writer wins by HLC).
+- Version tables (`template_version`, `workout_version`, `layout_version`) are insert-only, so they never conflict; two devices editing offline both keep their versions.
+- Pull applies remote rows inside one local transaction per batch. Batches of 500.
+- Sync runs on app start, on resume, after finishing a workout, and every 5 min while open and online.

@@ -1,0 +1,49 @@
+# Acceptance scenarios
+
+Protected, like the rest of `spec/` (changes only via `gate:spec`). Builders are judged by these; they cannot edit them.
+
+Two kinds:
+- **`rules/*.json`: tests-as-data** for business rules. Each file names its rule ID and lists input → expected cases. A Vitest suite in `src/domain/` must load every file here and run every case; CI fails if a file has no runner.
+- **`flows/*.yaml`: Maestro end-to-end flows**, run on an Android emulator and an iOS simulator for PRs to `master`. The app runs signed out (anonymous) against the dev Worker with `AI_MODE=recorded` (recorded model answers, no live LLM), so runs are repeatable.
+
+Sync across devices (AC-2) and migrations are checked by Worker and data-layer tests (two simulated devices; fixture DBs), not by Maestro; Sergey checks AC-2 on his two phones at Gate 3.
+
+## testID convention
+
+Every interactive block exposes stable ids. Indexes are 0-based positions on the screen.
+
+| id | element |
+|---|---|
+| `start-workout` | central "+" button |
+| `template-item-{name}`, `template-start-{name}`, `template-menu-{name}` | template row, its start button, its menu |
+| `exercise-{i}` / `exercise-{i}-name` | exercise card / its title |
+| `set-{i}-{j}-weight`, `set-{i}-{j}-reps`, `set-{i}-{j}-done`, `set-{i}-{j}-previous` | set row fields |
+| `add-set-{i}`, `add-exercise`, `add-warmup-{i}` | add buttons |
+| `rest-timer`, `rest-timer-plus`, `rest-timer-minus`, `rest-timer-value` | rest timer block |
+| `plate-calculator`, `plate-calculator-per-side` | plate calculator sheet |
+| `finish-workout`, `cancel-workout`, `elapsed-time` | workout header/footer |
+| `journal-list`, `journal-item-{i}`, `workout-edit`, `workout-versions`, `edited-badge` | history |
+| `profile`, `settings-units`, `trash`, `trash-item-{i}`, `trash-restore-{i}` | profile and trash |
+| `assistant-open`, `assistant-input`, `assistant-send`, `assistant-reply`, `layout-undo`, `layout-reset` | AI assistant |
+
+## Coverage
+
+| Rule | Covered by |
+|---|---|
+| WR-1..WR-6 | unit tests in `src/domain/workoutRules.test.ts` (exist) |
+| WR-9, WR-10, WR-13, WR-19 | flows/workout-from-template.yaml |
+| WR-12 | flows/template-change-prompt.yaml |
+| WR-14 | rules/rest-timer.json |
+| WR-15 | Gate 3 on real phones (locked-screen alert) |
+| WR-16, AI-2, AI-8 | flows/ai-remove-rest-timer.yaml |
+| WR-17 | rules/warmup.json, flows/warmup-and-plates.yaml |
+| WR-18 | rules/plate-calculator.json, flows/warmup-and-plates.yaml |
+| WR-20 | domain unit test with a fake clock |
+| TP-2, TP-3 | flows/template-versions.yaml |
+| TP-4, HI-4, HI-5 | flows/template-delete-keeps-history.yaml |
+| HI-2, HI-3 | flows/edit-past-workout.yaml |
+| AC-3 | rules/units.json, flows/units-switch.yaml |
+| AI-4, AI-5 | flows/ai-unmet-request.yaml + Worker test (issue body has no personal data) |
+| AI-7, AI-9 | Worker validator tests (ops touching data or locked blocks are rejected) |
+| AI-10 | Worker quota test (21st request in a local day is refused) |
+| Others (HI-1, PR-*, AC-1/2/4/5/6/8, AI-1/3/6) | flows added during the build, before Gate 3 |

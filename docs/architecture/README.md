@@ -1,0 +1,123 @@
+# Gym-tracker architecture (MVP)
+
+Status: **proposed** (gate:architecture). Approve = merge.
+Inputs: [spec v1](../../spec/features/README.md) · [dim-forge decision 0002: React + Capacitor](https://github.com/pogodin/dim-forge/blob/main/docs/decisions/0002-mobile-stack-proposed.md) · [dim-forge decision 0003: Cloudflare + Firebase SDKs](https://github.com/pogodin/dim-forge/blob/main/docs/decisions/0003-hosting-platform-proposed.md) · [code review](../product/existing-code-review.md)
+
+Details: [data-model.md](data-model.md) (SQLite schema, migrations, versioning, sync) · [adaptive-ui.md](adaptive-ui.md) (blocks, layout config, AI assistant) · Acceptance: [spec/scenarios/](../../spec/scenarios/README.md)
+
+## 1. Picture
+
+```
+ Phone (iOS / Android, one codebase)                 Cloudflare                       Others
+┌──────────────────────────────────────┐      ┌───────────────────────────┐
+│ React 19 + TypeScript in Capacitor 8  │      │ Worker "gym-api"           │
+│                                       │ HTTPS│  /sync   push + pull       │──► Firebase public keys
+│ screens ← blocks ← layout config      │─────►│  /ai     layout assistant  │──► Claude API (key only here)
+│ domain rules (pure TS)                │ +ID  │  /account delete           │──► GitHub API (ai-request issues)
+│ data: SQLite (local, source of truth) │ token│ D1 (SQLite): synced rows,  │
+│ sync engine (outbox + cursor)         │      │  quotas, ai_requests       │
+│ Firebase Auth + Crashlytics SDKs      │      └───────────────────────────┘
+│ Local notifications (rest timer)      │
+└──────────────────────────────────────┘
+```
+
+**Local-first.** Every screen reads and writes the local SQLite database only. Sync runs in the background when online. The app is fully usable offline and without signing in; signing in turns sync on (AC-1).
+
+## 2. Stack
+
+| Concern | Choice | Why |
+|---|---|---|
+| UI | React 19, TypeScript strict, Tailwind, React Router | Existing code; best for config-driven UI |
+| Native shell | **Capacitor 8** (upgrade from 7) | Decision 0002 |
+| Local DB | `@capacitor-community/sqlite` 8.x (native), `sql.js` in browser/tests | Existing; v8 line supports Capacitor 8 |
+| State | Zustand (UI state) + TanStack Query over repositories | Existing |
+| Validation | `zod` for layout config, AI output, sync payloads, import files | One schema = types + runtime checks |
+| Sign-in | Firebase Auth via `@capacitor-firebase/authentication` (Apple, Google, email) | Decision 0003; Apple sign-in required by App Store when Google is offered |
+| Crash reports | `@capacitor-firebase/crashlytics` | Decision 0003 |
+| Rest timer alert | `@capacitor/local-notifications` + `@capacitor/haptics` | JS timers stop when the phone is locked (WR-15) |
+| Push (FCM) | **Not in MVP.** "Your requested change is ready" (AI-6) is shown in-app on next open | Nothing in spec needs remote push yet |
+| Backend | Cloudflare Worker (TypeScript, Hono), D1, Wrangler deploys from GitHub Actions | Decision 0003 |
+| LLM | Claude via the Anthropic API, called only from the Worker; small/fast model (Haiku class), configurable | Cheap, structured tool output |
+
+## 3. Code layout and boundaries
+
+```
+src/
+  domain/      pure rules (no React, no DB, no I/O): workout, templates, warm-up, plates, units, rest timer, layout ops
+  data/        SQLite: connection, migrations/, repositories, transactions, export/import
+  sync/        outbox, push/pull client, conflict rules
+  ui/blocks/   block library: one folder per block (component + props schema + test ids)
+  ui/layout/   layout config schema, defaults, renderer, undo
+  ui/screens/  screens = slots filled by the renderer
+  features/    thin glue per area (workout, templates, history, progress, account, assistant)
+  platform/    Capacitor plugin wrappers (auth, notifications, haptics, crashlytics)
+worker/        Cloudflare Worker + D1 migrations (own package.json, own tests)
+spec/          protected spec + acceptance scenarios
+```
+
+Allowed imports (enforced in CI with `eslint-plugin-boundaries` so agents can't blur them by accident):
+`domain` ← nothing · `data` ← domain · `sync` ← data, domain · `ui/*` ← domain, `features` · `features` ← data, sync, domain, platform, ui · `platform` ← nothing app-specific. Screens never touch SQLite directly.
+
+## 4. Data safety (fixes from the code review)
+
+- **No cascade deletes of history.** Deleting a template or workout sets `deleted_at` (trash). Workouts keep `template_name` copied in, so history shows the name even if the template is gone (TP-4).
+- **Migrations**: numbered SQL files, `PRAGMA user_version`, each in a transaction, DB file copied to a backup before migrating. CI opens a fixture DB from every past version and migrates it forward.
+- **Transactions**: every multi-row write (finish workout, save template version, restore, import) goes through one `withTransaction()` helper; partial writes roll back.
+- **Versioning**: templates and finished workouts get immutable snapshots on each save (TP-3, HI-3). Restore = new version. Details in [data-model.md](data-model.md).
+- **AI can't touch data**: the assistant's only write path is the layout config (AI-7).
+
+## 5. Sign-in and sync (AC-1, AC-2)
+
+- On first launch the app signs in **anonymously** with Firebase, so every install has a user id (needed for the AI quota) with no sign-up screen. Signing in with Apple, Google or email links that anonymous account, keeping the same id; sync is on only for linked accounts.
+- The app sends the Firebase ID token to the Worker as `Authorization: Bearer`. The Worker verifies it (Google public keys, `jose`), user id = Firebase `uid`.
+- Every synced row has a UUID, `updated_at` (hybrid logical clock) and `deleted_at`. Local writes also append to an **outbox**.
+- `/sync` push: outbox rows → D1 (stored per user as JSON, keyed by entity + id), each gets a server sequence number. Pull: rows with sequence > the device's cursor.
+- **Conflicts**: last writer wins per row by clock. Version snapshots are append-only, so an older edit is never lost, only superseded and still visible in version history.
+- New device / reinstall: full pull, then normal sync. Signing out keeps local data unless the user chooses "remove from this phone".
+- Account delete (AC-6): Worker deletes all D1 rows for the uid, app deletes the Firebase user and the local DB.
+
+## 6. AI assistant (AI-1..AI-10)
+
+Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user's text, the screen, the current layout config and the block catalog to the Worker. The Worker checks the **daily limit (20 per user per day)**, asks Claude for either a list of layout operations or "not possible", **validates** the operations against the block schemas and locked core blocks, and returns them. The app applies them as a new layout version (undo = previous version). Requests that can't be done become **GitHub issues** labeled `ai-request` (anonymous id, no personal data, deduplicated). When a later app version ships the missing block, the app re-runs that user's stored request and applies it for them only.
+
+## 7. Testing and checks
+
+| Layer | Tool | Runs |
+|---|---|---|
+| Business rules | Vitest; **tests-as-data** tables in `spec/scenarios/rules/*.json` (protected) | every PR |
+| Migrations | Vitest + sql.js on fixture DBs | every PR |
+| Layout ops & AI output validation | Vitest with recorded AI answers (no live LLM in CI) | every PR |
+| Worker | Vitest + `@cloudflare/vitest-pool-workers` (local D1) | every PR |
+| Import boundaries | eslint-plugin-boundaries | every PR |
+| End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (Linux runner) and iOS simulator (macOS runner); free for this public repo | PRs to master + nightly |
+| Real phones | Sergey | Gate 3 |
+
+Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they are judged by. Existing `e2e/maestro/` flows are retired once `spec/scenarios/flows/` passes.
+
+## 8. Environments and deploy
+
+- `dev` and `prod` Worker + D1 (`gym-tracker-dev`, `gym-tracker-prod`), deployed by GitHub Actions with `CLOUDFLARE_API_TOKEN` (same pattern as the dim-forge dashboard). Secrets in Worker settings: `ANTHROPIC_API_KEY`, `GITHUB_ISSUES_TOKEN` (fine-grained, issues:write on this repo only).
+- Two Firebase projects (dev, prod). App builds point to dev until Gate 4.
+- Minimum OS: iOS 15, Android 7 (Capacitor 8 / modern WebView); confirmed on Sergey's phones at Gate 3.
+
+## 9. Cost (est.)
+
+- Cloudflare: free tier covers beta (Workers 100k req/day, D1 5 GB). Firebase Auth/Crashlytics: free.
+- LLM: the 20/day cap is the ceiling. With a small model and prompt caching, est. under $0.01 per request, so at most ~$0.20 per very active user per day; typical use far lower. Each request's tokens are logged in D1 so real cost shows on the dashboard.
+- One-time: Apple Developer $99/yr, Google Play $25 (needed from Gate 3/4).
+
+## 10. Risks
+
+1. **Capacitor 8 upgrade + SQLite plugin on iOS** (Swift Package Manager changes). Mitigation: do it first, on day 2 morning, behind the existing tests and Maestro smoke flow.
+2. **Sync bugs lose trust fast.** Mitigation: append-only versions, LWW per row, sync tests with two simulated devices, export always available.
+3. **AI returns something odd.** Mitigation: schema validation, locked core blocks, undo, reset; the AI never sees or writes workout data.
+4. **Issue spam from AI requests.** Mitigation: dedupe by normalized request, per-user cap, label for triage.
+5. **WebView feel on iPhone** (keyboard, safe areas, drag to reorder). Mitigation: Maestro on iOS simulator each PR to master; Sergey's phone at Gate 3.
+
+## 11. Build order after approval
+
+1. Capacitor 8 + new folders + boundary lint + migrations framework + schema v2 with data migration from today's tables.
+2. Domain rules from `spec/scenarios/rules/` (warm-up, plates, units, rest timer) and versioning/trash.
+3. Block library + layout renderer with the Figma default layout; screens rebuilt on it.
+4. Worker: auth, sync, AI endpoint, quotas, issue filing. Then app sync + assistant UI.
+5. Maestro flows green on both simulators → Gate 3 build.

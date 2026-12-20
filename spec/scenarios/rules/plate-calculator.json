@@ -1,0 +1,140 @@
+{
+  "rule": "WR-18",
+  "description": "Plates per side for a target weight, largest first, from unlimited pairs of available plates. If the weight cannot be loaded exactly, return the closest lower load and the difference.",
+  "cases": [
+    {
+      "name": "225 lb",
+      "input": {
+        "target": 225,
+        "bar": 45,
+        "plates": [
+          45,
+          35,
+          25,
+          10,
+          5,
+          2.5
+        ]
+      },
+      "expected": {
+        "perSide": [
+          45,
+          45
+        ],
+        "loaded": 225,
+        "difference": 0
+      }
+    },
+    {
+      "name": "135 lb",
+      "input": {
+        "target": 135,
+        "bar": 45,
+        "plates": [
+          45,
+          35,
+          25,
+          10,
+          5,
+          2.5
+        ]
+      },
+      "expected": {
+        "perSide": [
+          45
+        ],
+        "loaded": 135,
+        "difference": 0
+      }
+    },
+    {
+      "name": "182 lb not exact",
+      "input": {
+        "target": 182,
+        "bar": 45,
+        "plates": [
+          45,
+          35,
+          25,
+          10,
+          5,
+          2.5
+        ]
+      },
+      "expected": {
+        "perSide": [
+          45,
+          10,
+          10,
+          2.5
+        ],
+        "loaded": 180,
+        "difference": 2
+      }
+    },
+    {
+      "name": "bar only",
+      "input": {
+        "target": 45,
+        "bar": 45,
+        "plates": [
+          45,
+          35,
+          25,
+          10,
+          5,
+          2.5
+        ]
+      },
+      "expected": {
+        "perSide": [],
+        "loaded": 45,
+        "difference": 0
+      }
+    },
+    {
+      "name": "100 kg",
+      "input": {
+        "target": 100,
+        "bar": 20,
+        "plates": [
+          25,
+          20,
+          15,
+          10,
+          5,
+          2.5,
+          1.25
+        ]
+      },
+      "expected": {
+        "perSide": [
+          25,
+          15
+        ],
+        "loaded": 100,
+        "difference": 0
+      }
+    },
+    {
+      "name": "custom plates without 2.5 lb",
+      "input": {
+        "target": 140,
+        "bar": 45,
+        "plates": [
+          45,
+          25,
+          10,
+          5
+        ]
+      },
+      "expected": {
+        "perSide": [
+          45
+        ],
+        "loaded": 135,
+        "difference": 5
+      }
+    }
+  ]
+}

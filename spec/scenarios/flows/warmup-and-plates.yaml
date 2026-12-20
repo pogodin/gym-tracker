@@ -1,0 +1,19 @@
+# WR-17, WR-18: warm-up sets for a barbell exercise; plate calculator.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Push Day" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "225"
+- tapOn: { id: "add-warmup-0" }
+- assertVisible: { id: "set-0-0-weight", text: "45" }
+- assertVisible: { id: "set-0-1-weight", text: "110" }
+- assertVisible: { id: "set-0-2-weight", text: "155" }
+- assertVisible: { id: "set-0-3-weight", text: "190" }
+- assertVisible: { id: "set-0-4-weight", text: "225" }
+- longPressOn: { id: "set-0-4-weight" }
+- assertVisible: { id: "plate-calculator" }
+- assertVisible: { id: "plate-calculator-per-side", text: "45 \\+ 45" }

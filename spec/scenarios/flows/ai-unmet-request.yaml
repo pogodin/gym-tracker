@@ -1,0 +1,12 @@
+# AI-4: a request no block can do gets an honest answer and is sent to the developer.
+appId: com.gymtracker.app
+tags: [ai]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "assistant-open" }
+- tapOn: { id: "assistant-input" }
+- inputText: "show my heart rate during the workout"
+- tapOn: { id: "assistant-send" }
+- extendedWaitUntil: { visible: { id: "assistant-reply" }, timeout: 15000 }
+- assertVisible: ".*sent.*developer.*"
+- assertVisible: { id: "start-workout" }         # AI-9 core actions untouched

@@ -1,0 +1,13 @@
+{
+  "rule": "AC-3",
+  "description": "Weights are stored in grams (integer). Entry converts from the user's unit (1 lb = 453.59237 g), rounding to the nearest gram. Display converts to the user's unit and rounds to 0.1.",
+  "cases": [
+    { "name": "enter 135 lb", "input": { "op": "toGrams", "value": 135, "unit": "lb" }, "expected": 61235 },
+    { "name": "enter 100 kg", "input": { "op": "toGrams", "value": 100, "unit": "kg" }, "expected": 100000 },
+    { "name": "enter 2.5 lb", "input": { "op": "toGrams", "value": 2.5, "unit": "lb" }, "expected": 1134 },
+    { "name": "show 61235 g in lb", "input": { "op": "display", "grams": 61235, "unit": "lb" }, "expected": 135 },
+    { "name": "show 61235 g in kg", "input": { "op": "display", "grams": 61235, "unit": "kg" }, "expected": 61.2 },
+    { "name": "show 20000 g in lb", "input": { "op": "display", "grams": 20000, "unit": "lb" }, "expected": 44.1 },
+    { "name": "round trip lb is exact", "input": { "op": "roundTrip", "value": 187.5, "unit": "lb" }, "expected": 187.5 }
+  ]
+}

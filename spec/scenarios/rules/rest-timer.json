@@ -1,0 +1,12 @@
+{
+  "rule": "WR-14",
+  "description": "Rest time is per exercise: 180 s the first time; the user's last chosen value for that exercise is offered next time. +/- buttons change it by 15 s, never below 15 s.",
+  "cases": [
+    { "name": "first time", "input": { "history": {}, "exercise": "Squat" }, "expected": 180 },
+    { "name": "remembers last value", "input": { "history": { "Squat": 150 }, "exercise": "Squat" }, "expected": 150 },
+    { "name": "other exercise unaffected", "input": { "history": { "Squat": 150 }, "exercise": "Curl" }, "expected": 180 },
+    { "name": "plus", "input": { "op": "adjust", "seconds": 180, "delta": 15 }, "expected": 195 },
+    { "name": "minus", "input": { "op": "adjust", "seconds": 180, "delta": -15 }, "expected": 165 },
+    { "name": "floor 15 s", "input": { "op": "adjust", "seconds": 15, "delta": -15 }, "expected": 15 }
+  ]
+}

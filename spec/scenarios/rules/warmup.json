@@ -1,0 +1,14 @@
+{
+  "rule": "WR-17",
+  "description": "Warm-up sets before the first working set: bar x10, 50% x5, 70% x3, 85% x1. Each weight is rounded to the nearest loadable weight (ties round down). Steps below the bar weight are skipped. Plates are available in unlimited pairs.",
+  "cases": [
+    { "name": "225 lb", "input": { "unit": "lb", "working": 225, "bar": 45, "plates": [45, 35, 25, 10, 5, 2.5] },
+      "expected": [ { "weight": 45, "reps": 10 }, { "weight": 110, "reps": 5 }, { "weight": 155, "reps": 3 }, { "weight": 190, "reps": 1 } ] },
+    { "name": "135 lb", "input": { "unit": "lb", "working": 135, "bar": 45, "plates": [45, 35, 25, 10, 5, 2.5] },
+      "expected": [ { "weight": 45, "reps": 10 }, { "weight": 65, "reps": 5 }, { "weight": 95, "reps": 3 }, { "weight": 115, "reps": 1 } ] },
+    { "name": "light weight skips steps below the bar", "input": { "unit": "lb", "working": 60, "bar": 45, "plates": [45, 35, 25, 10, 5, 2.5] },
+      "expected": [ { "weight": 45, "reps": 10 }, { "weight": 50, "reps": 1 } ] },
+    { "name": "100 kg", "input": { "unit": "kg", "working": 100, "bar": 20, "plates": [25, 20, 15, 10, 5, 2.5, 1.25] },
+      "expected": [ { "weight": 20, "reps": 10 }, { "weight": 50, "reps": 5 }, { "weight": 70, "reps": 3 }, { "weight": 85, "reps": 1 } ] }
+  ]
+}
