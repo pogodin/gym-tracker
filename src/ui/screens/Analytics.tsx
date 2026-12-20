@@ -83,16 +83,18 @@ function ChartCard({ exerciseId, name, since, unit, index }: { exerciseId: strin
         <Link to={`/exercise/${exerciseId}`} className="font-semibold">{name}</Link>
         <span className="text-xl font-bold">{current !== null ? `${current} ${unit}` : '–'}</span>
       </div>
-      <div className={`text-sm ${change > 0 ? 'text-green-600' : change < 0 ? 'text-red-600' : 'text-gray-500'}`}>
-        {change > 0 ? '+' : ''}{change} {unit} this period
-      </div>
+      {values.length > 0 && (
+        <div className={`text-sm ${change > 0 ? 'text-green-600' : change < 0 ? 'text-red-600' : 'text-gray-500'}`}>
+          {change > 0 ? '+' : ''}{change} {unit} this period
+        </div>
+      )}
       <LineChart points={points} values={values} />
     </section>
   );
 }
 
 function LineChart({ points, values }: { points: ProgressPoint[]; values: number[] }) {
-  if (points.length === 0) return <p className="py-6 text-center text-sm text-gray-500">No workouts in this period</p>;
+  if (points.length === 0) return <p className="py-6 text-center text-sm text-gray-500">No weighted sets in this period</p>;
   const W = 320, H = 120, P = 8;
   const min = Math.min(...values), max = Math.max(...values);
   const t0 = points[0].date, t1 = points[points.length - 1].date;
