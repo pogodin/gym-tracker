@@ -1,0 +1,15 @@
+# gym-api Worker. Deployed by .github/workflows/worker.yml (CLOUDFLARE_API_TOKEN); secrets set there.
+name = "gym-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[env.dev]
+name = "gym-api-dev"
+vars = { ENVIRONMENT = "dev", AUTH_MODE = "test", AI_MODE = "live", FIREBASE_PROJECT_ID = "gym-tracker-dev", GH_REPO = "pogodin/gym-tracker" }
+d1_databases = [{ binding = "DB", database_name = "gym-tracker-dev", database_id = "REPLACED_BY_CI", migrations_dir = "migrations" }]
+
+[env.prod]
+name = "gym-api-prod"
+vars = { ENVIRONMENT = "prod", AI_MODE = "live", FIREBASE_PROJECT_ID = "gym-tracker-prod", GH_REPO = "pogodin/gym-tracker" }
+d1_databases = [{ binding = "DB", database_name = "gym-tracker-prod", database_id = "REPLACED_BY_CI", migrations_dir = "migrations" }]

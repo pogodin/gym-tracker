@@ -1,0 +1,143 @@
+// POST /ai/layout (adaptive-ui.md "Assistant request flow"): quota → model → validate → answer.
+import { z } from 'zod';
+import { applyPatch, type PatchOp } from '../../src/ui/layout/patch';
+import { layoutConfig, validateLayout } from '../../src/ui/layout/schema';
+import { BLOCKS, CATALOG_VERSION } from '../../src/ui/layout/blocks';
+import type { Env } from './env';
+import { RECORDED, normalize } from './recorded';
+
+export const DAILY_LIMIT = 20;
+/** Spend guard for the whole Worker (all users), per UTC day. */
+export const GLOBAL_DAILY_LIMIT = 1000;
+
+export const aiRequest = z.object({
+  text: z.string().trim().min(1).max(500),
+  screen: z.string().max(40),
+  layoutConfig,
+  catalogVersion: z.number().int(),
+  appVersion: z.string().max(40),
+  localDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  tzOffsetMin: z.number().int().min(-900).max(900),
+});
+export type AiRequest = z.infer<typeof aiRequest>;
+
+export type ModelAnswer =
+  | { kind: 'apply'; ops: PatchOp[]; summary: string }
+  | { kind: 'cannot'; partialOps?: PatchOp[]; missing: string; summary: string };
+
+/** AI-10: count this request against the user's local day; returns false when over the limit. */
+export async function takeQuota(db: D1Database, uid: string, day: string): Promise<boolean> {
+  const row = await db.prepare(
+    `INSERT INTO ai_usage (user_id, day, count) VALUES (?, ?, 1)
+     ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1 RETURNING count`).bind(uid, day).first<{ count: number }>();
+  return (row?.count ?? 1) <= DAILY_LIMIT;
+}
+
+/** Global guard: true while today's total stays under the cap. Uses a reserved user id. */
+export async function takeGlobalQuota(db: D1Database, now = new Date()): Promise<boolean> {
+  const row = await db.prepare(
+    `INSERT INTO ai_usage (user_id, day, count) VALUES ('*', ?, 1)
+     ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1 RETURNING count`).bind(now.toISOString().slice(0, 10)).first<{ count: number }>();
+  return (row?.count ?? 1) <= GLOBAL_DAILY_LIMIT;
+}
+
+/** Next local midnight as an ISO time (when the assistant is available again). */
+export function retryAt(localDay: string, tzOffsetMin: number): string {
+  const [y, m, d] = localDay.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1) + tzOffsetMin * 60_000).toISOString();
+}
+
+/** Step 4: the patch applies, the result passes every block schema and keeps core actions. */
+export function checkOps(config: unknown, ops: PatchOp[]): string | null {
+  try {
+    const next = applyPatch(config, ops);
+    const problems = validateLayout(next);
+    return problems.length ? problems.map((p) => `${p.path}: ${p.message}`).join('; ') : null;
+  } catch (e) {
+    return e instanceof Error ? e.message : 'patch failed';
+  }
+}
+
+const opSchema = {
+  type: 'object',
+  properties: {
+    op: { type: 'string', enum: ['add', 'remove', 'replace', 'move', 'copy'] },
+    path: { type: 'string' }, from: { type: 'string' }, value: {},
+  },
+  required: ['op', 'path'],
+};
+
+function systemPrompt(): string {
+  const catalog = BLOCKS.map((b) => {
+    const shape = Object.keys(b.props.shape).join(', ');
+    return `- ${b.id}${b.locked ? ' (CORE: may be moved/restyled, never removed or hidden)' : ''}: ${b.description}. Slots: ${b.slots.join(', ')}. Props: ${shape}.`;
+  }).join('\n');
+  return `You change the interface of a workout-logging app by editing its layout config (JSON) with JSON Patch operations.
+You can only use these blocks (catalog v${CATALOG_VERSION}); props: visible(bool), align(left|center|right), shape(square|rounded|round), size(s|m|l), color(blue|green|red|orange|purple|gray), plus block-specific ones.
+${catalog}
+Rules:
+- Never touch workout data; you only see and change the layout.
+- Core blocks can never be removed or set visible:false.
+- If the request is fully possible, call apply with the operations and a one-sentence friendly summary of what changed.
+- If it needs a block that doesn't exist, call cannot: say honestly what you can do now (partialOps, may be empty), what is missing, and that the request was sent to the developer.
+- Paths are JSON Pointers into the config, e.g. /screens/workout/exercise/5/props/visible.`;
+}
+
+export async function askModel(env: Env & { recorded?: boolean }, req: AiRequest, retryError?: string): Promise<{ answer: ModelAnswer; usage: { input: number; output: number } }> {
+  if (env.AI_MODE === 'recorded' || env.recorded) {
+    const hit = RECORDED[normalize(req.text)];
+    const answer: ModelAnswer = hit ?? {
+      kind: 'cannot', missing: 'not in the recorded set',
+      summary: "I can't do that with the current blocks yet. I've sent your request to the developer.",
+    };
+    return { answer, usage: { input: 0, output: 0 } };
+  }
+  const user = `Screen: ${req.screen}\nCurrent layout config:\n${JSON.stringify(req.layoutConfig)}\n\nRequest: ${req.text}` +
+    (retryError ? `\n\nYour previous operations were rejected: ${retryError}. Fix them or answer with cannot.` : '');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY ?? '', 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({
+      model: env.AI_MODEL ?? 'claude-haiku-5-5',
+      max_tokens: 1024,
+      system: [{ type: 'text', text: systemPrompt(), cache_control: { type: 'ephemeral' } }],
+      tools: [
+        { name: 'apply', description: 'Apply layout operations that fully do the request.', input_schema: {
+          type: 'object', properties: { ops: { type: 'array', items: opSchema }, summary: { type: 'string' } }, required: ['ops', 'summary'] } },
+        { name: 'cannot', description: 'The request needs blocks that do not exist yet.', input_schema: {
+          type: 'object', properties: { partialOps: { type: 'array', items: opSchema }, missing: { type: 'string' }, summary: { type: 'string' } }, required: ['missing', 'summary'] } },
+      ],
+      tool_choice: { type: 'any' },
+      messages: [{ role: 'user', content: user }],
+    }),
+  });
+  if (!res.ok) throw new Error(`model error ${res.status}`);
+  const body = await res.json() as { content: { type: string; name?: string; input?: Record<string, unknown> }[]; usage?: { input_tokens: number; output_tokens: number } };
+  const call = body.content.find((c) => c.type === 'tool_use');
+  const usage = { input: body.usage?.input_tokens ?? 0, output: body.usage?.output_tokens ?? 0 };
+  if (call?.name === 'apply') return { answer: { kind: 'apply', ops: (call.input!.ops ?? []) as PatchOp[], summary: String(call.input!.summary ?? 'Done.') }, usage };
+  return {
+    answer: { kind: 'cannot', partialOps: (call?.input?.partialOps ?? []) as PatchOp[], missing: String(call?.input?.missing ?? ''), summary: String(call?.input?.summary ?? "I can't do that yet. I've sent your request to the developer.") },
+    usage,
+  };
+}
+
+/** Model call with validation and one retry; invalid answers become "cannot" (step 4). */
+export async function answerRequest(env: Env & { recorded?: boolean }, req: AiRequest) {
+  let { answer, usage } = await askModel(env, req);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ops = answer.kind === 'apply' ? answer.ops : answer.partialOps ?? [];
+    const error = ops.length ? checkOps(req.layoutConfig, ops) : null;
+    if (!error) return { answer, usage };
+    if (attempt === 0) {
+      const retry = await askModel(env, req, error);
+      answer = retry.answer;
+      usage = { input: usage.input + retry.usage.input, output: usage.output + retry.usage.output };
+      continue;
+    }
+  }
+  return {
+    answer: { kind: 'cannot', partialOps: [], missing: 'valid layout operations', summary: "I couldn't make that change safely, so nothing changed. I've sent your request to the developer." } as ModelAnswer,
+    usage,
+  };
+}
