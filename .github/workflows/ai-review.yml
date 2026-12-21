@@ -118,6 +118,8 @@ jobs:
             --json-schema '{"type":"object","required":["verdict","summary_ru","findings"],"properties":{"verdict":{"enum":["approve","changes","escalate"]},"summary_ru":{"type":"string"},"findings":{"type":"array","items":{"type":"object","required":["severity","text"],"properties":{"severity":{"enum":["blocker","major","minor"]},"file":{"type":"string"},"line":{"type":"integer"},"text":{"type":"string"}}}},"decision":{"type":"object","properties":{"kind":{"enum":["architecture","ui","spec","cost","security","factory-rules","dispute","other"]},"title_ru":{"type":"string"},"before_ru":{"type":"string"},"after_ru":{"type":"string"},"why_ru":{"type":"string"},"tradeoffs_ru":{"type":"string"},"alternatives_ru":{"type":"string"}}}}}'
 
       - name: Act on the verdict
+        # Runs even if the reviewer step failed, so the PR status says "error" instead of staying pending.
+        if: always() && steps.pre.outcome == 'success'
         env:
           RESULT: ${{ steps.ai.outputs.structured_output }}
           FORCE_REASON: ${{ steps.pre.outputs.force_reason }}
@@ -139,6 +141,7 @@ jobs:
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
       MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN || github.token }}
+      DECISION_SIGNING_KEY: ${{ secrets.DECISION_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@v4
       - run: bash .github/ai-review/act.sh approved
