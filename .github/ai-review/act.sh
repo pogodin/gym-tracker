@@ -75,7 +75,7 @@ if [ "$mode" = approved ]; then
     label_rm "needs-decision"; merge
   else
     status failure "Approved, but checks failed"
-    printf 'Решение одобрено, но проверки упали, поэтому PR не смержен. Агент-автор чинит.%s' "$footer" | comment
+    printf 'Decision approved, but checks failed, so the PR was not merged. The author agent will fix it.%s' "$footer" | comment
     exit 1
   fi
   exit 0
@@ -87,22 +87,22 @@ if [ -z "${RESULT:-}" ]; then
   echo "::error::No structured output from the reviewer (secret missing or run failed)."; exit 1
 fi
 verdict=$(jq -r .verdict <<<"$RESULT")
-summary=$(jq -r .summary_ru <<<"$RESULT")
+summary=$(jq -r .summary <<<"$RESULT")
 findings=$(jq -r '.findings[]? | "- **\(.severity)** \(if .file then "`\(.file)\(if .line then ":\(.line)" else "" end)` " else "" end)\(.text)"' <<<"$RESULT")
 
 # Deterministic rules beat the model.
 if [ -n "${FORCE_REASON:-}" ] && [ "$verdict" = approve ]; then verdict=escalate; fi
 if [ "$verdict" = changes ] && [ "${ROUNDS:-0}" -ge "${MAX_REVIEW_ROUNDS:-3}" ]; then
   verdict=escalate
-  RESULT=$(jq '.decision = (.decision // {}) + {kind:"dispute", title_ru:"Агенты не сошлись после нескольких кругов ревью"}' <<<"$RESULT")
+  RESULT=$(jq '.decision = (.decision // {}) + {kind:"dispute", title:"The author and the reviewer did not agree after several review rounds", title_ru:"Агенты не сошлись после нескольких кругов ревью"}' <<<"$RESULT")
 fi
 echo "Verdict: $verdict"
 
 case "$verdict" in
   approve)
     label_rm "status:changes-requested"
-    printf '✅ **AI-ревью: одобрено.** Смержу автоматически, когда пройдут проверки.\n\n%s\n%s%s' \
-      "$summary" "${findings:+$'\n'Мелкие замечания (не блокируют):$'\n'$findings}" "$footer" | comment
+    printf '✅ **AI review: approved.** Will merge automatically once checks pass.\n\n%s\n%s%s' \
+      "$summary" "${findings:+$'\n'Minor notes (not blocking):$'\n'$findings}" "$footer" | comment
     status pending "AI approved, waiting for checks"
     if wait_for_ci; then status success "AI approved"; merge
     else status failure "AI approved, but checks failed"; exit 1; fi
@@ -110,7 +110,7 @@ case "$verdict" in
   changes)
     label_add "status:changes-requested"
     status failure "AI review: changes requested"
-    printf '<!-- ai-review:changes -->\n🔁 **AI-ревью: нужны правки** (круг %s из %s).\n\n%s\n\n%s\n\nАгент-автор: исправь и запушь, ревью запустится снова.%s' \
+    printf '<!-- ai-review:changes -->\n🔁 **AI review: changes requested** (round %s of %s).\n\n%s\n\n%s\n\nAuthor agent: fix and push to the same branch; the review runs again.%s' \
       "$(( ${ROUNDS:-0} + 1 ))" "${MAX_REVIEW_ROUNDS:-3}" "$summary" "$findings" "$footer" | comment
     ;;
   escalate)
@@ -118,15 +118,16 @@ case "$verdict" in
     status pending "$NEEDS_SERGEY"
     d() { jq -r --arg k "$1" '.decision[$k] // empty' <<<"$RESULT"; }
     {
-      echo "<!-- ai-review:decision $(jq -c '.decision // {}' <<<"$RESULT" | base64 -w0) -->"
-      title=$(d title_ru); echo "🧭 **Нужно ваше решение: ${title:-изменение CI, правил фабрики или spec}**"
-      [ -n "${FORCE_REASON:-}" ] && echo "" && echo "_Автоматическое правило: ${FORCE_REASON}_"
-      for pair in "Было:before_ru" "Стало:after_ru" "Зачем:why_ru" "Trade-offs:tradeoffs_ru" "Альтернативы:alternatives_ru"; do
+      # Hidden JSON for the dashboard: English fields plus *_ru copies that Sergey reads there.
+      echo "<!-- ai-review:decision $(jq -c '(.decision // {}) + {summary: .summary, summary_ru: .summary_ru}' <<<"$RESULT" | base64 -w0) -->"
+      title=$(d title); echo "🧭 **Needs Sergey's decision: ${title:-change to CI, factory rules or spec}**"
+      [ -n "${FORCE_REASON:-}" ] && echo "" && echo "_Automatic rule: ${FORCE_REASON}_"
+      for pair in "Before:before" "After:after" "Why:why" "Trade-offs:tradeoffs" "Alternatives:alternatives"; do
         v=$(d "${pair#*:}"); [ -n "$v" ] && printf '\n**%s:** %s\n' "${pair%%:*}" "$v"
       done
-      printf '\n**Качество кода:** %s\n' "$summary"
+      printf '\n**Code quality:** %s\n' "$summary"
       [ -n "$findings" ] && printf '\n%s\n' "$findings"
-      printf '\nОдобрить: кнопка на дашборде или метка `decision:approved`. Вернуть: комментарий с причиной.%s' "$footer"
+      printf '\nApprove: the dashboard button (or the `decision:approved` label until signing is on). Send back: a comment with the reason.%s' "$footer"
     } | comment
     ;;
   *) status error "Unknown verdict: $verdict"; exit 1 ;;

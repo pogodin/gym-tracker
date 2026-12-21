@@ -1,0 +1,14 @@
+# Instructions for agents in gym-tracker
+
+## Language
+- **Everything in this repo and on GitHub is in English**: code, comments, docs, specs, commit messages, PR titles and descriptions, PR and issue comments, review output. This is a public repo; other developers must be able to join or fork it.
+- Russian is only for chat with Sergey and for the factory dashboard. User-facing app strings follow the app's i18n, not this rule.
+
+## Merging (dim-forge factory)
+- Never merge your own PR and never enable auto-merge. The `ai-review` workflow reviews and merges. Policy: https://github.com/pogodin/dim-forge/blob/main/factory/review-policy.md
+- Never add the `decision:approved` label. On `status:changes-requested`, fix and push to the same branch.
+- Changes to `.github/` and `spec/` always go to Sergey; `spec/` also needs the `gate:spec` label.
+- Write honest, specific PR descriptions: the reviewer and Sergey's decision card are built from them.
+
+## Where things are
+See README.md.
