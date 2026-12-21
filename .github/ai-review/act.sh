@@ -122,7 +122,7 @@ case "$verdict" in
       echo "<!-- ai-review:decision $(jq -c '(.decision // {}) + {summary: .summary, summary_ru: .summary_ru}' <<<"$RESULT" | base64 -w0) -->"
       title=$(d title); echo "🧭 **Needs Sergey's decision: ${title:-change to CI, factory rules or spec}**"
       [ -n "${FORCE_REASON:-}" ] && echo "" && echo "_Automatic rule: ${FORCE_REASON}_"
-      for pair in "Before:before" "After:after" "Why:why" "Trade-offs:tradeoffs" "Alternatives:alternatives"; do
+      for pair in "Problem:problem" "Solution:solution" "Before:before" "After:after" "Why:why" "Trade-offs:tradeoffs" "Alternatives:alternatives" "Reviewer recommends:recommendation"; do
         v=$(d "${pair#*:}"); [ -z "$v" ] && continue
         # Multi-line values (the numbered list of alternatives) need a blank line to render as a list.
         if [[ "$v" == *$'\n'* ]]; then printf '\n**%s:**\n\n%s\n' "${pair%%:*}" "$v"; else printf '\n**%s:** %s\n' "${pair%%:*}" "$v"; fi
