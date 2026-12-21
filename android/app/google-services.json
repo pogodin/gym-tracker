@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "683419063930",
+    "project_id": "gym-tracker-testing",
+    "storage_bucket": "gym-tracker-testing.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:683419063930:android:36ff089632b72ea40f0dc3",
+        "android_client_info": {
+          "package_name": "com.gymtracker.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "683419063930-qujfckg52mt1jf2ut8vsgigp0v2tdtk9.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.gymtracker.app",
+            "certificate_hash": "2ec294682e2175146c9904d16e52999e7e8e3b44"
+          }
+        },
+        {
+          "client_id": "683419063930-gpjm3olt8808fou7o2uvggtnn9ku9f4r.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB-BSJtlpF3RCAYrigeb_7xwphkaxn3Cmw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "683419063930-gpjm3olt8808fou7o2uvggtnn9ku9f4r.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

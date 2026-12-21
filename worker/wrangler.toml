@@ -6,7 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [env.dev]
 name = "gym-api-dev"
-vars = { ENVIRONMENT = "dev", AUTH_MODE = "test", AI_MODE = "live", FIREBASE_PROJECT_ID = "gym-tracker-dev", GH_REPO = "pogodin/gym-tracker" }
+vars = { ENVIRONMENT = "dev", AUTH_MODE = "test", AI_MODE = "live", FIREBASE_PROJECT_ID = "gym-tracker-testing", GH_REPO = "pogodin/gym-tracker" }
 d1_databases = [{ binding = "DB", database_name = "gym-tracker-dev", database_id = "REPLACED_BY_CI", migrations_dir = "migrations" }]
 
 [env.prod]

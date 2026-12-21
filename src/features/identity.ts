@@ -1,13 +1,64 @@
-// Who the app talks to the Worker as. Until Firebase sign-in is configured (AC-1), dev builds use a
-// per-install test identity that only the dev Worker accepts; sync stays off without a real account.
+// Who the app talks to the Worker as, and when sync runs (AC-1, AC-2).
+// Android builds with VITE_AUTH_MODE=firebase use Firebase Auth (anonymous first, then Google or email).
+// Web and acceptance-test builds use a per-install test identity that only the dev Worker accepts.
+import { useSyncExternalStore } from 'react';
 import type { DataContext } from '../data/context';
-import { setTokenProvider } from './api';
+import { apiConfigured, apiFetch, setTokenProvider } from './api';
+import { syncOnce, type SyncResponse } from '../sync/engine';
+import { ensureSignedIn, firebaseEnabled, idToken, onAccountChange, type Account } from '../platform/auth';
 
-export function initIdentity(ctx: DataContext) {
-  if (import.meta.env.VITE_AUTH_MODE === 'test') {
+let account: Account | null = null;
+const listeners = new Set<() => void>();
+function setAccount(a: Account | null) {
+  account = a;
+  listeners.forEach((l) => l());
+}
+
+export function useAccount(): Account | null {
+  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, () => account);
+}
+export const accountsAvailable = () => firebaseEnabled();
+
+/** Sync runs only for a linked (non-anonymous) account and when the Worker URL is configured. */
+export const syncEnabled = () => apiConfigured() && !!account && !account.anonymous;
+
+let onSynced: () => void = () => {};
+let ctxRef: DataContext | null = null;
+let running: Promise<void> | null = null;
+
+/** Runs one sync now (coalesced). Safe to call often: start, resume, after a workout, every few minutes. */
+export function requestSync(): Promise<void> {
+  if (!ctxRef || !syncEnabled()) return Promise.resolve();
+  const ctx = ctxRef;
+  running ??= (async () => {
+    try {
+      const r = await syncOnce(ctx, async (body) => {
+        const res = await apiFetch('/sync', { method: 'POST', body: JSON.stringify(body) });
+        if (!res.ok) throw new Error(`sync ${res.status}`);
+        return (await res.json()) as SyncResponse;
+      });
+      if (r.pulled > 0) onSynced();
+    } catch {
+      // Offline or server error: the outbox keeps the changes; the next run retries.
+    } finally {
+      running = null;
+    }
+  })();
+  return running;
+}
+
+export function initIdentity(ctx: DataContext, afterPull: () => void) {
+  ctxRef = ctx;
+  onSynced = afterPull;
+  if (firebaseEnabled()) {
+    setTokenProvider(idToken);
+    onAccountChange((a) => {
+      const wasLinked = account && !account.anonymous;
+      setAccount(a);
+      if (a && !a.anonymous && !wasLinked) void requestSync();
+    });
+    void ensureSignedIn().then((a) => { setAccount(a); void requestSync(); }).catch(() => setAccount(null));
+  } else if (import.meta.env.VITE_AUTH_MODE === 'test') {
     setTokenProvider(async () => `test:${ctx.deviceId}`);
   }
 }
-
-/** Sync runs only for a signed-in (linked) account. */
-export const syncEnabled = () => false;

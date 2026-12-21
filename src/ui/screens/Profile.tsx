@@ -16,6 +16,7 @@ import { Confirm, Sheet } from '../kit/Sheet';
 import { fmtDate } from '../kit/format';
 import { Slot } from '../layout/Slot';
 import { APP_VERSION } from '../../features/assistant';
+import { AccountSection } from './AccountSection';
 
 function Row({ label, value, onClick, testId, danger }: { label: string; value?: string; onClick: () => void; testId?: string; danger?: boolean }) {
   return (
@@ -54,6 +55,7 @@ export function Profile() {
   return (
     <Page title="Profile" back="/">
       {message && <p className="mx-4 mt-3 rounded-xl bg-green-50 p-3 text-sm text-green-800 dark:bg-green-900/30 dark:text-green-200">{message}</p>}
+      <AccountSection onMessage={setMessage} />
       <Slot layout={layout} screen="profile" slot="body" className="divide-y divide-gray-100 dark:divide-gray-800" render={{
         'units-setting': (_p, k) => <Row key={k} testId="settings-units" label="Units" value={unit} onClick={() => setSheet('units')} />,
         'theme-setting': (_p, k) => <Row key={k} testId="settings-theme" label="Theme" value={{ system: 'Follow phone', light: 'Light', dark: 'Dark' }[settings.theme]} onClick={() => setSheet('theme')} />,
