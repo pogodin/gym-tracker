@@ -1,0 +1,8 @@
+# Diagnostic only (not an acceptance flow): reach the set rows and the assistant sheet, then stop,
+# so the workflow can print the accessibility hierarchy Maestro sees on the emulator.
+appId: com.gymtracker.app
+---
+- launchApp: { clearState: true }
+- runFlow: { file: ../../spec/scenarios/flows/_setup-template.yaml, env: { NAME: "Diag", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Diag" }
+- tapOn: { id: "add-set-0" }
