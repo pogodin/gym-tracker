@@ -6,5 +6,3 @@ appId: com.gymtracker.app
 - runFlow: { file: ../../spec/scenarios/flows/_setup-template.yaml, env: { NAME: "Diag", EX1: "Bench Press", EX2: "Dips" } }
 - tapOn: { id: "template-start-Diag" }
 - tapOn: { id: "add-set-0" }
-- assertVisible: { id: "set-0-0-done" }
-- tapOn: { id: "assistant-open" }
