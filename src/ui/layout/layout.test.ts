@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_LAYOUT } from './defaultLayout';
 import { applyPatch } from './patch';
 import { findBlock, isVisible, resolveSlot } from './resolve';
-import { validateLayout } from './schema';
+import { MAX_LAYOUT_BYTES, validateLayout } from './schema';
 import { BLOCKS } from './blocks';
 import { testContext } from '../../data/testing/testContext';
 import { appendLayout, currentLayout, resetLayout, undoLayout } from '../../data/repos/layout';
@@ -54,6 +54,20 @@ describe('layout config (AI-1, AI-9)', () => {
     expect(resolveSlot(null, 'workout', 'header')).toEqual(DEFAULT_LAYOUT.screens.workout.header);
     const broken = { ...DEFAULT_LAYOUT, screens: { workout: { header: [{ block: 'nope' }, { block: 'finish-button', props: { shape: 'x' } }] } } };
     expect(resolveSlot(broken as never, 'workout', 'header')).toEqual([{ block: 'finish-button', props: {} }]);
+  });
+
+  it('a slot whose blocks are all invalid falls back to the default', () => {
+    const cfg = structuredClone(DEFAULT_LAYOUT);
+    const [screen, slots] = Object.entries(cfg.screens)[0];
+    const slot = Object.keys(slots)[0];
+    cfg.screens[screen][slot] = [{ block: 'no-such-block', props: {} }];
+    expect(resolveSlot(cfg, screen, slot)).toEqual(DEFAULT_LAYOUT.screens[screen][slot]);
+  });
+
+  it('size limit counts bytes, not characters', () => {
+    const cfg = structuredClone(DEFAULT_LAYOUT);
+    cfg.screens['ж'.repeat(MAX_LAYOUT_BYTES / 2 + 10)] = {}; // under the limit in characters, over it in bytes
+    expect(validateLayout(cfg).some((p) => p.message === 'layout too large')).toBe(true);
   });
 
   it('patch failures reject the whole patch', () => {

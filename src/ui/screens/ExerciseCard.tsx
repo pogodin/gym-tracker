@@ -1,0 +1,198 @@
+// One exercise in a workout: set rows (WR-9, WR-10, WR-11), warm-ups (WR-17), plates (WR-18), rest timer (WR-13).
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import type { WorkoutExercise, WorkoutSet } from '../../domain/model';
+import { fromGrams, toGrams, type WeightUnit } from '../../domain/units';
+import { platesFor, type PlateConfig } from '../../domain/plates';
+import { warmupSets } from '../../domain/warmup';
+import { formatCountdown } from '../../domain/restTimer';
+import { useAction } from '../../features/data';
+import { useRestRemaining, useRestTimer } from '../../features/restTimer';
+import { addSet, removeSet, removeWorkoutExercise, moveWorkoutExercise, setWarmups, updateSet, type SetPatch } from '../../data/repos/workouts';
+import { updateExercise } from '../../data/repos/exercises';
+import { NumberField } from '../kit/NumberField';
+import { Icon } from '../kit/Icon';
+import { tid } from '../kit/tid';
+import { Sheet } from '../kit/Sheet';
+import { fmtSet } from '../kit/format';
+
+export interface CardOptions {
+  showPrevious: boolean;
+  showPlates: boolean;
+  showAddSet: boolean;
+  showWarmup: boolean;
+  /** Where the rest timer renders inside the card, or null when hidden/placed elsewhere. */
+  restTimer: 'top' | 'bottom' | null;
+  /** Live logging with the rest-timer block visible somewhere: marking a set done starts it (WR-13, WR-16). */
+  startRest: boolean;
+  actionOrder: string[];
+}
+
+export function ExerciseCard({ we, index, count, workoutId, previous, unit, plates, options }: {
+  we: WorkoutExercise; index: number; count: number; workoutId: string; previous: WorkoutSet[];
+  unit: WeightUnit; plates: PlateConfig; options: CardOptions;
+}) {
+  const run = useAction();
+  const navigate = useNavigate();
+  const rest = useRestTimer();
+  const [menu, setMenu] = useState(false);
+  const [plateFor, setPlateFor] = useState<number | null>(null);
+  const [setMenuFor, setSetMenuFor] = useState<WorkoutSet | null>(null);
+  const kind = we.exercise.kind;
+  const hasWeight = kind === 'barbell' || kind === 'dumbbell_machine' || kind === 'bodyweight';
+  const timed = kind === 'timed';
+  const working = we.sets.filter((s) => !s.isWarmup);
+  const firstWorkingWeight = working.find((s) => s.weightG !== null)?.weightG ?? null;
+
+  const patch = (s: WorkoutSet, p: SetPatch) => run((ctx) => updateSet(ctx, s.id, p));
+
+  const toggleDone = async (s: WorkoutSet) => {
+    const done = !s.done;
+    await patch(s, { done });
+    if (done && options.startRest) {
+      rest.start({ workoutExerciseId: we.id, exerciseId: we.exercise.id, exerciseName: we.exercise.name, seconds: we.exercise.restSeconds });
+    }
+  };
+
+  const addWarmups = async () => {
+    if (firstWorkingWeight === null) return;
+    const sets = warmupSets(fromGrams(firstWorkingWeight, unit), plates).map((w) => ({ weightG: toGrams(w.weight, unit), reps: w.reps }));
+    await run((ctx) => setWarmups(ctx, we.id, sets));
+  };
+
+  let workingIdx = 0;
+  const rows = we.sets.map((s, j) => {
+    const prev = s.isWarmup ? undefined : previous[workingIdx++];
+    return { s, j, prev };
+  });
+
+  const actions: Record<string, ReactNode> = {
+    'add-set-button': options.showAddSet && (
+      <button key="add-set" {...tid(`add-set-${index}`)} onClick={() => run((ctx) => addSet(ctx, we.id))}
+        className="flex-1 rounded-lg bg-gray-100 py-2 text-sm font-semibold dark:bg-gray-800">+ Add set</button>
+    ),
+    'warmup-button': options.showWarmup && kind === 'barbell' && (
+      <button key="warmup" {...tid(`add-warmup-${index}`)} disabled={firstWorkingWeight === null} onClick={addWarmups}
+        className="flex-1 rounded-lg bg-gray-100 py-2 text-sm font-semibold disabled:opacity-40 dark:bg-gray-800">Add warm-up</button>
+    ),
+  };
+
+  const timer = options.restTimer && rest.workoutExerciseId === we.id ? <RestTimerBlock /> : null;
+
+  return (
+    <section {...tid(`exercise-${index}`)} className="mx-3 my-3 rounded-2xl bg-white p-3 shadow-sm dark:bg-gray-900">
+      <div className="mb-2 flex items-center gap-2">
+        <button {...tid(`exercise-${index}-name`)} className="min-w-0 flex-1 truncate text-left text-base font-semibold text-blue-700 dark:text-blue-300"
+          onClick={() => navigate(`/exercise/${we.exercise.id}`)}>
+          {we.exercise.name}
+        </button>
+        <button aria-label={`More for ${we.exercise.name}`} className="rounded-full p-1.5 text-gray-500" onClick={() => setMenu(true)}><Icon name="more" /></button>
+      </div>
+      {options.restTimer === 'top' && timer}
+      <div className="grid items-center gap-x-2 gap-y-1.5 text-sm"
+        style={{ gridTemplateColumns: `2rem ${options.showPrevious ? 'minmax(3.5rem,1fr)' : ''} ${hasWeight ? 'minmax(3.5rem,1fr)' : ''} minmax(3rem,1fr) 2.5rem` }}>
+        <div className="text-center text-xs text-gray-500">Set</div>
+        {options.showPrevious && <div className="text-center text-xs text-gray-500">Previous</div>}
+        {hasWeight && <div className="text-center text-xs text-gray-500">{kind === 'bodyweight' ? `+${unit}` : unit}</div>}
+        <div className="text-center text-xs text-gray-500">{timed ? 'Sec' : 'Reps'}</div>
+        <div className="text-center text-xs text-gray-500"><Icon name="check" className="mx-auto h-4 w-4" /></div>
+        {rows.map(({ s, j, prev }) => {
+          const id = `set-${index}-${j}`;
+          const weight = s.weightG === null ? null : fromGrams(s.weightG, unit);
+          return (
+            <Row key={s.id} done={s.done}>
+              <button className={`text-center font-semibold ${s.isWarmup ? 'text-orange-500' : 'text-gray-600 dark:text-gray-300'}`} onClick={() => setSetMenuFor(s)}
+                aria-label={`Set ${s.isWarmup ? 'W' : s.setNumber} options`}>
+                {s.isWarmup ? 'W' : s.setNumber}
+              </button>
+              {options.showPrevious && (
+                <div {...tid(`${id}-previous`)} className="truncate text-center text-gray-400">{prev ? fmtSet(prev, unit) || '–' : '–'}</div>
+              )}
+              {hasWeight && (
+                <div className="relative">
+                  <NumberField testId={`${id}-weight`} label="Weight" value={weight}
+                    placeholder={prev?.weightG != null ? fromGrams(prev.weightG, unit) : null}
+                    onCommit={(v) => patch(s, { weightG: v === null ? null : toGrams(v, unit) })}
+                    className={options.showPlates && kind === 'barbell' && weight !== null ? 'pr-6' : ''} />
+                  {options.showPlates && kind === 'barbell' && weight !== null && (
+                    <button {...tid(`${id}-plates`)} aria-label="Plate calculator" onClick={() => setPlateFor(weight)}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 text-gray-400"><Icon name="plate" className="h-4 w-4" /></button>
+                  )}
+                </div>
+              )}
+              {timed ? (
+                <NumberField testId={`${id}-reps`} label="Seconds" value={s.durationS} decimals={false} placeholder={prev?.durationS ?? null}
+                  onCommit={(v) => patch(s, { durationS: v })} />
+              ) : (
+                <NumberField testId={`${id}-reps`} label="Reps" value={s.reps} decimals={false} placeholder={prev?.reps ?? null}
+                  onCommit={(v) => patch(s, { reps: v })} />
+              )}
+              <button {...tid(`${id}-done`)} aria-label={s.done ? 'Mark not done' : 'Mark done'} aria-pressed={s.done} onClick={() => toggleDone(s)}
+                className={`mx-auto flex h-9 w-9 items-center justify-center rounded-lg ${s.done ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-400 dark:bg-gray-800'}`}>
+                <Icon name="check" />
+              </button>
+            </Row>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex gap-2">{options.actionOrder.map((a) => actions[a]).filter(Boolean)}</div>
+      {options.restTimer === 'bottom' && timer}
+
+      <Sheet open={menu} onClose={() => setMenu(false)} title={we.exercise.name}>
+        <div className="flex flex-col">
+          <button disabled={index === 0} className="py-3 text-left disabled:opacity-40" onClick={() => { setMenu(false); void run((ctx) => moveWorkoutExercise(ctx, workoutId, index, index - 1)); }}>Move up</button>
+          <button disabled={index === count - 1} className="py-3 text-left disabled:opacity-40" onClick={() => { setMenu(false); void run((ctx) => moveWorkoutExercise(ctx, workoutId, index, index + 1)); }}>Move down</button>
+          <button className="py-3 text-left text-red-600" onClick={() => { setMenu(false); void run((ctx) => removeWorkoutExercise(ctx, we.id)); }}>Remove exercise</button>
+        </div>
+      </Sheet>
+      <Sheet open={!!setMenuFor} onClose={() => setSetMenuFor(null)} title="Set">
+        <button className="w-full py-3 text-left text-red-600" onClick={() => { const s = setMenuFor!; setSetMenuFor(null); void run((ctx) => removeSet(ctx, s.id)); }}>Remove set</button>
+      </Sheet>
+      <PlateSheet weight={plateFor} unit={unit} plates={plates} onClose={() => setPlateFor(null)} />
+    </section>
+  );
+}
+
+function Row({ done, children }: { done: boolean; children: ReactNode }) {
+  return <div className={`contents ${done ? '[&>*]:opacity-80' : ''}`}>{children}</div>;
+}
+
+function PlateSheet({ weight, unit, plates, onClose }: { weight: number | null; unit: WeightUnit; plates: PlateConfig; onClose: () => void }) {
+  const load = weight === null ? null : platesFor(weight, plates);
+  return (
+    <Sheet open={weight !== null} onClose={onClose} title={`Plates for ${weight} ${unit}`} testId="plate-calculator">
+      {load && (
+        <>
+          <p className="text-sm text-gray-500">Bar {plates.bar} {unit}. Each side:</p>
+          <p {...tid('plate-calculator-per-side')} className="my-2 text-2xl font-bold">{load.perSide.length ? load.perSide.join(' + ') : 'Empty bar'}</p>
+          {load.difference > 0 && (
+            <p className="text-sm text-amber-600">{weight} {unit} can't be loaded exactly. Closest lower: {load.loaded} {unit} ({load.difference} {unit} less).</p>
+          )}
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** The rest countdown block (WR-13, WR-14). testIDs: rest-timer, rest-timer-value, rest-timer-plus/minus. */
+export function RestTimerBlock() {
+  const rest = useRestTimer();
+  const run = useAction();
+  const remaining = useRestRemaining();
+  if (remaining === null) return null;
+  const adjust = (delta: number) => {
+    const seconds = rest.adjust(delta);
+    const exerciseId = rest.exerciseId;
+    if (exerciseId) void run((ctx) => updateExercise(ctx, exerciseId, { restSeconds: seconds }));
+  };
+  return (
+    <div {...tid('rest-timer')} className={`mt-2 flex items-center gap-2 rounded-xl px-3 py-2 ${remaining === 0 ? 'bg-green-100 dark:bg-green-900/40' : 'bg-blue-50 dark:bg-blue-900/30'}`}>
+      <Icon name="timer" className="h-5 w-5 text-blue-600" />
+      <span className="text-sm text-gray-600 dark:text-gray-300">Rest</span>
+      <span {...tid('rest-timer-value')} className="flex-1 text-xl font-bold tabular-nums">{formatCountdown(remaining)}</span>
+      <button {...tid('rest-timer-minus')} aria-label="15 seconds less" onClick={() => adjust(-15)} className="rounded-lg bg-white px-2.5 py-1 text-sm font-semibold dark:bg-gray-800">−15</button>
+      <button {...tid('rest-timer-plus')} aria-label="15 seconds more" onClick={() => adjust(15)} className="rounded-lg bg-white px-2.5 py-1 text-sm font-semibold dark:bg-gray-800">+15</button>
+      <button aria-label="Skip rest" onClick={rest.stop} className="rounded-lg px-2 py-1 text-sm text-gray-500">Skip</button>
+    </div>
+  );
+}

@@ -29,7 +29,7 @@ export function validateLayout(config: unknown): LayoutProblem[] {
   const parsed = layoutConfig.safeParse(config);
   if (!parsed.success) return parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
   const problems: LayoutProblem[] = [];
-  if (JSON.stringify(config).length > MAX_LAYOUT_BYTES) problems.push({ path: '', message: 'layout too large' });
+  if (new TextEncoder().encode(JSON.stringify(config)).length > MAX_LAYOUT_BYTES) problems.push({ path: '', message: 'layout too large' });
 
   const present = new Map<string, boolean>(); // locked block id → visible somewhere
   for (const [screen, slots] of Object.entries(parsed.data.screens)) {

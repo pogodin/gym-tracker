@@ -1,7 +1,7 @@
 // Logging a workout (WR-*): start/resume, exercises, sets, warm-ups, finish, cancel, auto-finish.
 import type { Db } from '../db';
 import type { ExerciseKind, FinishReason, Workout, WorkoutExercise, WorkoutSet, TrashReason } from '../../domain/model';
-import { nextWorkingSetNumber, planWorkout, templateDiff, weightForNewSet } from '../../domain/workoutPlan';
+import { nextWorkingSetNumber, planWorkout, templateDiff, weightForNewSet } from '../../domain/workoutRules';
 import { autoFinishTime, shouldAutoFinish } from '../../domain/autoFinish';
 import { recordChange, type DataContext } from '../context';
 import { uuidv7 } from '../ids';
