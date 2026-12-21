@@ -47,8 +47,8 @@ jobs:
           mkdir -p /tmp/flows && cp spec/scenarios/flows/*.yaml /tmp/flows/
           sed -i '1i androidWebViewHierarchy: devtools' /tmp/flows/*.yaml
           FLOWS=$(ls /tmp/flows/*.yaml | grep -v '/_')
-          if [ -z "$VITE_API_URL" ]; then
-            echo "::warning::vars.GYM_API_DEV_URL not set: skipping AI flows"
+          if [ -z "$VITE_API_URL" ] || ! curl -fsS --max-time 10 "$VITE_API_URL/health" >/dev/null; then
+            echo "::warning::The dev Worker ($VITE_API_URL) is not reachable: skipping AI flows"
             FLOWS=$(echo "$FLOWS" | grep -v '/ai-')
           fi
           echo "FLOWS=$(echo $FLOWS)" >> "$GITHUB_ENV"
@@ -58,6 +58,7 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
+          profile: pixel_6   # phone-sized screen; the default AVD is 320x640, smaller than any phone we target
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
