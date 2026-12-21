@@ -316,7 +316,7 @@ Each is one small PR, in this order. Steps 1 to 5 need no product decisions.
 1. `spec-trace` script, generated `spec/TRACE.md`, CI check; done in `scripts/spec-trace.mjs` and [spec-trace.md](../spec-trace.md). Still open: the 2 remaining gaps listed there (`AC-7`, `AI-6`), and replace the hand-written table in `spec/scenarios/README.md` (needs `gate:spec`) (G2).
 2. Web runner that reads the Maestro YAML directly, in CI on every PR; Maestro on an Android emulator nightly (G1).
 3. Remove drift: install and configure boundary lint or correct the architecture text; align the blocks description with the code; retire `docs/screens/` and `e2e/maestro/`; refresh the README (G3 to G5).
-4. Diagram set v1 (six views), generators for views 2, 3, 5, the diagram map and its check.
+4. Diagram set v1: done for views 1 to 4 and 6 in [docs/architecture/diagrams/](../architecture/diagrams/README.md), with generators for views 2 and 3 and the diagram map. Still open: view 5 (screen map) and teaching the AI reviewer to check the diagram map.
 5. `docs/decisions/` with the template and the three backfilled decisions.
 6. Property tests: any-layout and sync convergence.
 7. Beta kit: "Report a problem", usage counters (D3, with a spec rule), weekly digest, Play internal testing.

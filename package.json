@@ -22,6 +22,7 @@
     "test:e2e:cloud:multi": "npx tsx scripts/maestro-multi-agent.ts",
     "test": "vitest run",
     "spec:trace": "node scripts/spec-trace.mjs",
+    "diagrams": "node scripts/gen-diagrams.mjs",
     "typecheck": "tsc -b",
     "test:e2e:ai": "scripts/e2e-web/run-ai.sh"
   },
