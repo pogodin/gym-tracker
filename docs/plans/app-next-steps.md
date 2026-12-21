@@ -330,9 +330,11 @@ Decided by Sergey on 2026-12-21:
 
 | # | Question | Decision |
 |---|---|---|
-| D1 | Direction after MVP acceptance: real users first, deepen the adaptive UI, or catch up with Stacked | **Real users first** (private beta; later features chosen by requests and usage) |
+| D1 | Direction after MVP acceptance: real users first, deepen the adaptive UI, or catch up with Stacked | **Real users first**, as a parallel track, not a gate (see note below) |
 | D2 | Diagram approach: Mermaid in the repo with generated views, or Figma boards | **Mermaid in the repo** |
 | D3 | Collect anonymous usage counts in the beta (no workout contents) | **Yes, counters only** |
+
+Note on D1 (Sergey, 2026-12-21): work on the interface and functionality continues **regardless of the beta outcome**. The beta feeds and re-orders the feature queue; it never blocks it. If testers give little signal, the queue is filled from the backlog, Sergey's own use and ideas, and the adaptive UI track (direction B).
 
 ## 10. Risks of this plan
 
