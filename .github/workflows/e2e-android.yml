@@ -46,6 +46,9 @@ jobs:
           # (docs.maestro.dev/troubleshooting/known-issues). Debug builds allow WebView debugging.
           mkdir -p /tmp/flows && cp spec/scenarios/flows/*.yaml /tmp/flows/
           sed -i '1i androidWebViewHierarchy: devtools' /tmp/flows/*.yaml
+          # Maestro reads `id` as a full-match regex, so literal parentheses in an id never match.
+          # Turn "(copy)" into ".copy." in the copies; the spec fix goes through gate:spec separately.
+          sed -i -E '/id: /s/\(copy\)/.copy./g' /tmp/flows/*.yaml
           FLOWS=$(ls /tmp/flows/*.yaml | grep -v '/_')
           if [ -z "$VITE_API_URL" ] || ! curl -fsS --max-time 10 "$VITE_API_URL/health" >/dev/null; then
             echo "::warning::The dev Worker ($VITE_API_URL) is not reachable: skipping AI flows"
@@ -60,9 +63,16 @@ jobs:
           arch: x86_64
           profile: pixel_6   # phone-sized screen; the default AVD is 320x640, smaller than any phone we target
           disable-animations: true
+          ram-size: 4096M
+          cores: 4
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            # A cold Pixel 6 image with software GPU can raise "Pixel Launcher isn't responding",
+            # which covers the app. Hide such dialogs and let the system settle first.
+            adb shell settings put global hide_error_dialogs 1
+            adb shell am force-stop com.google.android.apps.nexuslauncher || true
+            sleep 20
             maestro test --format junit --output maestro-report.xml --debug-output maestro-debug $FLOWS || { echo "::group::WebView version"; adb shell dumpsys package com.google.android.webview | grep -m2 versionName; echo "::endgroup::"; echo "::group::Diagnostic: hierarchy with the assistant open"; maestro test .github/e2e-diag/rows.yaml; sleep 2; echo "SCREENSHOT_BASE64_BEGIN"; adb exec-out screencap -p | base64 -w0; echo; echo "SCREENSHOT_BASE64_END"; maestro hierarchy | grep -oE '"(resource-id|text|accessibilityText|hintText)" ?: ?"[^"]+"' | head -120; echo "::endgroup::"; echo "::group::WebView console errors"; adb logcat -d | grep -E "Capacitor/Console" | grep -iE "error|uncaught|warn" | tail -60; echo "::endgroup::"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
