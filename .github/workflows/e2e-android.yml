@@ -46,6 +46,9 @@ jobs:
           # (docs.maestro.dev/troubleshooting/known-issues). Debug builds allow WebView debugging.
           mkdir -p /tmp/flows && cp spec/scenarios/flows/*.yaml /tmp/flows/
           sed -i '1i androidWebViewHierarchy: devtools' /tmp/flows/*.yaml
+          # A cold app start on a software-GPU emulator can show a blank WebView for 20 s or more;
+          # wait for the first screen after each launch instead of failing the first tap.
+          sed -i -E 's/^- launchApp: \{ clearState: true \}$/&\n- extendedWaitUntil: { visible: { id: "start-workout" }, timeout: 60000 }/' /tmp/flows/*.yaml
           FLOWS=$(ls /tmp/flows/*.yaml | grep -v '/_')
           if [ -z "$VITE_API_URL" ] || ! curl -fsS --max-time 10 "$VITE_API_URL/health" >/dev/null; then
             echo "::warning::The dev Worker ($VITE_API_URL) is not reachable: skipping AI flows"
