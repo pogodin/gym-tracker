@@ -1,0 +1,284 @@
+import { describe, expect, it } from 'vitest';
+import { testContext } from '../testing/testContext';
+import {
+  createTemplate, duplicateTemplate, getTemplate, listTemplates, listTemplateVersions, restoreTemplateVersion,
+  saveTemplate, trashTemplate, describeChange,
+} from './templates';
+import {
+  addSet, addWorkoutExercise, applyTemplateChoice, autoFinishIfIdle, cancelWorkout, finishWorkout, getActiveWorkout,
+  loadWorkout, moveWorkoutExercise, previousSets, removeWorkoutExercise, setWarmups, startWorkout, updateSet,
+  workoutTemplateChanges,
+} from './workouts';
+import {
+  beginEdit, changeWorkoutDate, deleteWorkoutForever, endEdit, listJournal, listTrash, listWorkoutVersions, purgeTrash,
+  restoreWorkout, restoreWorkoutVersion, trashWorkout,
+} from './history';
+import { bestWeightSeries, exerciseHistory } from './progress';
+import { getSettings, setSetting } from './settings';
+import { suggestExercises } from './exercises';
+import type { DataContext } from '../context';
+
+const MIN = 60_000;
+
+async function pushDay(ctx: DataContext) {
+  return createTemplate(ctx, 'Push Day', [{ name: 'Bench Press', kind: 'barbell' }, { name: 'Overhead Press', kind: 'barbell' }]);
+}
+
+async function logOneWorkout(ctx: DataContext & { advance(ms: number): void }, templateId: string, weightG = 61235, reps = 8) {
+  const w = await startWorkout(ctx, templateId);
+  const setId = await addSet(ctx, w.exercises[0].id, weightG);
+  await updateSet(ctx, setId, { reps, done: true });
+  ctx.advance(30 * MIN);
+  await finishWorkout(ctx, w.id);
+  ctx.advance(24 * 60 * MIN);
+  return w.id;
+}
+
+describe('templates (TP)', () => {
+  it('TP-1/TP-5 creates a template and reuses exercises case-insensitively', async () => {
+    const ctx = await testContext();
+    await pushDay(ctx);
+    await createTemplate(ctx, 'Push B', [{ name: 'bench press' }]);
+    const [a, b] = await listTemplates(ctx);
+    expect(a.exercises[0].id).toBe(b.exercises[0].id);
+    expect((await suggestExercises(ctx, 'pre')).map((e) => e.name)).toEqual(['Bench Press', 'Overhead Press']);
+  });
+
+  it('TP-3 each saved change is a version; restore makes a new version', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    expect(await saveTemplate(ctx, id, 'Push Day', [{ name: 'Bench Press' }, { name: 'Overhead Press' }])).toBeNull();
+    await saveTemplate(ctx, id, 'Push Day', [{ name: 'Bench Press' }, { name: 'Dips', kind: 'bodyweight' }]);
+    const versions = await listTemplateVersions(ctx, id);
+    expect(versions.map((v) => [v.versionNo, v.changeNote])).toEqual([[2, 'added Dips, removed Overhead Press'], [1, 'created']]);
+    await restoreTemplateVersion(ctx, id, 1);
+    const t = await getTemplate(ctx, id);
+    expect(t.versionNo).toBe(3);
+    expect(t.exercises.map((e) => e.name)).toEqual(['Bench Press', 'Overhead Press']);
+    expect((await listTemplateVersions(ctx, id))[0].changeNote).toBe('restored v1');
+  });
+
+  it('describes renames and reorders', () => {
+    expect(describeChange({ name: 'A', names: ['x', 'y'] }, { name: 'B', names: ['y', 'x'] })).toBe('renamed to B, reordered');
+  });
+
+  it('TP-2 duplicate is independent', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    const copy = await duplicateTemplate(ctx, id);
+    await saveTemplate(ctx, copy, 'Push Day (copy)', [{ name: 'Bench Press' }]);
+    expect((await getTemplate(ctx, id)).exercises).toHaveLength(2);
+    expect((await getTemplate(ctx, copy)).name).toBe('Push Day (copy)');
+  });
+
+  it('TP-4 deleting a template keeps its workouts and their name', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    await logOneWorkout(ctx, id);
+    await trashTemplate(ctx, id);
+    expect(await listTemplates(ctx)).toEqual([]);
+    const journal = await listJournal(ctx);
+    expect(journal).toHaveLength(1);
+    expect(journal[0].templateName).toBe('Push Day');
+    expect((await listTrash(ctx)).map((t) => [t.kind, t.title])).toEqual([['template', 'Push Day']]);
+  });
+});
+
+describe('workouts (WR)', () => {
+  it('WR-2 then WR-1: first workout has template exercises without sets, the next copies sets', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    const first = await startWorkout(ctx, id);
+    expect(first.exercises.map((e) => [e.exercise.name, e.sets.length])).toEqual([['Bench Press', 0], ['Overhead Press', 0]]);
+    await cancelWorkout(ctx, first.id);
+    await logOneWorkout(ctx, id);
+    const next = await startWorkout(ctx, id);
+    expect(next.exercises[0].sets.map((s) => [s.setNumber, s.weightG, s.reps, s.done])).toEqual([[1, 61235, 8, false]]);
+  });
+
+  it('WR-3/WR-7 empty workout; WR-8 resumes instead of duplicating', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    expect(w.exercises).toEqual([]);
+    expect((await startWorkout(ctx, null)).id).toBe(w.id);
+    expect((await getActiveWorkout(ctx))?.id).toBe(w.id);
+  });
+
+  it('WR-4/WR-5 new set takes the last weight and the next number', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    const we = await addWorkoutExercise(ctx, w.id, 'Squat');
+    await addSet(ctx, we, 100000);
+    await addSet(ctx, we);
+    const sets = (await loadWorkout(ctx.db, w.id)).exercises[0].sets;
+    expect(sets.map((s) => [s.setNumber, s.weightG])).toEqual([[1, 100000], [2, 100000]]);
+  });
+
+  it('WR-10/WR-6 reorder and remove keep positions 0..n-1', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    for (const n of ['A', 'B', 'C']) await addWorkoutExercise(ctx, w.id, n);
+    await moveWorkoutExercise(ctx, w.id, 2, 0);
+    let loaded = await loadWorkout(ctx.db, w.id);
+    expect(loaded.exercises.map((e) => [e.exercise.name, e.position])).toEqual([['C', 0], ['A', 1], ['B', 2]]);
+    await removeWorkoutExercise(ctx, loaded.exercises[1].id);
+    loaded = await loadWorkout(ctx.db, w.id);
+    expect(loaded.exercises.map((e) => [e.exercise.name, e.position])).toEqual([['C', 0], ['B', 1]]);
+  });
+
+  it('WR-17 warm-ups go before working sets and do not affect numbering', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    const we = await addWorkoutExercise(ctx, w.id, 'Squat');
+    await addSet(ctx, we, 102058);
+    await setWarmups(ctx, we, [{ weightG: 20412, reps: 10 }, { weightG: 49895, reps: 5 }]);
+    await addSet(ctx, we);
+    const sets = (await loadWorkout(ctx.db, w.id)).exercises[0].sets;
+    expect(sets.map((s) => [s.isWarmup, s.setNumber, s.weightG])).toEqual([
+      [true, 1, 20412], [true, 2, 49895], [false, 1, 102058], [false, 2, 102058]]);
+  });
+
+  it('WR-9 previous sets come from the last finished workout with that exercise', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    await logOneWorkout(ctx, id, 61235, 8);
+    const w = await startWorkout(ctx, id);
+    const prev = await previousSets(ctx, w.exercises.map((e) => e.exercise.id), w.id);
+    expect(prev.get(w.exercises[0].exercise.id)?.map((s) => [s.weightG, s.reps])).toEqual([[61235, 8]]);
+    expect(prev.get(w.exercises[1].exercise.id) ?? []).toEqual([]);
+  });
+
+  it('WR-12 detects template changes and applies each answer', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    const w = await startWorkout(ctx, id);
+    await addWorkoutExercise(ctx, w.id, 'Dips', 'bodyweight');
+    await removeWorkoutExercise(ctx, w.exercises[1].id);
+    const loaded = await loadWorkout(ctx.db, w.id);
+    expect(await workoutTemplateChanges(ctx, loaded)).toEqual({ added: ['Dips'], removed: ['Overhead Press'] });
+
+    await applyTemplateChoice(ctx, loaded, 'once');
+    expect((await getTemplate(ctx, id)).versionNo).toBe(1);
+    await applyTemplateChoice(ctx, loaded, 'update');
+    expect((await getTemplate(ctx, id)).exercises.map((e) => e.name)).toEqual(['Bench Press', 'Dips']);
+    await applyTemplateChoice(ctx, loaded, 'new', 'Push B');
+    expect((await listTemplates(ctx)).map((t) => t.name)).toEqual(['Push B', 'Push Day']);
+    expect((await loadWorkout(ctx.db, w.id)).templateName).toBe('Push B');
+  });
+
+  it('WR-19 finish records duration; cancel sends to the trash', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    ctx.advance(45 * MIN);
+    await finishWorkout(ctx, w.id);
+    const done = await loadWorkout(ctx.db, w.id);
+    expect(done.finishedAt! - done.startedAt).toBe(45 * MIN);
+    const c = await startWorkout(ctx, null);
+    await cancelWorkout(ctx, c.id);
+    expect(await getActiveWorkout(ctx)).toBeNull();
+    expect((await listTrash(ctx)).map((t) => t.reason)).toEqual(['cancelled']);
+  });
+
+  it('WR-20 auto-finishes after 20 idle minutes at the last activity time', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    const we = await addWorkoutExercise(ctx, w.id, 'Squat');
+    const lastActivity = ctx.now();
+    await addSet(ctx, we, 100000);
+    ctx.advance(19 * MIN);
+    expect(await autoFinishIfIdle(ctx)).toBeNull();
+    ctx.advance(MIN);
+    expect(await autoFinishIfIdle(ctx)).toBe(w.id);
+    const done = await loadWorkout(ctx.db, w.id);
+    expect([done.finishReason, done.finishedAt, done.exercises[0].sets.length]).toEqual(['auto_inactive', lastActivity, 1]);
+  });
+});
+
+describe('history and trash (HI)', () => {
+  it('HI-2/HI-3 edits keep the previous version; no-op edits leave no version', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    const wid = await logOneWorkout(ctx, id);
+
+    const noop = await beginEdit(ctx, wid);
+    await endEdit(ctx, wid, noop);
+    expect(await listWorkoutVersions(ctx, wid)).toEqual([]);
+    expect((await listJournal(ctx))[0].edited).toBe(false);
+
+    const token = await beginEdit(ctx, wid);
+    const set = (await loadWorkout(ctx.db, wid)).exercises[0].sets[0];
+    await updateSet(ctx, set.id, { reps: 10 });
+    await endEdit(ctx, wid, token);
+    expect((await listJournal(ctx))[0].edited).toBe(true);
+    const versions = await listWorkoutVersions(ctx, wid);
+    expect(versions.map((v) => v.snapshot.exercises[0].sets[0].reps)).toEqual([8]);
+
+    await restoreWorkoutVersion(ctx, wid, 1);
+    expect((await loadWorkout(ctx.db, wid)).exercises[0].sets[0].reps).toBe(8);
+    expect((await listWorkoutVersions(ctx, wid)).map((v) => v.versionNo)).toEqual([2, 1]);
+  });
+
+  it('HI-2 change date keeps duration', async () => {
+    const ctx = await testContext();
+    const wid = await logOneWorkout(ctx, await pushDay(ctx));
+    const before = await loadWorkout(ctx.db, wid);
+    await changeWorkoutDate(ctx, wid, before.startedAt - 3 * 24 * 60 * MIN);
+    const after = await loadWorkout(ctx.db, wid);
+    expect(after.finishedAt! - after.startedAt).toBe(before.finishedAt! - before.startedAt);
+  });
+
+  it('HI-4/HI-5 trash, restore, delete forever, 30-day purge', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    const a = await logOneWorkout(ctx, id);
+    const b = await logOneWorkout(ctx, id);
+    await trashWorkout(ctx, a);
+    expect((await listJournal(ctx)).map((j) => j.id)).toEqual([b]);
+    await restoreWorkout(ctx, a);
+    expect(await listJournal(ctx)).toHaveLength(2);
+
+    await trashWorkout(ctx, a);
+    await deleteWorkoutForever(ctx, a);
+    expect(await listTrash(ctx)).toEqual([]);
+
+    await trashWorkout(ctx, b);
+    ctx.advance(29 * 24 * 60 * MIN);
+    expect(await purgeTrash(ctx)).toBe(0);
+    ctx.advance(2 * 24 * 60 * MIN);
+    expect(await purgeTrash(ctx)).toBe(1);
+    expect(await listTrash(ctx)).toEqual([]);
+  });
+});
+
+describe('progress (PR) and settings (AC)', () => {
+  it('PR-1/PR-4 best working weight per workout, no warm-ups, no trashed workouts', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    await logOneWorkout(ctx, id, 61235);
+    const w2 = await startWorkout(ctx, id);
+    const we = w2.exercises[0].id;
+    await setWarmups(ctx, we, [{ weightG: 200000, reps: 1 }]);
+    await updateSet(ctx, w2.exercises[0].sets[0].id, { weightG: 63503 });
+    await finishWorkout(ctx, w2.id);
+    ctx.advance(24 * 60 * MIN);
+    const w3 = await logOneWorkout(ctx, id, 90000);
+    await trashWorkout(ctx, w3);
+    const exerciseId = w2.exercises[0].exercise.id;
+    expect((await bestWeightSeries(ctx, exerciseId)).map((p) => p.bestG)).toEqual([61235, 63503]);
+    expect((await exerciseHistory(ctx, exerciseId)).map((h) => h.sets.length)).toEqual([1, 1]);
+  });
+
+  it('AC-3 lb by default; settings persist', async () => {
+    const ctx = await testContext();
+    expect((await getSettings(ctx)).unit).toBe('lb');
+    await setSetting(ctx, 'unit', 'kg');
+    expect((await getSettings(ctx)).unit).toBe('kg');
+  });
+
+  it('every write lands in the sync outbox', async () => {
+    const ctx = await testContext();
+    await pushDay(ctx);
+    const rows = await ctx.db.all<{ entity: string }>('SELECT DISTINCT entity FROM sync_outbox ORDER BY entity');
+    expect(rows.map((r) => r.entity)).toEqual(['exercise', 'template', 'template_version']);
+  });
+});
