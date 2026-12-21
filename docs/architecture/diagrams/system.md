@@ -1,7 +1,8 @@
 # System
 
-What runs where, and who talks to whom. Hand-written; code paths it describes are in [diagram-map.yaml](diagram-map.yaml).
+What runs where, and who talks to whom. Hand-written; the marker above the picture names the code it describes ([how that is checked](README.md#rules)).
 
+<!-- spec: covers=worker/src/index.ts,worker/src/env.ts,worker/wrangler.toml,src/platform/**,src/features/api.ts,src/features/identity.ts,capacitor.config.ts -->
 ```mermaid
 flowchart BT
   subgraph CF["Cloudflare"]
