@@ -23,7 +23,7 @@ Gaps found while reading spec, docs and code side by side:
 |---|---|---|
 | G1 | `spec/scenarios/flows/*.yaml` do not run in CI. Only a hand-translated Playwright copy exists (`scripts/e2e-web/spec-flows.cjs`), run locally. | The holdout that judges builders is not enforced, and the copy can drift from the YAML. |
 | G2 | The rule coverage table in `spec/scenarios/README.md` is hand-written. Counting only real checks (tests, rule tables, flows), 8 Must rules had none; 6 are closed since, 2 remain (`AC-7`, `AI-6`); see the generated [spec trace](../spec-trace.md). | Nobody notices when a rule loses its check. |
-| G3 | Architecture says import boundaries are enforced by `eslint-plugin-boundaries`. The plugin is not installed. | Layers can blur silently. |
+| G3 | Architecture says import boundaries are enforced by `eslint-plugin-boundaries`. The plugin is not installed. *(Closed: enforced with ESLint `no-restricted-imports`.)* | Layers can blur silently. |
 | G4 | Architecture describes `src/ui/blocks/<name>/` (one folder per block). Code has one file, `src/ui/layout/blocks.ts`. | Docs and code disagree one day after approval. This is the drift problem in miniature. |
 | G5 | Two places for screen specs (`docs/screens/`, planned `spec/screens/`) and two sets of Maestro flows (`e2e/maestro/`, `spec/scenarios/flows/`). | Agents and people read the wrong one. |
 | G6 | No way for a user to report a problem, and no view of how the app is used. | After release we would be blind. |

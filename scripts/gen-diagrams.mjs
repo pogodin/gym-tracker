@@ -113,11 +113,12 @@ ${erDiagram(worker)}
 
 // ---------- module map ----------
 
-const AREAS = ['domain', 'data', 'sync', 'platform', 'features', 'ui/kit', 'ui/layout', 'ui/screens'];
+const AREAS = ['domain', 'data/repos', 'data', 'sync', 'platform', 'features', 'ui/kit', 'ui/layout', 'ui/screens'];
 const AREA_NOTE = {
   app: 'App.tsx, main.tsx: routes and startup',
   domain: 'pure rules, no I/O',
-  data: 'SQLite, migrations, repositories',
+  'data/repos': 'repositories: the only way to read and write data',
+  data: 'SQLite connection, migrations, change log',
   sync: 'outbox push and pull',
   platform: 'Capacitor plugin wrappers',
   features: 'glue: data provider, assistant, identity',
@@ -128,13 +129,14 @@ const AREA_NOTE = {
 
 /** Allowed imports as documented in docs/architecture/README.md, section 3. `ui` covers every ui/* area. */
 const ALLOWED = {
-  app: ['domain', 'data', 'sync', 'platform', 'features', 'ui'],
+  app: ['domain', 'data', 'data/repos', 'sync', 'platform', 'features', 'ui'],
   domain: [],
-  data: ['domain'],
-  sync: ['data', 'domain'],
+  data: ['domain', 'data/repos'],
+  'data/repos': ['data', 'domain'],
+  sync: ['data', 'data/repos', 'domain'],
   platform: [],
-  features: ['data', 'sync', 'domain', 'platform', 'ui'],
-  ui: ['domain', 'features', 'ui'],
+  features: ['data', 'data/repos', 'sync', 'domain', 'platform', 'ui'],
+  ui: ['domain', 'features', 'ui', 'data/repos'],
 };
 const group = (a) => (a.startsWith('ui/') ? 'ui' : a);
 const allowed = (from, to) => (ALLOWED[group(from)] ?? []).includes(group(to));
