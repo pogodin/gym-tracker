@@ -57,7 +57,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            maestro test --format junit --output maestro-report.xml --debug-output maestro-debug $FLOWS
+            maestro test --format junit --output maestro-report.xml --debug-output maestro-debug $FLOWS || { echo "::group::WebView console and plugin errors"; adb logcat -d | grep -iE "Capacitor/Console|Capacitor/Plugin|SQLite|chromium.*(error|Uncaught)|AndroidRuntime" | tail -200; echo "::endgroup::"; echo "::group::Screen at the end"; adb shell uiautomator dump /sdcard/ui.xml >/dev/null; adb exec-out cat /sdcard/ui.xml | tr '>' '\n' | grep -oE '(resource-id|text|content-desc)="[^"]+"' | head -150; echo "::endgroup::"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
