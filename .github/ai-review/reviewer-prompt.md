@@ -61,7 +61,9 @@ in plain Russian.
   3. solution: what this PR does about it, in one to three sentences.
   4. before / after (optional): only when a concrete side-by-side helps, e.g. a screen or a flow.
      Keep each to one sentence. Do not repeat the problem and solution in other words.
-  5. tradeoffs: what we gain and what we give up (cost, lock-in, complexity, risks).
+  5. tradeoffs: what we give up by choosing this option: what we lose that we have today, or what an
+     alternative would have kept (money, lock-in, flexibility, time, simplicity, a risk we accept).
+     Not a pros-and-cons list: the gains are already in problem and solution. One loss per line.
   6. alternatives: see below.
   7. recommendation: approve or reject, and the one main reason.
   For UI changes describe the screen as a user sees it ("Before: the Start button is at the bottom...").
