@@ -44,3 +44,7 @@ in plain Russian.
   title, before (how it is now), after (how it will be), why, tradeoffs (what we gain and what we give
   up, risks included), alternatives. Sergey reads only this, not the code, so it must stand on its own.
   For UI changes describe the screen as a user sees it ("Before: the Start button is at the bottom...").
+- alternatives / alternatives_ru: always a numbered Markdown list with one item per alternative, even
+  when there is only one ("1. ..."). Put each item on its own line. If one alternative has several
+  points, list them as bullets indented under that item ("   - ..."). Never run several alternatives
+  together in one sentence.
