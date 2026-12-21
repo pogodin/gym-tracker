@@ -8,6 +8,8 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Follows the layout's theme.accent (src/ui/accent.css), so the assistant can recolor the app.
+        accent: Object.fromEntries([50, 100, 200, 300, 500, 600, 700, 900].map((s) => [s, `rgb(var(--accent-${s}) / <alpha-value>)`])),
         primary: {
           50: '#f0f9ff',
           100: '#e0f2fe',

@@ -6,12 +6,14 @@ import { useLayout } from '../../features/data';
 import { Sheet } from '../kit/Sheet';
 import { Icon } from '../kit/Icon';
 import { tid } from '../kit/tid';
+import type { CommonProps } from '../layout/blocks';
+import { iconShape, textColor } from '../kit/blockStyle';
 
-export function AssistantButton({ screen }: { screen: string }) {
+export function AssistantButton({ screen, props = {} }: { screen: string; props?: CommonProps }) {
   const setOpen = useAssistantStore((s) => s.setOpen);
   return (
     <button {...tid('assistant-open')} aria-label="Change the interface with AI" onClick={() => setOpen(true, screen)}
-      className="rounded-full p-2 text-purple-600 active:bg-purple-50 dark:active:bg-purple-900/30">
+      className={`${iconShape(props)} p-2 ${textColor(props.color ?? 'purple')} active:bg-purple-50 dark:active:bg-purple-900/30`}>
       <Icon name="sparkles" className="h-6 w-6" />
     </button>
   );
@@ -53,7 +55,7 @@ export function AssistantPanel() {
       <div className="mb-3 max-h-64 space-y-2 overflow-y-auto">
         {lines.map((l, i) => (
           <div key={i} {...(i === lastAssistant ? tid('assistant-reply') : {})}
-            className={`rounded-xl px-3 py-2 text-sm ${l.from === 'user' ? 'ml-8 bg-blue-600 text-white' : 'mr-8 bg-gray-100 dark:bg-gray-800'}`}>
+            className={`rounded-xl px-3 py-2 text-sm ${l.from === 'user' ? 'ml-8 bg-accent-600 text-white' : 'mr-8 bg-gray-100 dark:bg-gray-800'}`}>
             {l.text}
           </div>
         ))}

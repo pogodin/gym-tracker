@@ -30,13 +30,13 @@ export function Analytics() {
   const since = days ? today - days * DAY : 0;
 
   return (
-    <Page title="Analytics" actions={<button className="px-3 text-sm font-semibold text-blue-600" onClick={() => setPicking(true)}>Exercises</button>}>
+    <Page title="Analytics" actions={<button className="px-3 text-sm font-semibold text-accent-600" onClick={() => setPicking(true)}>Exercises</button>}>
       <Slot layout={layout} screen="analytics" slot="header" render={{
         'period-selector': (_p, k) => (
           <div key={k} {...tid('period-selector')} className="flex gap-1 p-3">
             {PERIODS.map((p) => (
               <button key={p.id} onClick={() => setPeriod(p.id)}
-                className={`flex-1 rounded-lg py-1.5 text-sm font-semibold ${p.id === period ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'}`}>
+                className={`flex-1 rounded-lg py-1.5 text-sm font-semibold ${p.id === period ? 'bg-accent-600 text-white' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'}`}>
                 {p.label}
               </button>
             ))}
@@ -59,7 +59,7 @@ export function Analytics() {
             const on = selected.includes(o.id);
             return (
               <li key={o.id}>
-                <button className={`w-full py-2.5 text-left ${on ? 'font-semibold text-blue-600' : ''}`} disabled={!on && selected.length >= 3}
+                <button className={`w-full py-2.5 text-left ${on ? 'font-semibold text-accent-600' : ''}`} disabled={!on && selected.length >= 3}
                   onClick={() => setChosen(on ? selected.filter((x) => x !== o.id) : [...selected, o.id])}>
                   {on ? '✓ ' : ''}{o.name}
                 </button>
@@ -103,7 +103,7 @@ function LineChart({ points, values }: { points: ProgressPoint[]; values: number
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(values[i]).toFixed(1)}`).join(' ');
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 h-32 w-full text-blue-600" role="img" aria-label="Best weight over time">
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 h-32 w-full text-accent-600" role="img" aria-label="Best weight over time">
         <path d={d} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" />
         {points.map((p, i) => <circle key={p.workoutId} cx={x(p.date)} cy={y(values[i])} r={3} fill="currentColor" />)}
       </svg>

@@ -39,8 +39,8 @@ export function WorkoutDetail() {
       title={w.templateName ?? 'Workout'}
       back={!editing}
       actions={editing
-        ? <button className="px-3 font-semibold text-blue-600" onClick={save}>Save</button>
-        : <button {...tid('workout-edit')} className="px-3 font-semibold text-blue-600" onClick={async () => setEditToken(await run((ctx) => beginEdit(ctx, w.id)))}>Edit</button>}
+        ? <button className="px-3 font-semibold text-accent-600" onClick={save}>Save</button>
+        : <button {...tid('workout-edit')} className="px-3 font-semibold text-accent-600" onClick={async () => setEditToken(await run((ctx) => beginEdit(ctx, w.id)))}>Edit</button>}
     >
       <div className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">
         <div className="flex flex-wrap items-center gap-2">
@@ -73,7 +73,7 @@ export function WorkoutDetail() {
               plates={settings.plates[unit]} options={{ ...cardOptions(layout, false), showPrevious: false }} />
           ))}
           <div className="p-4">
-            <button {...tid('add-exercise')} onClick={() => setPicker(true)} className="w-full rounded-xl bg-blue-50 py-3 font-semibold text-blue-700 dark:bg-blue-900/30 dark:text-blue-200">+ Add exercise</button>
+            <button {...tid('add-exercise')} onClick={() => setPicker(true)} className="w-full rounded-xl bg-accent-50 py-3 font-semibold text-accent-700 dark:bg-accent-900/30 dark:text-accent-200">+ Add exercise</button>
           </div>
           <ExercisePicker open={picker} onClose={() => setPicker(false)} onPick={(n, kind) => { setPicker(false); void run((ctx) => addWorkoutExercise(ctx, w.id, n, kind)); }} />
         </>
@@ -110,7 +110,7 @@ function SnapshotView({ exercises, unit }: { exercises: { name: string; sets: Sn
           <section key={i} className="rounded-2xl bg-white p-3 shadow-sm dark:bg-gray-900">
             <div className="mb-1 flex items-baseline justify-between gap-2">
               <h3 className="font-semibold">{e.name}</h3>
-              {best !== null && <span className="text-sm font-semibold text-blue-700 dark:text-blue-300">{`${best} ${unit}`}</span>}
+              {best !== null && <span className="text-sm font-semibold text-accent-700 dark:text-accent-300">{`${best} ${unit}`}</span>}
             </div>
             {!e.sets.length && <p className="text-sm text-gray-500">No sets</p>}
             <ol className="space-y-0.5 text-sm">
@@ -158,7 +158,7 @@ export function WorkoutVersions() {
         {open && (
           <>
             <SnapshotView unit={settings.unit} exercises={open.snapshot.exercises.map((e) => ({ name: nameOf(e.exerciseId), sets: e.sets }))} />
-            <button className="mt-4 w-full rounded-xl bg-blue-600 py-3 font-semibold text-white"
+            <button className="mt-4 w-full rounded-xl bg-accent-600 py-3 font-semibold text-white"
               onClick={async () => { const v = open; setOpen(null); await run((ctx) => restoreWorkoutVersion(ctx, id, v.versionNo)); history.back(); }}>
               Restore
             </button>

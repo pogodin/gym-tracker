@@ -21,7 +21,7 @@ export const DEFAULT_LAYOUT: LayoutConfig = {
     },
     workout: {
       header: [
-        { block: 'elapsed-time', props: { align: 'left' } },
+        { block: 'elapsed-time', props: {} },
         { block: 'assistant-button', props: {} },
         { block: 'finish-button', props: { align: 'right', shape: 'rounded', color: 'blue' } },
       ],

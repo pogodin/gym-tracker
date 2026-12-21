@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
 
 /** Screen frame: sticky header with optional back button and actions, scrollable body. */
-export function Page({ title, back, actions, children, footer }: {
+export function Page({ title, back, actions, header, children, footer }: {
   title: ReactNode; back?: boolean | string; actions?: ReactNode; children: ReactNode; footer?: ReactNode;
+  /** Replaces title + actions with a layout-driven header row (see Slot direction="row"). */
+  header?: (title: ReactNode) => ReactNode;
 }) {
   const navigate = useNavigate();
   return (
@@ -17,8 +19,12 @@ export function Page({ title, back, actions, children, footer }: {
               <Icon name="back" />
             </button>
           )}
-          <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
-          {actions}
+          {header ? header(<h1 className="truncate text-lg font-semibold">{title}</h1>) : (
+            <>
+              <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
+              {actions}
+            </>
+          )}
         </div>
       </header>
       <main className="flex-1 overflow-y-auto">{children}</main>

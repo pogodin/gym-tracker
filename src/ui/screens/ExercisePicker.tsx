@@ -18,7 +18,7 @@ export function ExercisePicker({ open, onClose, onPick }: {
     <Sheet open={open} onClose={close} title="Add exercise" testId="exercise-picker">
       <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Exercise name" aria-label="Exercise name"
         id="exercise-name-input" data-testid="exercise-name-input"
-        className="w-full rounded-xl bg-gray-100 px-3 py-3 text-base focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800" />
+        className="w-full rounded-xl bg-gray-100 px-3 py-3 text-base focus:outline-none focus:ring-2 focus:ring-accent-500 dark:bg-gray-800" />
       {suggestions.length > 0 && (
         <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
           {suggestions.map((s) => (
@@ -35,7 +35,7 @@ export function ExercisePicker({ open, onClose, onPick }: {
           <p className="mb-2 mt-4 text-sm text-gray-500">Type of “{name.trim()}”:</p>
           <div className="grid grid-cols-2 gap-2">
             {EXERCISE_KINDS.map((k) => (
-              <button key={k.kind} className="rounded-xl bg-blue-50 py-3 font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-200" onClick={() => pick(name, k.kind)}>
+              <button key={k.kind} className="rounded-xl bg-accent-50 py-3 font-medium text-accent-700 dark:bg-accent-900/30 dark:text-accent-200" onClick={() => pick(name, k.kind)}>
                 {k.label}
               </button>
             ))}

@@ -10,6 +10,7 @@ import { Icon } from '../kit/Icon';
 import { tid } from '../kit/tid';
 import { Confirm, Sheet } from '../kit/Sheet';
 import { Slot } from '../layout/Slot';
+import { softButtonClass } from '../kit/blockStyle';
 
 export function Start() {
   const layout = useLayout();
@@ -26,7 +27,7 @@ export function Start() {
 
   return (
     <Page title="Start workout" back="/" actions={
-      <button className="rounded-full px-3 py-1.5 text-sm font-semibold text-blue-600" onClick={() => navigate('/templates/new')}>New template</button>
+      <button className="rounded-full px-3 py-1.5 text-sm font-semibold text-accent-600" onClick={() => navigate('/templates/new')}>New template</button>
     }>
       <Slot layout={layout} screen="start" slot="body" render={{
         'template-list': (_p, k) => (
@@ -40,16 +41,19 @@ export function Start() {
                     <div className="truncate font-semibold">{t.name}</div>
                     <div className="truncate text-sm text-gray-500">{t.exercises.map((e) => e.name).join(', ') || 'No exercises'}</div>
                   </button>
-                  <button {...tid(`template-start-${t.name}`)} onClick={() => start(t.id)} className="rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Start</button>
+                  <button {...tid(`template-start-${t.name}`)} onClick={() => start(t.id)} className="rounded-full bg-accent-600 px-4 py-2 text-sm font-semibold text-white">Start</button>
                   <button {...tid(`template-menu-${t.name}`)} aria-label={`More for ${t.name}`} onClick={() => setMenu(t)} className="rounded-full p-2 text-gray-500"><Icon name="more" /></button>
                 </li>
               ))}
             </ul>
           </section>
         ),
-        'empty-workout-button': (_p, k) => (
+        'empty-workout-button': (p, k) => (
           <div key={k} className="p-4">
-            <button {...tid('start-empty')} onClick={() => start(null)} className="w-full rounded-xl border-2 border-dashed border-gray-300 py-3 font-semibold text-gray-600 dark:border-gray-700 dark:text-gray-300">
+            <button {...tid('start-empty')} onClick={() => start(null)}
+              className={p.color || p.shape || p.size
+                ? `w-full ${softButtonClass({ size: 'l', ...p })}`
+                : 'w-full rounded-xl border-2 border-dashed border-gray-300 py-3 font-semibold text-gray-600 dark:border-gray-700 dark:text-gray-300'}>
               Empty workout
             </button>
           </div>

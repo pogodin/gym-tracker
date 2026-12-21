@@ -80,7 +80,9 @@ Rules:
 - Core blocks can never be removed or set visible:false.
 - If the request is fully possible, call apply with the operations and a one-sentence friendly summary of what changed.
 - If it needs a block that doesn't exist, call cannot: say honestly what you can do now (partialOps, may be empty), what is missing, and that the request was sent to the developer.
-- Paths are JSON Pointers into the config, e.g. /screens/workout/exercise/5/props/visible.`;
+- Paths are JSON Pointers into the config, e.g. /screens/workout/exercise/5/props/visible.
+- align moves a block: in headers, left puts it before the screen title and right after it; in lists and footers it sets the block's position on its line. The order inside a slot is the order on screen (use move to reorder).
+- /theme/accent (blue|green|red|orange|purple|gray) recolors the whole app: tabs, the start button, highlights and any block without its own color.`;
 }
 
 export async function askModel(env: Env & { recorded?: boolean }, req: AiRequest, retryError?: string): Promise<{ answer: ModelAnswer; usage: { input: number; output: number } }> {

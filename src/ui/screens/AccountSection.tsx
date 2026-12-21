@@ -62,7 +62,7 @@ export function AccountSection({ onMessage }: { onMessage: (m: string) => void }
       ) : (
         <button {...tid('account-signin')} onClick={() => { setError(''); setSheet('signin'); }} className="flex w-full items-center justify-between px-4 py-3.5 text-left">
           <span>Back up and sync</span>
-          <span className="text-blue-600">Sign in</span>
+          <span className="text-accent-600">Sign in</span>
         </button>
       )}
 
@@ -71,7 +71,7 @@ export function AccountSection({ onMessage }: { onMessage: (m: string) => void }
           Sign in to keep your workouts safe and see them on another phone. Everything you already logged stays.
         </p>
         <div className="flex flex-col gap-2">
-          <button {...tid('account-google')} disabled={busy} className="rounded-xl bg-blue-600 py-3 font-semibold text-white disabled:opacity-50"
+          <button {...tid('account-google')} disabled={busy} className="rounded-xl bg-accent-600 py-3 font-semibold text-white disabled:opacity-50"
             onClick={() => attempt(continueWithGoogle, 'Signed in. Your data now syncs.')}>Continue with Google</button>
           <button {...tid('account-email')} disabled={busy} className="rounded-xl bg-gray-100 py-3 font-semibold dark:bg-gray-800"
             onClick={() => { setError(''); setSheet('email'); }}>Use email</button>
@@ -94,12 +94,12 @@ export function AccountSection({ onMessage }: { onMessage: (m: string) => void }
           </label>
           {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
           <button {...tid('account-email-submit')} type="submit" disabled={busy || !email || !password}
-            className="mt-4 w-full rounded-xl bg-blue-600 py-3 font-semibold text-white disabled:opacity-50">
+            className="mt-4 w-full rounded-xl bg-accent-600 py-3 font-semibold text-white disabled:opacity-50">
             {hasAccount ? 'Sign in' : 'Create account'}
           </button>
         </form>
         <div className="mt-3 flex justify-between text-sm">
-          <button className="text-blue-600" onClick={() => { setError(''); setHasAccount(!hasAccount); }}>
+          <button className="text-accent-600" onClick={() => { setError(''); setHasAccount(!hasAccount); }}>
             {hasAccount ? 'New here? Create an account' : 'I have an account'}
           </button>
           {hasAccount && (
