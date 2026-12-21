@@ -62,3 +62,8 @@ export function initIdentity(ctx: DataContext, afterPull: () => void) {
     setTokenProvider(async () => `test:${ctx.deviceId}`);
   }
 }
+
+// Sign-in actions for screens: screens go through features, not the platform wrappers.
+export {
+  authErrorText, continueWithGoogle, deleteFirebaseUser, sendPasswordReset, signInWithEmail, signOut, signUpWithEmail,
+} from '../platform/auth';

@@ -24,6 +24,19 @@ export default defineConfig([
       'react-hooks/set-state-in-effect': 'warn',
     },
   },
+  // Import boundaries (docs/architecture/README.md, section 3; picture: docs/architecture/diagrams/modules.md).
+  // Patterns match the import path, so '../data/db' is caught by '**/data/*'.
+  ...[
+    { files: ['src/domain/**'], no: ['**/data/**', '**/sync/**', '**/platform/**', '**/features/**', '**/ui/**'], why: 'domain is pure: it imports nothing from other areas' },
+    { files: ['src/platform/**'], no: ['**/data/**', '**/sync/**', '**/domain/**', '**/features/**', '**/ui/**'], why: 'platform wrappers import nothing app-specific' },
+    { files: ['src/data/**'], no: ['**/sync/**', '**/platform/**', '**/features/**', '**/ui/**'], why: 'data imports only domain' },
+    { files: ['src/sync/**'], no: ['**/platform/**', '**/features/**', '**/ui/**'], why: 'sync imports only data and domain' },
+    { files: ['src/ui/**'], no: ['**/data/*', '!**/data/repos', '**/sync/**', '**/platform/**'], why: 'screens and blocks use domain, features and data/repos; never the database, sync or platform directly' },
+  ].map(({ files, no, why }) => ({
+    files,
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [{ group: no, message: `Import boundary: ${why}.` }] }] },
+  })),
   {
     // Provider + hooks modules: fast refresh boundaries don't matter here.
     files: ['src/features/**/*.{ts,tsx}'],
