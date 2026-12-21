@@ -3,7 +3,10 @@ import { BLOCKS_BY_ID } from './blocks';
 import { DEFAULT_LAYOUT } from './defaultLayout';
 import { blockInstance, layoutConfig, type BlockInstance, type LayoutConfig } from './schema';
 
-/** Blocks for one slot: the user's if valid, otherwise the default's. Invalid entries are dropped. */
+/**
+ * Blocks for one slot: the user's if valid, otherwise the default's. Invalid entries are dropped;
+ * if that leaves nothing from a non-empty list, the slot falls back to the default (never blank by accident).
+ */
 export function resolveSlot(config: LayoutConfig | null | undefined, screen: string, slot: string): BlockInstance[] {
   const fallback = DEFAULT_LAYOUT.screens[screen]?.[slot] ?? [];
   const raw = config?.screens?.[screen]?.[slot];
@@ -17,7 +20,7 @@ export function resolveSlot(config: LayoutConfig | null | undefined, screen: str
     const props = meta.props.safeParse(inst.data.props);
     out.push({ block: inst.data.block, props: props.success ? props.data : {} });
   }
-  return out;
+  return out.length === 0 && raw.length > 0 ? fallback : out;
 }
 
 /** Whole config, or the default when it doesn't parse. */
