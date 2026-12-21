@@ -23,7 +23,18 @@ export type AiRequest = z.infer<typeof aiRequest>;
 
 export type ModelAnswer =
   | { kind: 'apply'; ops: PatchOp[]; summary: string }
-  | { kind: 'cannot'; partialOps?: PatchOp[]; missing: string; summary: string };
+  | { kind: 'cannot'; partialOps?: PatchOp[]; missing: string; summary: string; noIssue?: boolean };
+
+/** AI-9: a request to remove or hide a core action is refused by design, so it is not sent to the developer. */
+export function lockedRefusal(error: string): ModelAnswer | null {
+  const m = /(\S+) is a core action/.exec(error);
+  if (!m) return null;
+  const name = m[1].replace(/-/g, ' ');
+  return {
+    kind: 'cannot', partialOps: [], missing: '', noIssue: true,
+    summary: `The ${name} is a core action, so I can't remove or hide it. I can move it or change its color, size or shape instead.`,
+  };
+}
 
 /** AI-10: count this request against the user's local day; returns false when over the limit. */
 export async function takeQuota(db: D1Database, uid: string, day: string): Promise<boolean> {
@@ -127,10 +138,12 @@ export async function askModel(env: Env & { recorded?: boolean }, req: AiRequest
 /** Model call with validation and one retry; invalid answers become "cannot" (step 4). */
 export async function answerRequest(env: Env & { recorded?: boolean }, req: AiRequest) {
   let { answer, usage } = await askModel(env, req);
+  let lastError = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     const ops = answer.kind === 'apply' ? answer.ops : answer.partialOps ?? [];
     const error = ops.length ? checkOps(req.layoutConfig, ops) : null;
     if (!error) return { answer, usage };
+    lastError = error;
     if (attempt === 0) {
       const retry = await askModel(env, req, error);
       answer = retry.answer;
@@ -138,6 +151,8 @@ export async function answerRequest(env: Env & { recorded?: boolean }, req: AiRe
       continue;
     }
   }
+  const refused = lockedRefusal(lastError);
+  if (refused) return { answer: refused, usage };
   return {
     answer: { kind: 'cannot', partialOps: [], missing: 'valid layout operations', summary: "I couldn't make that change safely, so nothing changed. I've sent your request to the developer." } as ModelAnswer,
     usage,

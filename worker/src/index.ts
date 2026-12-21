@@ -52,6 +52,9 @@ app.post('/ai/layout', async (c) => {
   await c.env.DB.prepare('UPDATE ai_usage SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE user_id = ? AND day = ?')
     .bind(result.usage.input, result.usage.output, uid, req.localDay).run();
   const { answer } = result;
+  if (answer.kind === 'cannot' && answer.noIssue) {
+    return c.json({ kind: 'cannot', partialOps: [], summary: answer.summary });
+  }
   if (answer.kind === 'cannot') {
     const filed = await fileUnmetRequest(c.env, c.env.DB, uid, {
       text: req.text, screen: req.screen, missing: answer.missing, catalogVersion: req.catalogVersion, appVersion: req.appVersion,
