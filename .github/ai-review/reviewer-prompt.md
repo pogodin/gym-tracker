@@ -64,7 +64,6 @@ in plain Russian.
   5. tradeoffs: what we gain and what we give up (cost, lock-in, complexity, risks).
   6. alternatives: see below.
   7. recommendation: approve or reject, and the one main reason.
-  Leave `why` empty; it is kept only for old cards.
   For UI changes describe the screen as a user sees it ("Before: the Start button is at the bottom...").
 - alternatives / alternatives_ru: always a numbered Markdown list with one item per alternative, even
   when there is only one ("1. ..."). Put each item on its own line. If one alternative has several
