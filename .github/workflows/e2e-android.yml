@@ -46,9 +46,6 @@ jobs:
           # (docs.maestro.dev/troubleshooting/known-issues). Debug builds allow WebView debugging.
           mkdir -p /tmp/flows && cp spec/scenarios/flows/*.yaml /tmp/flows/
           sed -i '1i androidWebViewHierarchy: devtools' /tmp/flows/*.yaml
-          # Maestro reads `id` as a full-match regex, so literal parentheses in an id never match.
-          # Turn "(copy)" into ".copy." in the copies; the spec fix goes through gate:spec separately.
-          sed -i -E '/id: /s/\(copy\)/.copy./g' /tmp/flows/*.yaml
           FLOWS=$(ls /tmp/flows/*.yaml | grep -v '/_')
           if [ -z "$VITE_API_URL" ] || ! curl -fsS --max-time 10 "$VITE_API_URL/health" >/dev/null; then
             echo "::warning::The dev Worker ($VITE_API_URL) is not reachable: skipping AI flows"

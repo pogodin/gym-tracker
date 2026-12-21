@@ -6,7 +6,7 @@ tags: [templates]
 - runFlow: { file: _setup-template.yaml, env: { NAME: "Legs", EX1: "Squat", EX2: "Lunge" } }
 - tapOn: { id: "template-menu-Legs" }
 - tapOn: "Duplicate"
-- assertVisible: { id: "template-item-Legs (copy)" }
+- assertVisible: { id: "template-item-Legs \\(copy\\)" }
 - tapOn: { id: "template-item-Legs" }
 - tapOn: "Edit"
 - tapOn: "Remove Lunge"
@@ -17,7 +17,7 @@ tags: [templates]
 - tapOn: "Version 1"
 - tapOn: "Restore"
 - assertVisible: "Version 3"
-- assertVisible: "restored v1"
+- assertVisible: ".*restored v1"               # shown after the date: "Dec 21, 2026 · restored v1"
 - back
-- tapOn: { id: "template-item-Legs (copy)" }
+- tapOn: { id: "template-item-Legs \\(copy\\)" }
 - assertVisible: "Lunge"                         # copy unaffected
