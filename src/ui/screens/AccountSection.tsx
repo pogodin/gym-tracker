@@ -2,11 +2,11 @@
 // Shown only in builds with Firebase sign-in (Android); the app works fully without signing in.
 import { useState } from 'react';
 import { useAction } from '../../features/data';
-import { accountsAvailable, requestSync, useAccount } from '../../features/identity';
-import { apiConfigured, apiFetch } from '../../features/api';
 import {
+  accountsAvailable, requestSync, useAccount,
   authErrorText, continueWithGoogle, deleteFirebaseUser, sendPasswordReset, signInWithEmail, signOut, signUpWithEmail,
-} from '../../platform/auth';
+} from '../../features/identity';
+import { apiConfigured, apiFetch } from '../../features/api';
 import { wipeLocalData } from '../../data/repos/account';
 import { Confirm, Sheet } from '../kit/Sheet';
 import { tid } from '../kit/tid';

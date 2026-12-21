@@ -3,7 +3,7 @@
 Status: **proposed** (gate:architecture). Approve = merge.
 Inputs: [spec v1](../../spec/features/README.md) · [dim-forge decision 0002: React + Capacitor](https://github.com/pogodin/dim-forge/blob/main/docs/decisions/0002-mobile-stack-proposed.md) · [dim-forge decision 0003: Cloudflare + Firebase SDKs](https://github.com/pogodin/dim-forge/blob/main/docs/decisions/0003-hosting-platform-proposed.md) · [code review](../product/existing-code-review.md)
 
-Details: [data-model.md](data-model.md) (SQLite schema, migrations, versioning, sync) · [adaptive-ui.md](adaptive-ui.md) (blocks, layout config, AI assistant) · Acceptance: [spec/scenarios/](../../spec/scenarios/README.md)
+Diagrams: [diagrams/](diagrams/README.md) (system, modules, data model, key flows) · Details: [data-model.md](data-model.md) (SQLite schema, migrations, versioning, sync) · [adaptive-ui.md](adaptive-ui.md) (blocks, layout config, AI assistant) · Acceptance: [spec/scenarios/](../../spec/scenarios/README.md)
 
 ## 1. Picture
 
@@ -55,8 +55,18 @@ worker/        Cloudflare Worker + D1 migrations (own package.json, own tests)
 spec/          protected spec + acceptance scenarios
 ```
 
-Allowed imports (enforced in CI with `eslint-plugin-boundaries` so agents can't blur them by accident):
-`domain` ← nothing · `data` ← domain · `sync` ← data, domain · `ui/*` ← domain, `features` · `features` ← data, sync, domain, platform, ui · `platform` ← nothing app-specific. Screens never touch SQLite directly.
+Allowed imports, enforced by ESLint (`no-restricted-imports` in `eslint.config.js`) on every PR. Picture, generated from the code: [diagrams/modules.md](diagrams/modules.md).
+
+| Area | May import from |
+|---|---|
+| `domain` | nothing |
+| `platform` | nothing app-specific |
+| `data` (connection, migrations, repositories) | `domain` |
+| `sync` | `data`, `domain` |
+| `ui/*` (screens, layout, kit) | `domain`, `features`, other `ui/*`, and repository functions in `data/repos` |
+| `features` | everything below it: `data`, `sync`, `domain`, `platform`, `ui/layout` |
+
+Screens call repository functions (through the `useRead` / `useAction` hooks from `features`, which supply the database context). They never import the database connection, migrations, sync or platform wrappers. *(Updated 2026-12-21: the first version said screens reach data only through `features`; the code calls repositories directly, which keeps the same guarantee with less glue.)*
 
 ## 4. Data safety (fixes from the code review)
 

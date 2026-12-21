@@ -1,0 +1,9 @@
+{
+  "_comment": "Rules without an automatic check. kind=manual: a machine cannot check it, a person does. kind=gap: a check is missing and must be added; remove the entry when it is.",
+  "waivers": {
+    "WR-15": { "kind": "manual", "reason": "locked-screen sound and vibration, on a real phone at Gate 3" },
+    "AC-1": { "kind": "manual", "reason": "sign-in with Google and email on a real phone at Gate 3 (Apple waits for the iOS release)" },
+    "AC-7": { "kind": "gap", "reason": "no check that the UI ships English only" },
+    "AI-6": { "kind": "gap", "reason": "delivery of a fulfilled request (/ai/pending) is still being built" }
+  }
+}

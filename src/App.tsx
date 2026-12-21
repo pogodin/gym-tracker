@@ -9,6 +9,7 @@ import { Start } from './ui/screens/Start';
 import { TemplateDetail, TemplateEdit, TemplateVersions } from './ui/screens/Templates';
 import { Workout } from './ui/screens/Workout';
 import { WorkoutDetail, WorkoutVersions } from './ui/screens/History';
+import { isDark } from './domain/theme';
 import { Profile, Trash } from './ui/screens/Profile';
 import { AssistantPanel, } from './ui/screens/Assistant';
 import { useAssistantStore } from './features/assistant';
@@ -18,7 +19,7 @@ function ThemeSync() {
   const { theme } = useSettings();
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => document.documentElement.classList.toggle('dark', theme === 'dark' || (theme === 'system' && media.matches));
+    const apply = () => document.documentElement.classList.toggle('dark', isDark(theme, media.matches));
     apply();
     media.addEventListener('change', apply);
     return () => media.removeEventListener('change', apply);

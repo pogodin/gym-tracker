@@ -9,7 +9,7 @@ import { exportAll, importAll } from '../../data/repos/exportImport';
 import { resetToDefault, undoLastChange } from '../../features/assistant';
 import { DEFAULT_PLATES } from '../../domain/plates';
 import type { WeightUnit } from '../../domain/units';
-import { saveJsonFile, pickJsonFile } from '../../platform/files';
+import { saveJsonFile, pickJsonFile } from '../../features/files';
 import { Page, Empty } from '../kit/Page';
 import { tid } from '../kit/tid';
 import { Confirm, Sheet } from '../kit/Sheet';

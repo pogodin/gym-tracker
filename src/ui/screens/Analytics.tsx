@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useLayout, useRead, useSettings } from '../../features/data';
 import { bestWeightSeries, exercisesWithHistory, exerciseHistory, type ProgressPoint } from '../../data/repos/progress';
 import { fromGrams, type WeightUnit } from '../../domain/units';
+import { PERIODS, periodStart, periodSummary, type PeriodId } from '../../domain/progress';
 import { useParams } from 'react-router-dom';
 import { Page, Empty } from '../kit/Page';
 import { Sheet } from '../kit/Sheet';
@@ -11,23 +12,16 @@ import { tid } from '../kit/tid';
 import { fmtDate, fmtSet, fmtShortDate } from '../kit/format';
 import { Slot } from '../layout/Slot';
 
-const DAY = 86_400_000;
-const PERIODS = [
-  { id: 'week', label: 'Week', days: 7 }, { id: 'month', label: 'Month', days: 30 }, { id: '3m', label: '3M', days: 91 },
-  { id: '6m', label: '6M', days: 182 }, { id: '1y', label: '1Y', days: 365 }, { id: 'max', label: 'Max', days: 0 },
-] as const;
-
 export function Analytics() {
   const layout = useLayout();
   const { unit } = useSettings();
-  const [period, setPeriod] = useState<(typeof PERIODS)[number]['id']>('3m');
+  const [period, setPeriod] = useState<PeriodId>('3m');
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [picking, setPicking] = useState(false);
   const { data: options = [] } = useRead(['exercises-with-history'], exercisesWithHistory);
   const selected = (chosen ?? options.slice(0, 3).map((o) => o.id)).filter((id) => options.some((o) => o.id === id));
-  const days = PERIODS.find((p) => p.id === period)!.days;
   const [today] = useState(() => Date.now());
-  const since = days ? today - days * DAY : 0;
+  const since = periodStart(period, today);
 
   return (
     <Page title="Analytics" actions={<button className="px-3 text-sm font-semibold text-accent-600" onClick={() => setPicking(true)}>Exercises</button>}>
@@ -75,8 +69,7 @@ export function Analytics() {
 function ChartCard({ exerciseId, name, since, unit, index }: { exerciseId: string; name: string; since: number; unit: WeightUnit; index: number }) {
   const { data: points = [] } = useRead(['series', exerciseId, since], (ctx) => bestWeightSeries(ctx, exerciseId, since));
   const values = points.map((p) => fromGrams(p.bestG, unit));
-  const current = values.length ? values[values.length - 1] : null;
-  const change = values.length > 1 ? Math.round((values[values.length - 1] - values[0]) * 10) / 10 : 0;
+  const { current, change } = periodSummary(values);
   return (
     <section {...tid(`chart-card-${index}`)} className="rounded-2xl bg-white p-3 shadow-sm dark:bg-gray-900">
       <div className="flex items-baseline justify-between">
