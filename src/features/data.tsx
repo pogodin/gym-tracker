@@ -12,7 +12,7 @@ import { resolveConfig } from '../ui/layout/resolve';
 import type { LayoutConfig } from '../ui/layout/schema';
 import { DEFAULT_LAYOUT } from '../ui/layout/defaultLayout';
 import { onResume } from '../platform/lifecycle';
-import { initIdentity } from './identity';
+import { initIdentity, requestSync } from './identity';
 
 const Ctx = createContext<DataContext | null>(null);
 
@@ -33,7 +33,7 @@ function boot(open: typeof openCapacitorDb): Promise<DataContext> {
     const db = await open();
     await migrate(db);
     const c = await createDataContext(db);
-    initIdentity(c);
+    initIdentity(c, () => { void queryClient.invalidateQueries(); });
     await housekeeping(c);
     return c;
   })();
@@ -53,9 +53,11 @@ export function DataProvider({ children, open = openCapacitorDb }: { children: R
   useEffect(() => {
     if (!ctx) return;
     const tick = () => { void housekeeping(ctx).then((changed) => { if (changed) void queryClient.invalidateQueries(); }); };
-    const stop = onResume(tick);
+    // AC-1: sync on resume and every 5 minutes while open (also on start and after a workout, see identity.ts).
+    const stop = onResume(() => { tick(); void requestSync(); });
     const timer = setInterval(tick, 60_000);
-    return () => { stop(); clearInterval(timer); };
+    const syncTimer = setInterval(() => { void requestSync(); }, 5 * 60_000);
+    return () => { stop(); clearInterval(timer); clearInterval(syncTimer); };
   }, [ctx]);
 
   if (error) {
