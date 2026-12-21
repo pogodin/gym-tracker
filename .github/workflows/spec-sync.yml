@@ -1,0 +1,23 @@
+name: spec-sync
+# Keeps hand-written docs in step with the code they describe (docs/architecture/diagrams/README.md, "Rules").
+# A section or diagram marked `<!-- spec: covers=... -->` must change when the code it names changes,
+# unless the PR description says `No spec impact: <reason>`. Links to files that are gone fail too.
+# Contract: https://github.com/pogodin/dim-forge/blob/main/factory/spec-sync.md
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]  # edited: the PR description is an input
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Spec items follow the code they describe
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/spec-sync.mjs "origin/$BASE_REF"

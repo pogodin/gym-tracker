@@ -1,3 +1,4 @@
+<!-- spec: covers=src/ui/screens/Workout.tsx,src/ui/screens/ExerciseCard.tsx,src/ui/screens/cardOptions.ts,src/ui/layout/defaultLayout.ts -->
 # Workout
 
 ## Overview

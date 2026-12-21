@@ -2,15 +2,18 @@
 
 Part of [architecture](README.md). Spec: [ai-assistant.md](../../spec/features/ai-assistant.md) (AI-1..AI-10), WR-16.
 
+<!-- spec: covers=src/ui/layout/blocks.ts -->
 ## Blocks
 
-A **block** is a React component in `src/ui/blocks/<name>/` with:
-- `schema.ts`: zod schema of its props (allowed values and ranges: `align: left|center|right`, `shape: square|rounded|round`, `size: s|m|l`, `color: theme token`, `visible: boolean`, block-specific props);
-- `meta.ts`: id, which screens/slots accept it, `locked: true` for core actions (AI-9: start workout, log set, finish workout, settings entry, assistant), a one-line description for the AI catalog;
-- stable `testID`s (see [spec/scenarios](../../spec/scenarios/README.md)).
+A **block** is a piece of a screen that the layout config can place, move, restyle or hide. Each block is one entry in the catalog `src/ui/layout/blocks.ts`:
+- a zod schema of its props (every block: `align: left|center|right`, `shape: square|rounded|round`, `size: s|m|l`, `color`, `visible`; plus block-specific props);
+- its id, the `screen.slot` places that accept it, `locked: true` for core actions (AI-9: start workout, log set, finish workout, settings entry, assistant), and a one-line description for the AI catalog.
 
-MVP blocks (from Figma + spec): `start-button`, `template-list`, `journal-list`, `journal-calendar`, `exercise-card`, `set-row`, `add-set-button`, `finish-button`, `previous-column`, `rest-timer`, `warmup-button`, `plate-calculator`, `elapsed-time`, `chart-card`, `period-selector`, `bottom-bar`, `assistant-button`, `settings-entry`. Adding a block = code + schema + meta + tests, shipped in an app release (no downloaded code, App Store 2.5.2).
+The screens in `src/ui/screens/` render the blocks; elements carry stable test ids (see [spec/scenarios](../../spec/scenarios/README.md)).
 
+Blocks today (24): `bottom-bar`, `start-button`, `assistant-button`, `settings-entry`, `journal-list`, `journal-calendar`, `template-list`, `empty-workout-button`, `elapsed-time`, `finish-button`, `cancel-button`, `set-row`, `previous-column`, `add-set-button`, `warmup-button`, `plate-calculator`, `rest-timer`, `add-exercise-button`, `period-selector`, `chart-card`, `units-setting`, `theme-setting`, `plates-setting`, `trash-entry`. Adding a block = code + catalog entry + tests, shipped in an app release (no downloaded code, App Store 2.5.2).
+
+<!-- spec: covers=src/ui/layout/schema.ts,src/ui/layout/defaultLayout.ts,src/ui/layout/resolve.ts,src/ui/layout/patch.ts,src/ui/layout/Slot.tsx -->
 ## Layout config
 
 One JSON document per user, versioned in `layout_version` and synced (AI-3):
@@ -34,6 +37,7 @@ One JSON document per user, versioned in `layout_version` and synced (AI-3):
 
 The renderer fills each screen's slots from the config, falling back to defaults for anything missing or invalid, so a bad config can never blank a screen.
 
+<!-- spec: covers=worker/src/ai.ts,src/features/assistant.ts,src/ui/screens/Assistant.tsx -->
 ## Assistant request flow
 
 1. User types text on any screen. App sends `{text, screen, layoutConfig, catalogVersion, appVersion}` to `POST /ai/layout` with the ID token. **No workout data is sent** (AI-7).
@@ -43,6 +47,7 @@ The renderer fills each screen's slots from the config, falling back to defaults
 5. App applies ops as a new `layout_version` (source `ai`) and shows the result immediately (AI-2). **Undo** = new version equal to the previous one; **Reset** = new version equal to the default (AI-8). Nothing is ever overwritten.
 6. `cannot`: assistant tells the user what it did (partial) and that the request went to the developer (AI-4).
 
+<!-- spec: covers=worker/src/issues.ts -->
 ## Unmet requests → GitHub issues (AI-5, AI-6)
 
 - Worker stores `ai_request(id, user_id, text, screen, status, issue_number, fulfilled_in_version)` in D1 and files an issue in `pogodin/gym-tracker` with label `ai-request`: the user's words, screen, catalog version, anonymous id (hash of uid). No names, emails or workout data.

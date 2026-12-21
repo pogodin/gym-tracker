@@ -4,10 +4,15 @@
 - **Everything in this repo and on GitHub is in English**: code, comments, docs, specs, commit messages, PR titles and descriptions, PR and issue comments, review output. This is a public repo; other developers must be able to join or fork it.
 - Russian is only for chat with Sergey and for the factory dashboard. User-facing app strings follow the app's i18n, not this rule.
 
+## Talking to Sergey
+- Open every message to him with one of three labels: **К сведению** (nothing needed from him), **Нужно решение** (a card, work waits; architecture with a before/after diagram), **Важно, прочитать** (rare, at most one a day; ends with 1 or 2 check questions). One message, one label. Routine progress goes to the factory digest, not to chat.
+- Full rules: https://github.com/pogodin/dim-forge/blob/main/factory/attention.md
+
 ## Merging (dim-forge factory)
 - Never merge your own PR and never enable auto-merge. The `ai-review` workflow reviews and merges. Policy: https://github.com/pogodin/dim-forge/blob/main/factory/review-policy.md
 - Never add the `decision:approved` label. On `status:changes-requested`, fix and push to the same branch.
 - Changes to `.github/` and `spec/` always go to Sergey; `spec/` also needs the `gate:spec` label.
+- Docs follow the code: a section or diagram marked `<!-- spec: covers=... -->` must change in the same PR as the code it names, or the PR description needs a line `No spec impact: <reason>`. Check locally: `npm run spec:sync -- origin/main`. Rules: docs/architecture/diagrams/README.md.
 - Write honest, specific PR descriptions: the reviewer and Sergey's decision card are built from them.
 
 ## Where things are

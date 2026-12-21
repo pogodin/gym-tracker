@@ -123,7 +123,9 @@ case "$verdict" in
       title=$(d title); echo "🧭 **Needs Sergey's decision: ${title:-change to CI, factory rules or spec}**"
       [ -n "${FORCE_REASON:-}" ] && echo "" && echo "_Automatic rule: ${FORCE_REASON}_"
       for pair in "Before:before" "After:after" "Why:why" "Trade-offs:tradeoffs" "Alternatives:alternatives"; do
-        v=$(d "${pair#*:}"); [ -n "$v" ] && printf '\n**%s:** %s\n' "${pair%%:*}" "$v"
+        v=$(d "${pair#*:}"); [ -z "$v" ] && continue
+        # Multi-line values (the numbered list of alternatives) need a blank line to render as a list.
+        if [[ "$v" == *$'\n'* ]]; then printf '\n**%s:**\n\n%s\n' "${pair%%:*}" "$v"; else printf '\n**%s:** %s\n' "${pair%%:*}" "$v"; fi
       done
       printf '\n**Code quality:** %s\n' "$summary"
       [ -n "$findings" ] && printf '\n%s\n' "$findings"

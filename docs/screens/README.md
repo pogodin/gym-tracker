@@ -1,3 +1,4 @@
+<!-- spec: covers=src/App.tsx,src/ui/screens/**,src/ui/layout/defaultLayout.ts,src/ui/layout/blocks.ts -->
 # Screens
 
 What each screen of the current app shows, its route, and which layout slots the AI assistant can change.
@@ -24,4 +25,4 @@ Shared on the main tabs (`Shell.tsx`): bottom bar `Journal | + | Analytics` (`na
 
 Every block accepts `visible`, `color`, `size` (s/m/l), `shape` (square/rounded/round) and, in row slots, `align` (left/center/right). Blocks can be moved inside and between the slots that allow them, and `theme.accent` recolors the app. Core actions (start workout, log a set, finish workout, settings, the assistant) cannot be removed or hidden (AI-9).
 
-When a screen changes, update this table and the screen's page. Use `_TEMPLATE.md` for a new page.
+When a screen changes, update this table and the screen's page. The marker at the top of each page names the code it describes; a pull request that changes that code without the page fails the spec-sync check ([rules](../architecture/diagrams/README.md#rules)). Use `_TEMPLATE.md` for a new page.

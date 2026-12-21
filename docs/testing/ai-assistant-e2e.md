@@ -1,3 +1,4 @@
+<!-- spec: covers=scripts/e2e-web/**,playwright.config.ts -->
 # AI assistant: end-to-end test plan
 
 Covers the two promises of the in-app assistant (spec/features/ai-assistant.md):

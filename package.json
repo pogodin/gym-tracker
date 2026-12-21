@@ -23,6 +23,7 @@
     "test": "vitest run",
     "spec:trace": "node scripts/spec-trace.mjs",
     "diagrams": "node scripts/gen-diagrams.mjs",
+    "spec:sync": "node scripts/spec-sync.mjs",
     "typecheck": "tsc -b",
     "test:e2e:ai": "scripts/e2e-web/run-ai.sh"
   },
