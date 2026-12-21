@@ -52,9 +52,20 @@ reads decisions on the dashboard in Russian, so give every text twice: an Englis
 in plain Russian.
 - summary / summary_ru: 1–3 short sentences: what the PR does and your assessment.
 - findings: each with severity, file, line, text (English, concrete and actionable).
-- decision (only for "escalate"), short, no jargon, English fields plus `_ru` copies:
-  title, before (how it is now), after (how it will be), why, tradeoffs (what we gain and what we give
-  up, risks included), alternatives. Sergey reads only this, not the code, so it must stand on its own.
+- decision (only for "escalate"), short, no jargon, English fields plus `_ru` copies. Sergey reads only
+  this, not the code, so it must stand on its own. Fill the fields in this order, which is also the order
+  he reads them in:
+  1. title: the decision in a few words.
+  2. problem: what is wrong or missing today, or what Sergey asked for, and why it matters. Start here,
+     not with the change.
+  3. solution: what this PR does about it, in one to three sentences.
+  4. before / after (optional): only when a concrete side-by-side helps, e.g. a screen or a flow.
+     Keep each to one sentence. Do not repeat the problem and solution in other words.
+  5. tradeoffs: what we give up by choosing this option: what we lose that we have today, or what an
+     alternative would have kept (money, lock-in, flexibility, time, simplicity, a risk we accept).
+     Not a pros-and-cons list: the gains are already in problem and solution. One loss per line.
+  6. alternatives: see below.
+  7. recommendation: approve or reject, and the one main reason.
   For UI changes describe the screen as a user sees it ("Before: the Start button is at the bottom...").
 - alternatives / alternatives_ru: always a numbered Markdown list with one item per alternative, even
   when there is only one ("1. ..."). Put each item on its own line. If one alternative has several

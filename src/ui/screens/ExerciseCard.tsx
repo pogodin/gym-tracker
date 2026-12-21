@@ -5,7 +5,7 @@ import type { WorkoutExercise, WorkoutSet } from '../../domain/model';
 import { fromGrams, toGrams, type WeightUnit } from '../../domain/units';
 import { platesFor, type PlateConfig } from '../../domain/plates';
 import { warmupSets } from '../../domain/warmup';
-import { formatCountdown } from '../../domain/restTimer';
+import { formatCountdown, parseRest } from '../../domain/restTimer';
 import { useAction } from '../../features/data';
 import { useRestRemaining, useRestTimer } from '../../features/restTimer';
 import { addSet, removeSet, removeWorkoutExercise, moveWorkoutExercise, setWarmups, updateSet, type SetPatch } from '../../data/repos/workouts';
@@ -190,17 +190,34 @@ export function RestTimerBlock() {
   const rest = useRestTimer();
   const run = useAction();
   const remaining = useRestRemaining();
+  const [typing, setTyping] = useState<string | null>(null);
   if (remaining === null) return null;
-  const adjust = (delta: number) => {
-    const seconds = rest.adjust(delta);
+  const remember = (seconds: number) => {
     const exerciseId = rest.exerciseId;
     if (exerciseId) void run((ctx) => updateExercise(ctx, exerciseId, { restSeconds: seconds }));
+  };
+  const adjust = (delta: number) => remember(rest.adjust(delta));
+  // WR-14: tap the time to type a rest time ("2:30", "3" = 3 min, "90" = 90 s); it is remembered for the exercise.
+  const commitTyped = () => {
+    const seconds = typing === null ? null : parseRest(typing);
+    setTyping(null);
+    if (seconds === null) return;
+    rest.setTotal(seconds);
+    remember(seconds);
   };
   return (
     <div {...tid('rest-timer')} className={`mt-2 flex items-center gap-2 rounded-xl px-3 py-2 ${remaining === 0 ? 'bg-green-100 dark:bg-green-900/40' : 'bg-accent-50 dark:bg-accent-900/30'}`}>
       <Icon name="timer" className="h-5 w-5 text-accent-600" />
       <span className="text-sm text-gray-600 dark:text-gray-300">Rest</span>
-      <span {...tid('rest-timer-value')} className="flex-1 text-xl font-bold tabular-nums">{formatCountdown(remaining)}</span>
+      {typing === null ? (
+        <button {...tid('rest-timer-value')} aria-label="Rest time left. Tap to type a rest time" onClick={() => setTyping(formatCountdown(rest.seconds))}
+          className="flex-1 text-left text-xl font-bold tabular-nums">{formatCountdown(remaining)}</button>
+      ) : (
+        <input {...tid('rest-timer-input')} autoFocus inputMode="decimal" aria-label="Rest time, minutes and seconds" value={typing}
+          onFocus={(e) => e.target.select()} onChange={(e) => setTyping(e.target.value)} onBlur={commitTyped}
+          onKeyDown={(e) => { if (e.key === 'Enter') commitTyped(); if (e.key === 'Escape') setTyping(null); }}
+          className="w-0 flex-1 rounded-lg bg-white px-2 py-0.5 text-xl font-bold tabular-nums text-gray-900 dark:bg-gray-800 dark:text-gray-100" />
+      )}
       <button {...tid('rest-timer-minus')} aria-label="15 seconds less" onClick={() => adjust(-15)} className="rounded-lg bg-white px-2.5 py-1 text-sm font-semibold dark:bg-gray-800">−15</button>
       <button {...tid('rest-timer-plus')} aria-label="15 seconds more" onClick={() => adjust(15)} className="rounded-lg bg-white px-2.5 py-1 text-sm font-semibold dark:bg-gray-800">+15</button>
       <button aria-label="Skip rest" onClick={rest.stop} className="rounded-lg px-2 py-1 text-sm text-gray-500">Skip</button>

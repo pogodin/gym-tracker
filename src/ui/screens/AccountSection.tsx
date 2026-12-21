@@ -7,6 +7,7 @@ import {
   authErrorText, continueWithGoogle, deleteFirebaseUser, sendPasswordReset, signInWithEmail, signOut, signUpWithEmail,
 } from '../../features/identity';
 import { apiConfigured, apiFetch } from '../../features/api';
+import { DELETE_ACCOUNT_MESSAGE, deleteAccount as deleteAccountFlow, type DeleteAccountResult } from '../../features/account';
 import { wipeLocalData } from '../../data/repos/account';
 import { Confirm, Sheet } from '../kit/Sheet';
 import { tid } from '../kit/tid';
@@ -26,14 +27,14 @@ export function AccountSection({ onMessage }: { onMessage: (m: string) => void }
   if (!accountsAvailable()) return null;
   const linked = !!account && !account.anonymous;
 
-  const attempt = async (fn: () => Promise<unknown>, done: string) => {
+  const attempt = async (fn: () => Promise<unknown>, done: string | ((result: unknown) => string)) => {
     setBusy(true);
     setError('');
     try {
-      await fn();
+      const result = await fn();
       setSheet(null);
       setPassword('');
-      onMessage(done);
+      onMessage(typeof done === 'string' ? done : done(result));
       await requestSync();
     } catch (e) {
       setError(authErrorText(e));
@@ -42,15 +43,16 @@ export function AccountSection({ onMessage }: { onMessage: (m: string) => void }
     }
   };
 
-  const deleteAccount = () => attempt(async () => {
-    if (apiConfigured()) {
+  const deleteAccount = () => attempt(() => deleteAccountFlow({
+    deleteCloudData: async () => {
+      if (!apiConfigured()) return;
       const res = await apiFetch('/account', { method: 'DELETE' });
       if (!res.ok) throw new Error('network');
-    }
-    await deleteFirebaseUser();
-    await run(wipeLocalData);
-    await signOut();
-  }, 'Your account and all data were deleted.');
+    },
+    wipeLocalData: () => run(wipeLocalData),
+    deleteLogin: deleteFirebaseUser,
+    signOut,
+  }), (result) => DELETE_ACCOUNT_MESSAGE[result as DeleteAccountResult]);
 
   return (
     <div className="border-b border-gray-100 dark:border-gray-800">

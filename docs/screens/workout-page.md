@@ -39,7 +39,7 @@ The active workout: the user logs weight and reps for each set, marks sets done,
 | exercise | `plate-calculator` | `set-<e>-<s>-plates` | Plates per side for the weight |
 | exercise | `add-set-button` | `add-set-<e>` | Copies the last set |
 | exercise | `warmup-button` | `add-warmup-<e>` | Adds warm-ups from the first working weight |
-| exercise | `rest-timer` | `rest-timer` | Starts when a set is marked done; ±15 s, floor 15 s; remembered per exercise |
+| exercise | `rest-timer` | `rest-timer` | Starts when a set is marked done; ±15 s, or tap the time to type one (`rest-timer-input`: `2:30`, `3` = 3 min, `90` = 90 s); 15 s to 60 min; remembered per exercise |
 | footer | `add-exercise-button` | `add-exercise` | Opens the exercise picker |
 | footer | `cancel-button` | `cancel-workout` | Confirm: "Cancel workout?" → trash, restorable for 30 days |
 

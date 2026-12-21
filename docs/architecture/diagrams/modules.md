@@ -18,8 +18,9 @@ flowchart TD
   ui_layout["<b>ui/layout</b><br/>block catalog, layout config, patches"]
   ui_screens["<b>ui/screens</b><br/>screens"]
   ui["<b>ui</b><br/>"]
+  app -->|1| data_repos
   app -->|1| domain
-  app -->|2| features
+  app -->|3| features
   app -->|1| platform
   app -->|9| ui_screens
   data -->|1| domain
@@ -38,15 +39,16 @@ flowchart TD
   ui_layout -->|2| ui
   ui_screens -->|19| data_repos
   ui_screens -->|14| domain
-  ui_screens -->|23| features
+  ui_screens -->|24| features
   ui_screens -->|49| ui_kit
   ui_screens -->|13| ui_layout
 ```
 
 | From | Imports from | Import statements | Inside documented boundaries |
 |---|---|---|---|
+| app | data/repos | 1 | yes |
 | app | domain | 1 | yes |
-| app | features | 2 | yes |
+| app | features | 3 | yes |
 | app | platform | 1 | yes |
 | app | ui/screens | 9 | yes |
 | data | domain | 1 | yes |
@@ -65,6 +67,6 @@ flowchart TD
 | ui/layout | ui | 2 | yes |
 | ui/screens | data/repos | 19 | yes |
 | ui/screens | domain | 14 | yes |
-| ui/screens | features | 23 | yes |
+| ui/screens | features | 24 | yes |
 | ui/screens | ui/kit | 49 | yes |
 | ui/screens | ui/layout | 13 | yes |
