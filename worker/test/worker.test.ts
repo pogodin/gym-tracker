@@ -5,7 +5,9 @@ import type { Env } from '../src/env';
 import { DEFAULT_LAYOUT } from '../../src/ui/layout/defaultLayout';
 import { applyPatch } from '../../src/ui/layout/patch';
 import { fileUnmetRequest, issueBody, MAX_ISSUES_PER_DAY } from '../src/issues';
-import { DAILY_LIMIT, retryAt } from '../src/ai';
+import { DAILY_LIMIT, lockedRefusal, retryAt } from '../src/ai';
+import { BLOCKS } from '../../src/ui/layout/blocks';
+import { validateLayout } from '../../src/ui/layout/schema';
 
 async function env(extra: Partial<Env> = {}): Promise<Env> {
   return { DB: await fakeD1(), FIREBASE_PROJECT_ID: 'test', AUTH_MODE: 'test', AI_MODE: 'recorded', ENVIRONMENT: 'dev', ...extra };
@@ -81,6 +83,17 @@ describe('AI assistant', () => {
     const res = await (await call(e, '/ai/layout', ai('remove the finish button'))).json() as { kind: string; summary: string };
     expect(res.kind).toBe('cannot');
     expect(res.summary).toMatch(/finish button is a core action/);
+  });
+
+  it('AI-9: every core block hidden by a patch is recognized as a refusal (validator wording and lockedRefusal agree)', () => {
+    for (const meta of BLOCKS.filter((b) => b.locked)) {
+      const hidden = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+      for (const screen of Object.values(hidden.screens) as Record<string, { block: string; props: Record<string, unknown> }[]>[]) {
+        for (const slot of Object.values(screen)) for (const b of slot) if (b.block === meta.id) b.props.visible = false;
+      }
+      const problems = validateLayout(hidden).map((p) => p.message).join('; ');
+      expect(lockedRefusal(problems), meta.id).not.toBeNull();
+    }
   });
 
   it('AI-9: a refused core-action request is not filed as a GitHub issue', async () => {
