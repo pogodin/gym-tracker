@@ -96,6 +96,19 @@ describe('AI assistant', () => {
     }
   });
 
+  it('recorded acceptance runs against a live deployment never file real issues', async () => {
+    const e = await env({ AI_MODE: 'live', GH_ISSUES_TOKEN: 'x' });
+    const spy = vi.spyOn(globalThis, 'fetch');
+    try {
+      const res = await app.request('/ai/layout', { method: 'POST', headers: { authorization: 'Bearer test:alice', 'content-type': 'application/json', 'x-ai-mode': 'recorded' }, body: JSON.stringify(ai('show my heart rate during the workout')) }, e);
+      expect((await res.json() as { kind: string }).kind).toBe('cannot');
+      expect(spy).not.toHaveBeenCalled();
+      expect((await e.DB.prepare('SELECT status FROM ai_request').first<{ status: string }>())?.status).toBe('not_filed');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('AI-9: a refused core-action request is not filed as a GitHub issue', async () => {
     const e = await env({ GH_ISSUES_TOKEN: 'x' });
     const spy = vi.spyOn(globalThis, 'fetch');

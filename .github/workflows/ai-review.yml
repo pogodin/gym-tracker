@@ -43,7 +43,7 @@ env:
   ALWAYS_ESCALATE: '^(\.github/|factory/review-policy\.md|factory/pipeline\.yaml|factory/gates\.md|spec/)'
   # Workflows to dispatch after a merge (merges made with GITHUB_TOKEN do not fire push events).
   # Format: "workflow-file:path-regex" separated by spaces.
-  POST_MERGE_DISPATCH: 'android.yml:^(src/|android/|public/|index\.html|package(-lock)?\.json|capacitor\.config\.ts) worker.yml:^(worker/|src/ui/layout/|\.github/workflows/worker\.yml)'
+  POST_MERGE_DISPATCH: 'android.yml:^(src/|android/|public/|index\.html|\.env\.production|package(-lock)?\.json|capacitor\.config\.ts) worker.yml:^(worker/|src/ui/layout/|\.github/workflows/worker\.yml)'
 
 jobs:
   review:

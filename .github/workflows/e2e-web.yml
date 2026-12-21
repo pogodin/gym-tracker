@@ -1,0 +1,23 @@
+name: e2e-web
+# The AI assistant end to end on the web build: the real Worker on Node (recorded answers, fake
+# GitHub) plus the app in Chromium. See docs/testing/ai-assistant-e2e.md.
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:ai

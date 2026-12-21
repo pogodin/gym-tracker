@@ -1,6 +1,6 @@
 name: android
-# Builds an installable debug APK. On main it also refreshes the "android-latest"
-# pre-release, so the newest build is always one tap away on a phone.
+# Builds an installable debug APK. On main (a push, or the dispatch the auto-merge sends after
+# merging) it also refreshes the "android-latest" pre-release, so the newest build is one tap away.
 on:
   pull_request:
   push:
@@ -36,7 +36,7 @@ jobs:
           path: gym-tracker-debug.apk
           retention-days: 14
       - name: Publish android-latest pre-release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

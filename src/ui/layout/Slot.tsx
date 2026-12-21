@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { CommonProps } from './blocks';
 import { resolveSlot } from './resolve';
 import type { LayoutConfig } from './schema';
+import { GENERATED_RENDERERS } from '../blocks/renderers';
 
 export type BlockRenderers = Partial<Record<string, (props: CommonProps & Record<string, unknown>, key: string) => ReactNode>>;
 type Align = NonNullable<CommonProps['align']>;
@@ -26,7 +27,7 @@ export function Slot({ layout, screen, slot, render, className, direction = 'col
   const items: { node: ReactNode; align: Align | undefined; key: string; id: string }[] = [];
   blocks.forEach((b, i) => {
     const props = b.props as CommonProps & Record<string, unknown>;
-    const node = render[b.block]?.(props, `${b.block}-${i}`);
+    const node = (render[b.block] ?? GENERATED_RENDERERS[b.block])?.(props, `${b.block}-${i}`);
     if (node) items.push({ node, align: props.align ?? defaultAlign, key: `${b.block}-${i}`, id: b.block });
   });
   if (direction === 'row') {

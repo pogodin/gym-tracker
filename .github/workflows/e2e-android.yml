@@ -1,0 +1,68 @@
+name: e2e-android
+# Runs the protected acceptance flows (spec/scenarios/flows/*.yaml) with Maestro on an Android
+# emulator against a debug build. AI flows use the dev Worker with recorded answers (they never file real issues).
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  maestro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VITE_AUTH_MODE: test
+      VITE_AI_MODE: recorded
+      VITE_API_URL: ${{ vars.GYM_API_DEV_URL || 'https://gym-api-dev.dim-forge.workers.dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run build && npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Pick flows
+        run: |
+          FLOWS=$(ls spec/scenarios/flows/*.yaml | grep -v '/_')
+          if [ -z "$VITE_API_URL" ]; then
+            echo "::warning::vars.GYM_API_DEV_URL not set: skipping AI flows"
+            FLOWS=$(echo "$FLOWS" | grep -v '/ai-')
+          fi
+          echo "FLOWS=$(echo $FLOWS)" >> "$GITHUB_ENV"
+      - name: Run flows on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            maestro test --format junit --output maestro-report.xml --debug-output maestro-debug $FLOWS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maestro-results
+          path: |
+            maestro-report.xml
+            maestro-debug
+          retention-days: 14
