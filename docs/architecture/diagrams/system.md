@@ -1,0 +1,46 @@
+# System
+
+What runs where, and who talks to whom. Hand-written; code paths it describes are in [diagram-map.yaml](diagram-map.yaml).
+
+```mermaid
+flowchart BT
+  subgraph CF["Cloudflare"]
+    W["Worker gym-api<br/>POST /sync · POST /ai/layout<br/>DELETE /account · GET /health"]
+    D1[("D1 database<br/>row, user_seq,<br/>ai_usage, ai_request")]
+    W --- D1
+  end
+  subgraph AN["Anthropic"]
+    CL["Claude API<br/>layout assistant model"]
+  end
+  subgraph GH["GitHub"]
+    IS["Issues labeled ai-request<br/>in this repository"]
+  end
+  subgraph FB["Firebase"]
+    AU["Auth<br/>anonymous, Google, email"]
+  end
+  subgraph PH["Phone: one React + Capacitor app"]
+    UI["Screens ← blocks ← layout config"]
+    FE["features<br/>data provider, assistant, identity"]
+    DOM["Domain rules<br/>pure TypeScript"]
+    DB[("Local SQLite<br/>source of truth")]
+    SY["Sync engine<br/>outbox + cursor"]
+    NO["Local notifications<br/>rest timer alert"]
+    UI --> FE --> DB
+    UI --> DOM
+    SY --- DB
+    UI -.-> NO
+  end
+  W -->|"request + block catalog"| CL
+  W -->|"unmet request, anonymous"| IS
+  W -.->|"verify ID token<br/>with public keys"| AU
+  SY -->|"HTTPS + ID token"| W
+  FE -->|"assistant: text, screen, layout<br/>never workout data"| W
+  FE -->|"sign in"| AU
+```
+
+## Reading it
+
+- **The phone works alone.** Every screen reads and writes local SQLite. The cloud is needed only for sync between devices and for the assistant.
+- **One door to the cloud.** The app talks only to the Worker (and to Firebase to sign in). The Claude key and the GitHub token exist only in the Worker.
+- **Identity.** Every install signs in anonymously, so it has a user id for the assistant's daily limit. Sync turns on after the user links Google or email.
+- **Not built yet:** Apple sign-in (waits for the iOS release), crash reporting, and delivery of fulfilled assistant requests (`/ai/pending`).

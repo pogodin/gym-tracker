@@ -3,7 +3,7 @@
 Status: **proposed** (gate:architecture). Approve = merge.
 Inputs: [spec v1](../../spec/features/README.md) · [dim-forge decision 0002: React + Capacitor](https://github.com/pogodin/dim-forge/blob/main/docs/decisions/0002-mobile-stack-proposed.md) · [dim-forge decision 0003: Cloudflare + Firebase SDKs](https://github.com/pogodin/dim-forge/blob/main/docs/decisions/0003-hosting-platform-proposed.md) · [code review](../product/existing-code-review.md)
 
-Details: [data-model.md](data-model.md) (SQLite schema, migrations, versioning, sync) · [adaptive-ui.md](adaptive-ui.md) (blocks, layout config, AI assistant) · Acceptance: [spec/scenarios/](../../spec/scenarios/README.md)
+Diagrams: [diagrams/](diagrams/README.md) (system, modules, data model, key flows) · Details: [data-model.md](data-model.md) (SQLite schema, migrations, versioning, sync) · [adaptive-ui.md](adaptive-ui.md) (blocks, layout config, AI assistant) · Acceptance: [spec/scenarios/](../../spec/scenarios/README.md)
 
 ## 1. Picture
 

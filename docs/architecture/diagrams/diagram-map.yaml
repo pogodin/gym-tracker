@@ -1,0 +1,26 @@
+# Which code each hand-written diagram describes. A pull request touching these paths
+# either updates the diagram or states "no diagram impact: <reason>" in its description.
+# Generated diagrams (modules.md, data-model.md, ../../spec-trace.md) are not listed:
+# tests fail when they are out of date.
+diagrams:
+  - file: docs/architecture/diagrams/system.md
+    describes: where each part runs and which outside services it calls
+    paths:
+      - worker/src/index.ts
+      - worker/src/env.ts
+      - worker/wrangler.toml
+      - src/platform/**
+      - src/features/api.ts
+      - src/features/identity.ts
+      - capacitor.config.ts
+  - file: docs/architecture/diagrams/flows.md
+    describes: sync round, assistant request, workout lifecycle
+    paths:
+      - src/sync/**
+      - worker/src/sync.ts
+      - worker/src/ai.ts
+      - worker/src/issues.ts
+      - src/features/assistant.ts
+      - src/data/repos/workouts.ts
+      - src/data/repos/history.ts
+      - src/data/repos/layout.ts
