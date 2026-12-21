@@ -53,6 +53,12 @@ merge() {
 
 if [ "$mode" = approved ]; then
   desc=$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --jq '[.[]|select(.context=="ai-review")][0].description // ""')
+  if [ "$desc" = "AI review in progress" ]; then
+    # Sergey pressed Approve while a re-review of this commit was still running. Keep his
+    # approval: the review run checks for it when it escalates and merges then.
+    echo "::notice::Approval recorded while the AI review of $HEAD_SHA is still running; the review will apply it when it finishes."
+    exit 0
+  fi
   if [ "$desc" != "$NEEDS_SERGEY" ]; then
     echo "::error::decision:approved was added, but the latest AI review of $HEAD_SHA is '$desc', not an escalation. Not merging."
     label_rm "decision:approved"; exit 1
@@ -131,6 +137,17 @@ case "$verdict" in
       [ -n "$findings" ] && printf '\n%s\n' "$findings"
       printf '\nApprove: the dashboard button (or the `decision:approved` label until signing is on). Send back: a comment with the reason.%s' "$footer"
     } | comment
+    # Sergey may have approved this exact commit while the review was running (the approved job
+    # then leaves it to us). If a valid dashboard signature for HEAD_SHA exists, act on it now.
+    if [ -n "${DECISION_SIGNING_KEY:-}" ]; then
+      want=$(printf '%s' "$REPO#$PR@$HEAD_SHA" | openssl dgst -sha256 -hmac "$DECISION_SIGNING_KEY" -r | cut -d' ' -f1)
+      have=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" \
+        --jq "[.[].body | capture(\"<!-- decision:approved sha=$HEAD_SHA sig=(?<s>[0-9a-f]{64}) -->\").s] | last // \"\"")
+      if [ "$have" = "$want" ]; then
+        echo "Sergey already approved $HEAD_SHA during the review; continuing as approved."
+        exec bash "$0" approved
+      fi
+    fi
     ;;
   *) status error "Unknown verdict: $verdict"; exit 1 ;;
 esac
