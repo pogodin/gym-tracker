@@ -57,7 +57,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-            maestro test --format junit --output maestro-report.xml --debug-output maestro-debug $FLOWS || { echo "::group::WebView version"; adb shell dumpsys package com.google.android.webview | grep -m2 versionName; echo "::endgroup::"; echo "::group::Diagnostic: hierarchy at the set rows"; maestro test .github/e2e-diag/rows.yaml; sleep 2; maestro hierarchy | grep -oE '"(resource-id|text|accessibilityText|hintText)" ?: ?"[^"]+"' | head -120; echo "::endgroup::"; echo "::group::WebView console errors"; adb logcat -d | grep -E "Capacitor/Console" | grep -iE "error|uncaught|warn" | tail -60; echo "::endgroup::"; exit 1; }
+            maestro test --format junit --output maestro-report.xml --debug-output maestro-debug $FLOWS || { echo "::group::WebView version"; adb shell dumpsys package com.google.android.webview | grep -m2 versionName; echo "::endgroup::"; echo "::group::Diagnostic: hierarchy with the assistant open"; maestro test .github/e2e-diag/rows.yaml; sleep 2; maestro hierarchy | grep -oE '"(resource-id|text|accessibilityText|hintText)" ?: ?"[^"]+"' | head -120; echo "::endgroup::"; echo "::group::WebView console errors"; adb logcat -d | grep -E "Capacitor/Console" | grep -iE "error|uncaught|warn" | tail -60; echo "::endgroup::"; exit 1; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
