@@ -27,15 +27,34 @@ function prepare(): Promise<boolean> {
   return prepared;
 }
 
+/**
+ * Exact alarms only when Android already allows them. Asking for an exact alarm without that
+ * permission makes the plugin open the system "Alarms & reminders" screen on Android 12+, which
+ * would pull the user out of the workout on their first logged set. Without it the alert is
+ * scheduled as an inexact alarm, and the in-app countdown still ends on time.
+ */
+async function exactAllowed(): Promise<boolean> {
+  if (Capacitor.getPlatform() !== 'android') return true;
+  try {
+    return (await LocalNotifications.checkExactNotificationSetting()).exact_alarm === 'granted';
+  } catch {
+    return false;
+  }
+}
+
 export async function scheduleRestAlert(at: Date, exerciseName: string) {
   if (!(await prepare())) return;
   await cancelRestAlert();
-  await LocalNotifications.schedule({
-    notifications: [{
-      id: REST_ID, title: 'Rest is over', body: `Next set: ${exerciseName}`, channelId: CHANNEL,
-      schedule: { at, allowWhileIdle: true },
-    }],
-  });
+  const exact = await exactAllowed();
+  try {
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: REST_ID, title: 'Rest is over', body: `Next set: ${exerciseName}`, channelId: CHANNEL,
+        schedule: { at, allowWhileIdle: true },
+        isExactNotification: exact,
+      }],
+    });
+  } catch { /* notifications unavailable: the in-app countdown still runs */ }
 }
 
 export async function cancelRestAlert() {
