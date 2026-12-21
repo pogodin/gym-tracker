@@ -210,8 +210,13 @@ export function RestTimerBlock() {
       <Icon name="timer" className="h-5 w-5 text-accent-600" />
       <span className="text-sm text-gray-600 dark:text-gray-300">Rest</span>
       {typing === null ? (
-        <button {...tid('rest-timer-value')} aria-label="Rest time left. Tap to type a rest time" onClick={() => setTyping(formatCountdown(rest.seconds))}
-          className="flex-1 text-left text-xl font-bold tabular-nums">{formatCountdown(remaining)}</button>
+        <>
+          {/* The countdown itself is the button's name (screen readers and Android's accessibility
+              tree read "2:58"); the hint is its description. */}
+          <button {...tid('rest-timer-value')} aria-describedby="rest-timer-hint" onClick={() => setTyping(formatCountdown(rest.seconds))}
+            className="flex-1 text-left text-xl font-bold tabular-nums">{formatCountdown(remaining)}</button>
+          <span id="rest-timer-hint" className="sr-only">Rest time left. Tap to type a rest time</span>
+        </>
       ) : (
         <input {...tid('rest-timer-input')} autoFocus inputMode="decimal" aria-label="Rest time, minutes and seconds" value={typing}
           onFocus={(e) => e.target.select()} onChange={(e) => setTyping(e.target.value)} onBlur={commitTyped}
