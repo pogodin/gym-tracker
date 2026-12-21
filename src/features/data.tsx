@@ -12,6 +12,7 @@ import { resolveConfig } from '../ui/layout/resolve';
 import type { LayoutConfig } from '../ui/layout/schema';
 import { DEFAULT_LAYOUT } from '../ui/layout/defaultLayout';
 import { onResume } from '../platform/lifecycle';
+import { initIdentity } from './identity';
 
 const Ctx = createContext<DataContext | null>(null);
 
@@ -32,6 +33,7 @@ function boot(open: typeof openCapacitorDb): Promise<DataContext> {
     const db = await open();
     await migrate(db);
     const c = await createDataContext(db);
+    initIdentity(c);
     await housekeeping(c);
     return c;
   })();

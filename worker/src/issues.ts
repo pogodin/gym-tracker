@@ -1,0 +1,71 @@
+// AI-5: unmet requests become GitHub issues labeled ai-request. No personal data: words, screen, anon id.
+import type { Env } from './env';
+import { anonId } from './auth';
+import { normalize } from './recorded';
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+export const MAX_ISSUES_PER_DAY = 5;
+
+export interface UnmetRequest { text: string; screen: string; missing: string; catalogVersion: number; appVersion: string }
+
+type Gh = (path: string, body: unknown) => Promise<{ number?: number }>;
+
+export function github(env: Env): Gh {
+  return async (path, body) => {
+    const res = await fetch(`https://api.github.com/repos/${env.GH_REPO ?? 'pogodin/gym-tracker'}${path}`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${env.GH_ISSUES_TOKEN}`, accept: 'application/vnd.github+json',
+        'user-agent': 'gym-api', 'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`github ${res.status}`);
+    return res.json();
+  };
+}
+
+/** Body of the issue: only the user's words, screen, versions and an anonymous id. */
+export function issueBody(r: UnmetRequest, anon: string): string {
+  return [
+    `**Request:** ${r.text.replace(/[\r\n]+/g, ' ').slice(0, 500)}`,
+    `**Screen:** ${r.screen}`,
+    `**Missing:** ${r.missing.slice(0, 300)}`,
+    `**Catalog:** v${r.catalogVersion} · **App:** ${r.appVersion}`,
+    `**User:** anon-${anon}`,
+    '',
+    'Filed automatically by the in-app assistant (AI-5). When a release adds what is missing, list this issue in the release PR so the app applies it for this user (AI-6).',
+  ].join('\n');
+}
+
+export async function fileUnmetRequest(env: Env, db: D1Database, uid: string, r: UnmetRequest, now = Date.now(), gh: Gh = github(env)) {
+  const anon = await anonId(uid);
+  const norm = normalize(r.text);
+  const id = crypto.randomUUID();
+  const dayStart = now - 24 * 60 * 60 * 1000;
+  const [{ n }] = (await db.prepare("SELECT COUNT(*) AS n FROM ai_request WHERE user_id = ? AND created_at > ? AND status IN ('filed','duplicate')")
+    .bind(uid, dayStart).all<{ n: number }>()).results;
+  const dup = await db.prepare("SELECT issue_number FROM ai_request WHERE norm_text = ? AND screen = ? AND created_at > ? AND issue_number IS NOT NULL ORDER BY created_at DESC LIMIT 1")
+    .bind(norm, r.screen, now - WEEK_MS).first<{ issue_number: number }>();
+
+  let status: 'filed' | 'duplicate' | 'not_filed' = 'not_filed';
+  let issue: number | null = null;
+  if (n < MAX_ISSUES_PER_DAY && env.GH_ISSUES_TOKEN) {
+    try {
+      if (dup) {
+        await gh(`/issues/${dup.issue_number}/comments`, { body: `+1 (anon-${anon})` });
+        status = 'duplicate';
+        issue = dup.issue_number;
+      } else {
+        const created = await gh('/issues', { title: `AI request: ${r.text.replace(/[\r\n]+/g, ' ').slice(0, 80)}`, body: issueBody(r, anon), labels: ['ai-request'] });
+        status = 'filed';
+        issue = created.number ?? null;
+      }
+    } catch {
+      status = 'not_filed';
+    }
+  }
+  await db.prepare('INSERT INTO ai_request (id, user_id, anon_id, text, norm_text, screen, status, issue_number, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, uid, anon, r.text, norm, r.screen, status, issue, now).run();
+  return { id, status, issue };
+}

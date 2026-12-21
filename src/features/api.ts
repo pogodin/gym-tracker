@@ -11,6 +11,12 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
   const token = await tokenProvider();
   return fetch(`${BASE}${path}`, {
     ...init,
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...init.headers },
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      // Acceptance-test builds ask the dev Worker for recorded AI answers (spec/scenarios/README.md).
+      ...(import.meta.env.VITE_AI_MODE === 'recorded' ? { 'x-ai-mode': 'recorded' } : {}),
+      ...init.headers,
+    },
   });
 }

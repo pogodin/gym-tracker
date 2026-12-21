@@ -1,0 +1,69 @@
+// gym-api: Cloudflare Worker for sync, the AI layout assistant and account deletion.
+import { Hono } from 'hono';
+import { createMiddleware } from 'hono/factory';
+import { cors } from 'hono/cors';
+import type { Env, Vars } from './env';
+import { verifyRequest } from './auth';
+import { deleteAccountData, sync, syncRequest } from './sync';
+import { aiRequest, answerRequest, retryAt, takeGlobalQuota, takeQuota } from './ai';
+import { fileUnmetRequest } from './issues';
+
+export const app = new Hono<{ Bindings: Env; Variables: Vars }>();
+
+// The app runs at http(s)://localhost inside Capacitor; no cookies are used.
+app.use('*', cors({ origin: '*', allowHeaders: ['authorization', 'content-type', 'x-ai-mode'], allowMethods: ['GET', 'POST', 'DELETE'] }));
+
+app.get('/health', (c) => c.json({ ok: true, env: c.env.ENVIRONMENT ?? 'dev' }));
+
+const auth = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
+  const uid = await verifyRequest(c.req.header('authorization'), c.env);
+  if (!uid) return c.json({ error: 'unauthorized' }, 401);
+  c.set('uid', uid);
+  await next();
+});
+
+app.use('/sync', auth);
+app.use('/ai/*', auth);
+app.use('/account', auth);
+
+app.post('/sync', async (c) => {
+  const parsed = syncRequest.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'bad request' }, 400);
+  return c.json(await sync(c.env.DB, c.get('uid'), parsed.data));
+});
+
+app.post('/ai/layout', async (c) => {
+  const parsed = aiRequest.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'bad request' }, 400);
+  const req = parsed.data;
+  const uid = c.get('uid');
+  if (!(await takeQuota(c.env.DB, uid, req.localDay))) {
+    return c.json({ kind: 'limit', retryAt: retryAt(req.localDay, req.tzOffsetMin) }, 429);
+  }
+  if (!(await takeGlobalQuota(c.env.DB))) return c.json({ error: 'assistant busy' }, 503);
+  // Acceptance flows ask for recorded answers; honoured only outside prod.
+  const recorded = c.env.ENVIRONMENT !== 'prod' && c.req.header('x-ai-mode') === 'recorded';
+  let result;
+  try {
+    result = await answerRequest({ ...c.env, recorded }, req);
+  } catch {
+    return c.json({ error: 'assistant unavailable' }, 503);
+  }
+  await c.env.DB.prepare('UPDATE ai_usage SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE user_id = ? AND day = ?')
+    .bind(result.usage.input, result.usage.output, uid, req.localDay).run();
+  const { answer } = result;
+  if (answer.kind === 'cannot') {
+    const filed = await fileUnmetRequest(c.env, c.env.DB, uid, {
+      text: req.text, screen: req.screen, missing: answer.missing, catalogVersion: req.catalogVersion, appVersion: req.appVersion,
+    });
+    return c.json({ kind: 'cannot', partialOps: answer.partialOps ?? [], summary: answer.summary, requestId: filed.id });
+  }
+  return c.json({ kind: 'apply', ops: answer.ops, summary: answer.summary });
+});
+
+app.delete('/account', async (c) => {
+  await deleteAccountData(c.env.DB, c.get('uid'));
+  return c.json({ ok: true });
+});
+
+export default app;
