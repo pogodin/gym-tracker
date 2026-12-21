@@ -1,0 +1,12 @@
+# CI helper, run after each cold launch (not an acceptance flow). On the software-GPU emulator
+# the WebView sometimes never paints after a cold start (no "Loading…" either: the page did not
+# load). Wait for the first screen; if it is still blank, restart the app once.
+appId: com.gymtracker.app
+---
+- extendedWaitUntil: { visible: { id: "start-workout" }, timeout: 30000, optional: true }
+- runFlow:
+    when: { notVisible: { id: "start-workout" } }
+    commands:
+      - stopApp
+      - launchApp
+      - extendedWaitUntil: { visible: { id: "start-workout" }, timeout: 60000 }
