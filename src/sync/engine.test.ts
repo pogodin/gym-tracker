@@ -7,7 +7,7 @@ import { testContext } from '../data/testing/testContext';
 import { syncOnce, type Transport } from './engine';
 import { createTemplate, getTemplate, listTemplates, saveTemplate } from '../data/repos/templates';
 import { addSet, finishWorkout, startWorkout, updateSet } from '../data/repos/workouts';
-import { listJournal, trashWorkout } from '../data/repos/history';
+import { changeWorkoutDate, listJournal, trashWorkout } from '../data/repos/history';
 import { appendLayout, currentLayout } from '../data/repos/layout';
 import { getSettings, setSetting } from '../data/repos/settings';
 
@@ -78,17 +78,72 @@ describe('sync between two devices (AC-2)', () => {
     const send = (await server())('alice');
     const a = await testContext();
     const b = await testContext();
-    await createTemplate(a, 'A', [{ name: 'Squat' }]);
-    await createTemplate(b, 'B', [{ name: 'squat' }]);
+    const ta = await createTemplate(a, 'A', [{ name: 'Squat' }]);
+    const tb = await createTemplate(b, 'B', [{ name: 'squat' }]);
+    // Each device also logs a workout with its own copy of the exercise.
+    for (const [ctx, t] of [[a, ta], [b, tb]] as const) {
+      const w = await startWorkout(ctx, t);
+      const s = await addSet(ctx, w.exercises[0].id, 60000);
+      await updateSet(ctx, s, { reps: 5, done: true });
+      await finishWorkout(ctx, w.id);
+    }
+    // Keep syncing well past the merge: it must settle, not flip between the two ids.
+    for (let round = 0; round < 4; round++) {
+      await syncOnce(a, send);
+      await syncOnce(b, send);
+    }
+    expect([await syncOnce(a, send), await syncOnce(b, send)]).toEqual([{ pushed: 0, pulled: 0 }, { pushed: 0, pulled: 0 }]);
+    const survivors: string[] = [];
+    for (const ctx of [a, b]) {
+      // One live exercise; the other copy stays as a merged (soft-deleted) row.
+      const live = await ctx.db.all<{ id: string }>('SELECT id FROM exercise WHERE deleted_at IS NULL');
+      expect(live).toHaveLength(1);
+      survivors.push(live[0].id);
+      const names = (await listTemplates(ctx)).map((t) => [t.name, t.exercises.map((e) => e.id)]);
+      expect(names).toEqual([['A', [live[0].id]], ['B', [live[0].id]]]);
+      // Both workouts keep their sets and now count towards the same exercise.
+      const used = await ctx.db.all<{ exercise_id: string }>('SELECT DISTINCT exercise_id FROM workout_exercise');
+      expect(used).toEqual([{ exercise_id: live[0].id }]);
+      expect((await listJournal(ctx)).map((j) => j.setCount)).toEqual([1, 1]);
+    }
+    expect(survivors[0]).toBe(survivors[1]);
+  });
+
+  it('pulling a change to a workout keeps its exercises and sets', async () => {
+    const send = (await server())('alice');
+    const a = await testContext();
+    const b = await testContext();
+    const t = await createTemplate(a, 'A', [{ name: 'Squat' }]);
+    const w = await startWorkout(a, t);
+    const s = await addSet(a, w.exercises[0].id, 60000);
+    await updateSet(a, s, { reps: 5, done: true });
+    await finishWorkout(a, w.id);
     await syncOnce(a, send);
     await syncOnce(b, send);
+    expect((await listJournal(b)).map((j) => j.setCount)).toEqual([1]);
+
+    a.advance(5000);
+    await changeWorkoutDate(a, w.id, w.startedAt - 86_400_000);
     await syncOnce(a, send);
-    for (const ctx of [a, b]) {
-      const ex = await ctx.db.all<{ id: string }>('SELECT id FROM exercise');
-      expect(ex).toHaveLength(1);
-      const names = (await listTemplates(ctx)).map((t) => [t.name, t.exercises.map((e) => e.id)]);
-      expect(names).toEqual([['A', [ex[0].id]], ['B', [ex[0].id]]]);
+    await syncOnce(b, send);
+    const [onB] = await listJournal(b);
+    expect(onB.startedAt).toBe(w.startedAt - 86_400_000);
+    expect([onB.exerciseNames, onB.setCount]).toEqual([['Squat'], 1]);
+  });
+
+  it('layouts changed offline on both devices: both end on the same current layout', async () => {
+    const send = (await server())('alice');
+    const a = await testContext();
+    const b = await testContext();
+    await appendLayout(a, { from: 'a' }, 'ai');
+    b.advance(1000);
+    await appendLayout(b, { from: 'b' }, 'ai');
+    for (let round = 0; round < 2; round++) {
+      await syncOnce(a, send);
+      await syncOnce(b, send);
     }
+    expect((await currentLayout(a))?.config).toEqual({ from: 'b' });
+    expect((await currentLayout(b))?.config).toEqual({ from: 'b' });
   });
 
   it('accounts never see each other', async () => {

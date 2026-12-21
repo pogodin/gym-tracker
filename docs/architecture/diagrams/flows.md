@@ -33,8 +33,11 @@ sequenceDiagram
 Conflict rules applied on the phone when a pulled row arrives:
 
 - A row the phone changed later than the pulled one is kept (compared by hybrid logical clock).
-- Version snapshots (template, workout, layout) are append-only. If two devices made "version 3" offline, the pulled one gets the next free number. Nothing is lost.
-- Two devices created an exercise with the same name offline: the pulled id wins, local references are re-pointed, the duplicate is removed.
+- Version snapshots (template, workout, layout) are append-only, so nothing is lost. Their numbers are display order only: after a sync each device numbers them 1..n by creation time, so every device shows the same numbers and the newest is the highest.
+- Two devices created an exercise with the same name offline: the one with the smaller id survives on every device, whichever syncs first. The other is kept as a merged (soft-deleted) row, and workouts and template versions that used it are re-pointed to the survivor.
+- A pulled row is written with an upsert, never "delete and insert": deleting a workout row would cascade to its exercises and sets.
+
+These rules are checked by a randomized test (`src/sync/convergence.test.ts`): 100 seeded runs of random offline edits and syncs on two devices must leave both, and a newly signed-in third device, with identical data.
 
 ## 2. An assistant request
 

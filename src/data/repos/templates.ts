@@ -108,7 +108,10 @@ export async function saveTemplate(ctx: DataContext, id: string, name: string, e
       { name: current.name, names: current.exercises.map((e) => e.name) },
       { name, names: ids.map((x) => byId.get(x)!.name) });
     if (!note) return null;
-    return insertVersion(ctx, t, id, current.versionNo + 1, name, ids, note);
+    // Highest number + 1, not current + 1: after a sync the current version (last writer wins)
+    // is not always the highest-numbered one.
+    const [{ max }] = await t.all<{ max: number }>('SELECT MAX(version_no) AS max FROM template_version WHERE template_id = ?', [id]);
+    return insertVersion(ctx, t, id, max + 1, name, ids, note);
   };
   return tx ? body(tx) : ctx.db.transaction(body);
 }

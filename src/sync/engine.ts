@@ -11,7 +11,7 @@ const ORDER: SyncedEntity[] = ['exercise', 'template', 'template_version', 'work
   'workout_version', 'setting', 'layout_version'];
 const KEY: Partial<Record<SyncedEntity, string>> = { setting: 'key' };
 const HAS_UPDATED_AT = new Set<SyncedEntity>(['exercise', 'template', 'workout', 'workout_exercise', 'workout_set', 'setting']);
-/** Append-only tables numbered per scope; a number taken by another device's offline version is bumped. */
+/** Append-only tables numbered per scope (column, or null for one global scope); see renumberVersions. */
 const VERSION_SCOPE: Partial<Record<SyncedEntity, string | null>> = { template_version: 'template_id', workout_version: 'workout_id', layout_version: null };
 const BATCH = 500;
 
@@ -52,6 +52,17 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
     await tx.exec('PRAGMA defer_foreign_keys = ON');
     const sorted = [...pulled].sort((a, b) => ORDER.indexOf(a.entity) - ORDER.indexOf(b.entity));
     for (const c of sorted) await applyChange(ctx, tx, c);
+    if (pulled.some((c) => c.entity === 'exercise' || c.entity === 'workout_exercise' || c.entity === 'template_version')) await repointMergedExercises(ctx, tx);
+    // Version numbers are local display order. Renumber every scope that gained a version on
+    // either side, so both devices end with the same numbers whatever order they synced in.
+    const scopes = new Map<string, { entity: SyncedEntity; scope: string | null }>();
+    for (const c of [...changes, ...pulled]) {
+      if (!(c.entity in VERSION_SCOPE) || !c.row) continue;
+      const column = VERSION_SCOPE[c.entity] ?? null;
+      const scope = column ? String(c.row[column]) : null;
+      scopes.set(`${c.entity}:${scope}`, { entity: c.entity, scope });
+    }
+    for (const { entity, scope } of scopes.values()) await renumberVersions(tx, entity, scope);
     if (outbox.length) await tx.run('DELETE FROM sync_outbox WHERE seq <= ?', [outbox[outbox.length - 1].seq]);
     await tx.run("INSERT INTO sync_state (key, value) VALUES ('cursor', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [String(cursor)]);
   });
@@ -59,21 +70,58 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
 }
 
 /**
- * Two devices created "Squat" offline with different ids: keep the remote id, point local
- * references at it and queue those rows for sync, then drop the local duplicate.
+ * Two devices created "Squat" offline with different ids. Both must pick the same survivor,
+ * whichever of them syncs first, so the rule uses only the ids: the smaller id wins.
+ * The loser is kept as a soft-deleted row (it still syncs, so every device learns of the merge)
+ * and `repointMergedExercises` moves references to the survivor.
+ * Returns the row to store for the pulled exercise.
  */
-async function mergeSameNamedExercise(tx: DataContext['db'], remoteId: string, name: string) {
-  const [dup] = await tx.all<{ id: string }>('SELECT id FROM exercise WHERE name = ? AND id != ? AND deleted_at IS NULL', [name, remoteId]);
-  if (!dup) return;
-  const wes = await tx.all<{ id: string }>('SELECT id FROM workout_exercise WHERE exercise_id = ?', [dup.id]);
-  await tx.run('UPDATE workout_exercise SET exercise_id = ? WHERE exercise_id = ?', [remoteId, dup.id]);
-  for (const we of wes) await recordChange(tx, 'workout_exercise', we.id);
-  const versions = await tx.all<{ id: string; exercises_json: string }>('SELECT id, exercises_json FROM template_version WHERE exercises_json LIKE ?', [`%${dup.id}%`]);
-  for (const v of versions) {
-    await tx.run('UPDATE template_version SET exercises_json = ? WHERE id = ?', [v.exercises_json.split(dup.id).join(remoteId), v.id]);
+async function mergeSameNamedExercise(ctx: DataContext, tx: DataContext['db'], row: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (row.deleted_at != null) return row;
+  const [twin] = await tx.all<{ id: string }>('SELECT id FROM exercise WHERE name = ? AND id != ? AND deleted_at IS NULL', [String(row.name), String(row.id)]);
+  if (!twin) return row;
+  if (twin.id < String(row.id)) {
+    // The pulled one loses: store it as merged and tell the server.
+    await recordChange(tx, 'exercise', String(row.id));
+    return { ...row, deleted_at: ctx.now(), updated_at: ctx.hlc.now(), device_id: ctx.deviceId };
   }
-  await tx.run('DELETE FROM exercise WHERE id = ?', [dup.id]);
-  await recordChange(tx, 'exercise', dup.id, 'delete');
+  await tx.run('UPDATE exercise SET deleted_at = ?, updated_at = ?, device_id = ? WHERE id = ?', [ctx.now(), ctx.hlc.now(), ctx.deviceId, twin.id]);
+  await recordChange(tx, 'exercise', twin.id);
+  return row;
+}
+
+/** Points every reference to a merged (soft-deleted) exercise at its live same-named survivor. */
+async function repointMergedExercises(ctx: DataContext, tx: DataContext['db']) {
+  const merged = await tx.all<{ loser: string; winner: string }>(
+    `SELECT d.id AS loser, l.id AS winner FROM exercise d JOIN exercise l ON l.name = d.name AND l.deleted_at IS NULL AND l.id != d.id
+     WHERE d.deleted_at IS NOT NULL`);
+  for (const { loser, winner } of merged) {
+    const wes = await tx.all<{ id: string }>('SELECT id FROM workout_exercise WHERE exercise_id = ?', [loser]);
+    for (const we of wes) {
+      await tx.run('UPDATE workout_exercise SET exercise_id = ?, updated_at = ?, device_id = ? WHERE id = ?', [winner, ctx.hlc.now(), ctx.deviceId, we.id]);
+      await recordChange(tx, 'workout_exercise', we.id);
+    }
+    // Template versions are append-only on the server, so each device rewrites its own copy the same way.
+    const versions = await tx.all<{ id: string; exercises_json: string }>('SELECT id, exercises_json FROM template_version WHERE exercises_json LIKE ?', [`%${loser}%`]);
+    for (const v of versions) {
+      await tx.run('UPDATE template_version SET exercises_json = ? WHERE id = ?', [v.exercises_json.split(loser).join(winner), v.id]);
+    }
+  }
+}
+
+/**
+ * Numbers the versions of one scope 1..n by creation time (id breaks ties). Two devices that
+ * hold the same versions therefore show the same numbers, and the newest is always the highest.
+ */
+async function renumberVersions(tx: DataContext['db'], entity: SyncedEntity, scope: string | null) {
+  const column = VERSION_SCOPE[entity];
+  const rows = await tx.all<{ id: string; version_no: number }>(
+    `SELECT id, version_no FROM ${entity}${column ? ` WHERE ${column} = ?` : ''} ORDER BY created_at, id`, column ? [scope] : []);
+  if (rows.every((r, i) => r.version_no === i + 1)) return;
+  // Two passes, so the UNIQUE (scope, version_no) constraint never sees a duplicate.
+  const floor = Math.min(0, ...rows.map((r) => r.version_no)) - 1;
+  for (const [i, r] of rows.entries()) await tx.run(`UPDATE ${entity} SET version_no = ? WHERE id = ?`, [floor - i, r.id]);
+  for (const [i, r] of rows.entries()) await tx.run(`UPDATE ${entity} SET version_no = ? WHERE id = ?`, [i + 1, r.id]);
 }
 
 async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change) {
@@ -89,19 +137,19 @@ async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change) {
   if (!c.row) return;
   const columns = (await tx.all<{ name: string }>(`PRAGMA table_info(${c.entity})`)).map((r) => r.name);
   const row: Record<string, unknown> = { ...c.row };
-  if (c.entity in VERSION_SCOPE && !local) {
-    const scope = VERSION_SCOPE[c.entity];
-    const [{ taken }] = await tx.all<{ taken: number }>(
-      `SELECT COUNT(*) AS taken FROM ${c.entity} WHERE version_no = ?${scope ? ` AND ${scope} = ?` : ''}`,
-      scope ? [row.version_no as number, row[scope] as string] : [row.version_no as number]);
-    if (taken) {
-      const [{ max }] = await tx.all<{ max: number }>(
-        `SELECT MAX(version_no) AS max FROM ${c.entity}${scope ? ` WHERE ${scope} = ?` : ''}`, scope ? [row[scope] as string] : []);
-      row.version_no = max + 1;
-    }
+  if (c.entity in VERSION_SCOPE) {
+    if (local) return; // append-only: a stored version never changes
+    // Park the new version on a free negative number; renumberVersions gives it its place.
+    const [{ low }] = await tx.all<{ low: number | null }>(`SELECT MIN(version_no) AS low FROM ${c.entity}`);
+    row.version_no = Math.min(low ?? 0, 0) - 1;
   }
-  if (c.entity === 'exercise') await mergeSameNamedExercise(tx, c.id, String(row.name));
-  const cols = columns.filter((col) => col in row);
-  await tx.run(`INSERT OR REPLACE INTO ${c.entity} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
-    cols.map((col) => row[col] as SqlValue));
+  const stored = c.entity === 'exercise' ? await mergeSameNamedExercise(ctx, tx, row) : row;
+  const cols = columns.filter((col) => col in stored);
+  // Upsert, never INSERT OR REPLACE: REPLACE deletes the old row first, and that delete
+  // cascades to the children (a pulled workout update would wipe its exercises and sets).
+  const updates = cols.filter((col) => col !== key).map((col) => `${col} = excluded.${col}`);
+  await tx.run(
+    `INSERT INTO ${c.entity} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})
+     ON CONFLICT(${key}) DO ${updates.length ? `UPDATE SET ${updates.join(', ')}` : 'NOTHING'}`,
+    cols.map((col) => stored[col] as SqlValue));
 }
