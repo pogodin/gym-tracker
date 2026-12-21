@@ -1,39 +1,27 @@
-# Screen Documentation
+# Screens
 
-This directory contains UI/UX documentation for each screen in the gym-tracker app.
+What each screen of the current app shows, its route, and which layout slots the AI assistant can change.
+Code: `src/ui/screens/`. Default layout: `src/ui/layout/defaultLayout.ts`. Block catalog: `src/ui/layout/blocks.ts`.
 
-## Screens
+| Screen | Route | Code | Layout slots |
+|---|---|---|---|
+| Journal (list / calendar) | `/` | `Journal.tsx` | `journal.header`, `journal.body`, `journal.footer` |
+| Analytics | `/analytics` | `Analytics.tsx` | `analytics.header`, `analytics.body` |
+| Start a workout | `/start` | `Start.tsx` | `start.body`, `start.footer` |
+| New / edit template | `/templates/new`, `/templates/:id/edit` | `Templates.tsx` | none |
+| Template detail | `/templates/:id` | `Templates.tsx` | none |
+| Template versions | `/templates/:id/versions` | `Templates.tsx` | none |
+| [Workout](./workout-page.md) | `/workout` | `Workout.tsx`, `ExerciseCard.tsx` | `workout.header`, `workout.exercise`, `workout.footer` |
+| Past workout | `/history/:id` | `History.tsx` | none |
+| Past workout versions | `/history/:id/versions` | `History.tsx` | none |
+| Exercise history | `/exercise/:id` | `History.tsx` | none |
+| Profile | `/profile` | `Profile.tsx`, `AccountSection.tsx` | `profile.body` |
+| Trash | `/profile/trash` | `Profile.tsx` | none |
 
-| Screen | Route | Status |
-|--------|-------|--------|
-| [Workout Session](./workout-page.md) | `/workout/:templateId` | Documented |
-| Home Page | `/` | TODO |
-| Template Editor | `/template/:id` | TODO |
-| History | `/history` | TODO |
-| Session History | `/history/:sessionId` | TODO |
-| Settings | `/settings` | TODO |
+Shared on the main tabs (`Shell.tsx`): bottom bar `Journal | + | Analytics` (`nav.bar`, `nav.center`) and an optional corner (`nav.corner`). The assistant sheet (`Assistant.tsx`) opens from the assistant button on Journal and Workout.
 
-## How to Use
+## What the assistant can change
 
-### Creating New Documentation
-1. Copy `_TEMPLATE.md` to a new file named after the screen (e.g., `home-page.md`)
-2. Fill in each section based on the actual implementation
-3. Update this README's table
+Every block accepts `visible`, `color`, `size` (s/m/l), `shape` (square/rounded/round) and, in row slots, `align` (left/center/right). Blocks can be moved inside and between the slots that allow them, and `theme.accent` recolors the app. Core actions (start workout, log a set, finish workout, settings, the assistant) cannot be removed or hidden (AI-9).
 
-### Template Sections
-- **Overview** - Purpose and when users see the screen
-- **Route** - URL pattern
-- **Layout** - ASCII diagram of visual structure
-- **Components** - Table of UI elements
-- **User Actions** - Detailed interaction specifications
-- **Inputs** - Form fields and validation
-- **State** - Data flow and state management
-- **Navigation** - Entry and exit points
-- **Edge Cases** - Empty, loading, error states
-- **Related Screens** - Links to connected screens
-
-### Conventions
-- Use ASCII diagrams for layouts (works in terminal and renders in GitHub)
-- Document every interactive element
-- Include confirmation dialogs in action specs
-- Note auto-populated or computed values
+When a screen changes, update this table and the screen's page. Use `_TEMPLATE.md` for a new page.
