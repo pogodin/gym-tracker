@@ -1,5 +1,5 @@
-# Diagnostic only (not an acceptance flow): reach the set rows, open the assistant sheet, then stop,
-# so the workflow can print the accessibility hierarchy Maestro sees on the emulator.
+# Diagnostic only (not an acceptance flow): log one set, then stop, so the workflow can print
+# the screen and the hierarchy Maestro sees on the emulator.
 androidWebViewHierarchy: devtools
 appId: com.gymtracker.app
 ---
@@ -7,3 +7,10 @@ appId: com.gymtracker.app
 - runFlow: { file: /tmp/flows/_setup-template.yaml, env: { NAME: "Diag", EX1: "Bench Press", EX2: "Dips" } }
 - tapOn: { id: "template-start-Diag" }
 - tapOn: { id: "add-set-0" }
+# Log one set the way the workout flows do, then stop, so the workflow shows the screen and the
+# hierarchy right after "done" (rest timer and Finish are missing there on the emulator).
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- tapOn: { id: "set-0-0-done" }
