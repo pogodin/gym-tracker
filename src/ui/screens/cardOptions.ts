@@ -2,6 +2,7 @@
 import { findBlock, isVisible, resolveSlot } from '../layout/resolve';
 import type { LayoutConfig } from '../layout/schema';
 import type { CardOptions } from './ExerciseCard';
+import type { CommonProps } from '../layout/blocks';
 
 export function cardOptions(layout: LayoutConfig, live: boolean): CardOptions {
   const slot = resolveSlot(layout, 'workout', 'exercise');
@@ -16,6 +17,7 @@ export function cardOptions(layout: LayoutConfig, live: boolean): CardOptions {
     restTimer: live && timerInCard ? ((timerInCard.props.position as 'top' | 'bottom' | undefined) ?? 'bottom') : null,
     startRest: live && isVisible(timer),
     actionOrder: slot.map((b) => b.block),
+    actionProps: Object.fromEntries(slot.map((b) => [b.block, b.props as CommonProps])),
   };
 }
 

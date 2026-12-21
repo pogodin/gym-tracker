@@ -1,0 +1,61 @@
+/* Accent palette from layout theme.accent (AI-1): <html data-accent="…">. RGB triplets of the Tailwind palettes. */
+:root, [data-accent="blue"] {
+  --accent-50: 239 246 255;
+  --accent-100: 219 234 254;
+  --accent-200: 191 219 254;
+  --accent-300: 147 197 253;
+  --accent-500: 59 130 246;
+  --accent-600: 37 99 235;
+  --accent-700: 29 78 216;
+  --accent-900: 30 58 138;
+}
+[data-accent="green"] {
+  --accent-50: 240 253 244;
+  --accent-100: 220 252 231;
+  --accent-200: 187 247 208;
+  --accent-300: 134 239 172;
+  --accent-500: 34 197 94;
+  --accent-600: 22 163 74;
+  --accent-700: 21 128 61;
+  --accent-900: 20 83 45;
+}
+[data-accent="red"] {
+  --accent-50: 254 242 242;
+  --accent-100: 254 226 226;
+  --accent-200: 254 202 202;
+  --accent-300: 252 165 165;
+  --accent-500: 239 68 68;
+  --accent-600: 220 38 38;
+  --accent-700: 185 28 28;
+  --accent-900: 127 29 29;
+}
+[data-accent="orange"] {
+  --accent-50: 255 247 237;
+  --accent-100: 255 237 213;
+  --accent-200: 254 215 170;
+  --accent-300: 253 186 116;
+  --accent-500: 249 115 22;
+  --accent-600: 234 88 12;
+  --accent-700: 194 65 12;
+  --accent-900: 124 45 18;
+}
+[data-accent="purple"] {
+  --accent-50: 250 245 255;
+  --accent-100: 243 232 255;
+  --accent-200: 233 213 255;
+  --accent-300: 216 180 254;
+  --accent-500: 168 85 247;
+  --accent-600: 147 51 234;
+  --accent-700: 126 34 206;
+  --accent-900: 88 28 135;
+}
+[data-accent="gray"] {
+  --accent-50: 249 250 251;
+  --accent-100: 243 244 246;
+  --accent-200: 229 231 235;
+  --accent-300: 209 213 219;
+  --accent-500: 107 114 128;
+  --accent-600: 75 85 99;
+  --accent-700: 55 65 81;
+  --accent-900: 17 24 39;
+}

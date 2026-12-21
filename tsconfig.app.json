@@ -25,5 +25,5 @@
     "noUncheckedSideEffectImports": true
   },
   "include": ["src"],
-  "exclude": ["src/sync/engine.test.ts"]
+  "exclude": ["src/sync/engine.test.ts", "src/ui/layout/adaptive.test.tsx"]
 }

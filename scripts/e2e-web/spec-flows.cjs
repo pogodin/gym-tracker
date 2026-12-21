@@ -106,7 +106,7 @@ const flows = {
   },
 };
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   for (const [name, fn] of Object.entries(flows)) {
     const { ctx, page } = await fresh(browser);
     try { await fn(page); console.log('PASS', name); }

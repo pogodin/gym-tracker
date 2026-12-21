@@ -13,6 +13,8 @@ import { updateExercise } from '../../data/repos/exercises';
 import { NumberField } from '../kit/NumberField';
 import { Icon } from '../kit/Icon';
 import { tid } from '../kit/tid';
+import { softButtonClass } from '../kit/blockStyle';
+import type { CommonProps } from '../layout/blocks';
 import { Sheet } from '../kit/Sheet';
 import { fmtSet } from '../kit/format';
 
@@ -26,6 +28,8 @@ export interface CardOptions {
   /** Live logging with the rest-timer block visible somewhere: marking a set done starts it (WR-13, WR-16). */
   startRest: boolean;
   actionOrder: string[];
+  /** Style props of the per-exercise buttons, from the layout (color, shape, size). */
+  actionProps?: Record<string, CommonProps>;
 }
 
 export function ExerciseCard({ we, index, count, workoutId, previous, unit, plates, options }: {
@@ -69,11 +73,11 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
   const actions: Record<string, ReactNode> = {
     'add-set-button': options.showAddSet && (
       <button key="add-set" {...tid(`add-set-${index}`)} onClick={() => run((ctx) => addSet(ctx, we.id))}
-        className="flex-1 rounded-lg bg-gray-100 py-2 text-sm font-semibold dark:bg-gray-800">+ Add set</button>
+        className={`flex-1 ${softButtonClass({ color: 'gray', size: 's', ...options.actionProps?.['add-set-button'] })}`}>+ Add set</button>
     ),
     'warmup-button': options.showWarmup && kind === 'barbell' && (
       <button key="warmup" {...tid(`add-warmup-${index}`)} disabled={firstWorkingWeight === null} onClick={addWarmups}
-        className="flex-1 rounded-lg bg-gray-100 py-2 text-sm font-semibold disabled:opacity-40 dark:bg-gray-800">Add warm-up</button>
+        className={`flex-1 disabled:opacity-40 ${softButtonClass({ color: 'gray', size: 's', ...options.actionProps?.['warmup-button'] })}`}>Add warm-up</button>
     ),
   };
 
@@ -82,7 +86,7 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
   return (
     <section {...tid(`exercise-${index}`)} className="mx-3 my-3 rounded-2xl bg-white p-3 shadow-sm dark:bg-gray-900">
       <div className="mb-2 flex items-center gap-2">
-        <button {...tid(`exercise-${index}-name`)} className="min-w-0 flex-1 truncate text-left text-base font-semibold text-blue-700 dark:text-blue-300"
+        <button {...tid(`exercise-${index}-name`)} className="min-w-0 flex-1 truncate text-left text-base font-semibold text-accent-700 dark:text-accent-300"
           onClick={() => navigate(`/exercise/${we.exercise.id}`)}>
           {we.exercise.name}
         </button>
@@ -186,8 +190,8 @@ export function RestTimerBlock() {
     if (exerciseId) void run((ctx) => updateExercise(ctx, exerciseId, { restSeconds: seconds }));
   };
   return (
-    <div {...tid('rest-timer')} className={`mt-2 flex items-center gap-2 rounded-xl px-3 py-2 ${remaining === 0 ? 'bg-green-100 dark:bg-green-900/40' : 'bg-blue-50 dark:bg-blue-900/30'}`}>
-      <Icon name="timer" className="h-5 w-5 text-blue-600" />
+    <div {...tid('rest-timer')} className={`mt-2 flex items-center gap-2 rounded-xl px-3 py-2 ${remaining === 0 ? 'bg-green-100 dark:bg-green-900/40' : 'bg-accent-50 dark:bg-accent-900/30'}`}>
+      <Icon name="timer" className="h-5 w-5 text-accent-600" />
       <span className="text-sm text-gray-600 dark:text-gray-300">Rest</span>
       <span {...tid('rest-timer-value')} className="flex-1 text-xl font-bold tabular-nums">{formatCountdown(remaining)}</span>
       <button {...tid('rest-timer-minus')} aria-label="15 seconds less" onClick={() => adjust(-15)} className="rounded-lg bg-white px-2.5 py-1 text-sm font-semibold dark:bg-gray-800">−15</button>

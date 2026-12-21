@@ -9,7 +9,7 @@ import {
 } from '../../data/repos/workouts';
 import type { Workout as WorkoutModel } from '../../domain/model';
 import { Slot } from '../layout/Slot';
-import { buttonClass } from '../kit/blockStyle';
+import { buttonClass, softButtonClass, textButtonClass } from '../kit/blockStyle';
 import { tid } from '../kit/tid';
 import { Confirm, Sheet } from '../kit/Sheet';
 import { fmtDuration } from '../kit/format';
@@ -72,12 +72,12 @@ function LiveWorkout({ workout }: { workout: WorkoutModel }) {
     ),
     'cancel-button': (p: Parameters<typeof buttonClass>[0]) => (
       <button key="cancel" {...tid('cancel-workout')} onClick={() => setConfirmCancel(true)}
-        className={`${p.color === 'red' || !p.color ? 'text-red-600' : ''} rounded-xl px-3 py-2 text-sm font-semibold`}>Cancel workout</button>
+        className={`${textButtonClass(p, 'red')} w-full`}>Cancel workout</button>
     ),
     'rest-timer': () => <div key="rest" className="w-full px-3"><RestTimerBlock /></div>,
-    'add-exercise-button': () => (
+    'add-exercise-button': (p: Parameters<typeof buttonClass>[0]) => (
       <button key="add-ex" {...tid('add-exercise')} onClick={() => setPicker(true)}
-        className="w-full rounded-xl bg-blue-50 py-3 font-semibold text-blue-700 dark:bg-blue-900/30 dark:text-blue-200">+ Add exercise</button>
+        className={`${softButtonClass({ size: 'l', ...p })} w-full`}>+ Add exercise</button>
     ),
   };
 
@@ -85,10 +85,8 @@ function LiveWorkout({ workout }: { workout: WorkoutModel }) {
     <div className="flex h-full flex-col bg-gray-50 dark:bg-gray-950">
       <header className="safe-area-header sticky top-0 z-10 border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
         <div className="flex h-14 items-center gap-2 px-3">
-          <div className="min-w-0 flex-1">
-            <div className="truncate font-semibold">{workout.templateName ?? 'Workout'}</div>
-          </div>
-          <Slot layout={layout} screen="workout" slot="header" className="flex items-center gap-2" render={renderers} />
+          <Slot layout={layout} screen="workout" slot="header" direction="row" defaultAlign="right" render={renderers}
+            title={<div className="truncate font-semibold">{workout.templateName ?? 'Workout'}</div>} />
         </div>
       </header>
       <main className="flex-1 overflow-y-auto pb-6">
@@ -97,7 +95,7 @@ function LiveWorkout({ workout }: { workout: WorkoutModel }) {
           <ExerciseCard key={we.id} we={we} index={i} count={workout.exercises.length} workoutId={workout.id}
             previous={previous?.get(we.exercise.id) ?? []} unit={unit} plates={settings.plates[unit]} options={options} />
         ))}
-        <Slot layout={layout} screen="workout" slot="footer" className="flex flex-col items-center gap-3 px-3 pt-2" render={renderers} />
+        <Slot layout={layout} screen="workout" slot="footer" className="gap-3 px-3 pt-2" render={renderers} />
       </main>
 
       <ExercisePicker open={picker} onClose={() => setPicker(false)}
@@ -114,7 +112,7 @@ function LiveWorkout({ workout }: { workout: WorkoutModel }) {
               You {[changes.added.length && `added ${changes.added.join(', ')}`, changes.removed.length && `removed ${changes.removed.join(', ')}`].filter(Boolean).join(' and ')} in this workout.
             </p>
             <div className="flex flex-col gap-2">
-              <button className="rounded-xl bg-blue-600 py-3 font-semibold text-white" onClick={() => done('update')}>Update template</button>
+              <button className="rounded-xl bg-accent-600 py-3 font-semibold text-white" onClick={() => done('update')}>Update template</button>
               <div className="flex gap-2">
                 <input value={newName} onChange={(e) => setNewName(e.target.value)} aria-label="New template name"
                   className="min-w-0 flex-1 rounded-xl bg-gray-100 px-3 dark:bg-gray-800" />

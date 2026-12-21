@@ -21,7 +21,7 @@ export function TemplateDetail() {
   const { data: t } = useRead(['template', id], (ctx) => getTemplate(ctx, id));
   if (!t) return null;
   return (
-    <Page title={t.name} back actions={<button className="px-3 font-semibold text-blue-600" onClick={() => navigate(`/templates/${id}/edit`, { replace: true })}>Edit</button>}>
+    <Page title={t.name} back actions={<button className="px-3 font-semibold text-accent-600" onClick={() => navigate(`/templates/${id}/edit`, { replace: true })}>Edit</button>}>
       <ul className="divide-y divide-gray-100 dark:divide-gray-800">
         {t.exercises.map((e) => (
           <li key={e.id} className="px-4 py-3">
@@ -31,7 +31,7 @@ export function TemplateDetail() {
         ))}
       </ul>
       <div className="flex flex-col gap-2 p-4">
-        <button className="rounded-xl bg-blue-600 py-3 font-semibold text-white"
+        <button className="rounded-xl bg-accent-600 py-3 font-semibold text-white"
           onClick={async () => { await run((ctx) => startWorkout(ctx, id)); navigate('/workout', { replace: true }); }}>Start workout</button>
         <button className="rounded-xl bg-gray-100 py-3 font-medium dark:bg-gray-800" onClick={() => navigate(`/templates/${id}/versions`)}>
           Versions (v{t.versionNo})
@@ -80,10 +80,10 @@ export function TemplateEdit() {
   };
 
   return (
-    <Page title={isNew ? 'New template' : 'Edit template'} back actions={<button className="px-3 font-semibold text-blue-600" onClick={save}>Save</button>}>
+    <Page title={isNew ? 'New template' : 'Edit template'} back actions={<button className="px-3 font-semibold text-accent-600" onClick={save}>Save</button>}>
       <div className="p-4">
         <input {...tid('template-name-input')} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} placeholder="Program name, e.g. Push Day"
-          aria-label="Program name" className="w-full rounded-xl bg-gray-100 px-3 py-3 text-lg font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800" />
+          aria-label="Program name" className="w-full rounded-xl bg-gray-100 px-3 py-3 text-lg font-semibold focus:outline-none focus:ring-2 focus:ring-accent-500 dark:bg-gray-800" />
         {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
       </div>
       <ul className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -102,7 +102,7 @@ export function TemplateEdit() {
         ))}
       </ul>
       <div className="p-4">
-        <button {...tid('add-exercise')} onClick={() => setPicker(true)} className="w-full rounded-xl border-2 border-dashed border-gray-300 py-3 font-semibold text-blue-600 dark:border-gray-700">
+        <button {...tid('add-exercise')} onClick={() => setPicker(true)} className="w-full rounded-xl border-2 border-dashed border-gray-300 py-3 font-semibold text-accent-600 dark:border-gray-700">
           + Add exercise
         </button>
       </div>
@@ -136,7 +136,7 @@ export function TemplateVersions() {
           <>
             <ul className="mb-4 list-inside list-disc text-sm">{open.exerciseNames.map((n, i) => <li key={i}>{n}</li>)}</ul>
             {open.versionNo !== versions[0]?.versionNo && (
-              <button className="w-full rounded-xl bg-blue-600 py-3 font-semibold text-white"
+              <button className="w-full rounded-xl bg-accent-600 py-3 font-semibold text-white"
                 onClick={async () => { const v = open; setOpen(null); await run((ctx) => restoreTemplateVersion(ctx, id, v.versionNo)); }}>
                 Restore
               </button>

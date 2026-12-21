@@ -12,6 +12,16 @@ export const RECORDED: Record<string, ModelAnswer> = {
     ops: [{ op: 'replace', path: '/screens/workout/header/2/props/shape', value: 'round' }],
     summary: 'Done: the Finish button is round now.',
   },
+  'make the app green': {
+    kind: 'apply',
+    ops: [{ op: 'replace', path: '/theme/accent', value: 'green' }],
+    summary: 'Done: the app is green now. Say "undo" or tap Undo to go back.',
+  },
+  'move the finish button to the left': {
+    kind: 'apply',
+    ops: [{ op: 'replace', path: '/screens/workout/header/2/props/align', value: 'left' }],
+    summary: 'Done: the Finish button is on the left now.',
+  },
   'show my heart rate during the workout': {
     kind: 'cannot',
     missing: 'A heart-rate block (needs a heart-rate sensor connection).',

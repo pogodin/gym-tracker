@@ -34,7 +34,7 @@ function Choice<T extends string>({ open, title, options, value, onPick, onClose
     <Sheet open={open} onClose={onClose} title={title}>
       <div className="flex flex-col">
         {options.map((o) => (
-          <button key={o.value} className={`py-3 text-left ${o.value === value ? 'font-semibold text-blue-600' : ''}`} onClick={() => { onPick(o.value); onClose(); }}>
+          <button key={o.value} className={`py-3 text-left ${o.value === value ? 'font-semibold text-accent-600' : ''}`} onClick={() => { onPick(o.value); onClose(); }}>
             {o.label}{o.value === value ? ' ✓' : ''}
           </button>
         ))}
@@ -80,7 +80,7 @@ export function Profile() {
       <PlatesSheet key={`${unit}-${sheet}`} open={sheet === 'plates'} onClose={() => setSheet(null)} />
       <Sheet open={sheet === 'data'} onClose={() => setSheet(null)} title="Your data">
         <div className="flex flex-col gap-2">
-          <button className="rounded-xl bg-blue-600 py-3 font-semibold text-white" onClick={async () => {
+          <button className="rounded-xl bg-accent-600 py-3 font-semibold text-white" onClick={async () => {
             const file = await run(exportAll);
             await saveJsonFile(`gym-tracker-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(file));
             setSheet(null);
@@ -126,7 +126,7 @@ function PlatesSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
       </label>
       <div className="mt-4 flex gap-2">
         <button className="flex-1 rounded-xl bg-gray-100 py-3 dark:bg-gray-800" onClick={() => { setBar(String(DEFAULT_PLATES[unit].bar)); setPlates(DEFAULT_PLATES[unit].plates.join(', ')); }}>Defaults</button>
-        <button className="flex-1 rounded-xl bg-blue-600 py-3 font-semibold text-white" onClick={save}>Save</button>
+        <button className="flex-1 rounded-xl bg-accent-600 py-3 font-semibold text-white" onClick={save}>Save</button>
       </div>
     </Sheet>
   );
@@ -150,7 +150,7 @@ export function Trash() {
                 {t.kind === 'template' ? 'Program' : 'Workout'} · {t.reason === 'cancelled' ? 'cancelled' : 'deleted'} {fmtDate(t.deletedAt)}
               </div>
             </div>
-            <button {...tid(`trash-restore-${i}`)} className="rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 dark:bg-blue-900/30 dark:text-blue-200" onClick={() => restore(t)}>Restore</button>
+            <button {...tid(`trash-restore-${i}`)} className="rounded-lg bg-accent-50 px-3 py-1.5 text-sm font-semibold text-accent-700 dark:bg-accent-900/30 dark:text-accent-200" onClick={() => restore(t)}>Restore</button>
             <button className="rounded-lg px-2 py-1.5 text-sm text-red-600" onClick={() => setForever(t)}>Delete</button>
           </li>
         ))}

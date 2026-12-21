@@ -37,7 +37,7 @@ export function Confirm({ open, title, message, confirmLabel, cancelLabel = 'Kee
       {message && <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">{message}</p>}
       <div className="flex gap-2">
         <button className="flex-1 rounded-xl bg-gray-100 py-3 font-medium dark:bg-gray-800" onClick={onCancel}>{cancelLabel}</button>
-        <button className={`flex-1 rounded-xl py-3 font-semibold text-white ${danger ? 'bg-red-600' : 'bg-blue-600'}`} onClick={onConfirm}>{confirmLabel}</button>
+        <button className={`flex-1 rounded-xl py-3 font-semibold text-white ${danger ? 'bg-red-600' : 'bg-accent-600'}`} onClick={onConfirm}>{confirmLabel}</button>
       </div>
     </Sheet>
   );

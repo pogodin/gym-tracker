@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { DataProvider, useSettings } from './features/data';
+import { DataProvider, useLayout, useSettings } from './features/data';
 import { wireBackButton } from './platform/lifecycle';
 import { Shell } from './ui/screens/Shell';
 import { Journal } from './ui/screens/Journal';
@@ -13,7 +13,7 @@ import { Profile, Trash } from './ui/screens/Profile';
 import { AssistantPanel, } from './ui/screens/Assistant';
 import { useAssistantStore } from './features/assistant';
 
-/** AC-4: light, dark, or follow the phone. */
+/** AC-4: light, dark, or follow the phone; AI-1: accent color from the layout. */
 function ThemeSync() {
   const { theme } = useSettings();
   useEffect(() => {
@@ -23,6 +23,8 @@ function ThemeSync() {
     media.addEventListener('change', apply);
     return () => media.removeEventListener('change', apply);
   }, [theme]);
+  const { accent } = useLayout().theme;
+  useEffect(() => { document.documentElement.dataset.accent = accent; }, [accent]);
   return null;
 }
 

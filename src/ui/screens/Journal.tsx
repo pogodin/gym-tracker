@@ -12,14 +12,7 @@ import { Slot } from '../layout/Slot';
 import { resolveSlot } from '../layout/resolve';
 import { AssistantButton } from './Assistant';
 import { StartButton } from './Shell';
-
-export function HeaderIconButton({ id, label, icon, onClick }: { id: string; label: string; icon: string; onClick: () => void }) {
-  return (
-    <button {...tid(id)} aria-label={label} onClick={onClick} className="rounded-full p-2 text-gray-600 active:bg-gray-100 dark:text-gray-300 dark:active:bg-gray-800">
-      <Icon name={icon} className="h-6 w-6" />
-    </button>
-  );
-}
+import { HeaderIconButton } from '../kit/HeaderIconButton';
 
 export function Journal() {
   const layout = useLayout();
@@ -34,20 +27,19 @@ export function Journal() {
   return (
     <Page
       title="Journal"
-      actions={
-        <>
-          {views.length > 1 && (
+      header={(title) => (
+        <Slot layout={layout} screen="journal" slot="header" direction="row" defaultAlign="right" title={title}
+          extra={views.length > 1 && (
             <HeaderIconButton id="journal-toggle" label={active === 'journal-list' ? 'Calendar view' : 'List view'}
               icon={active === 'journal-list' ? 'calendar' : 'list'}
               onClick={() => setView(active === 'journal-list' ? 'journal-calendar' : 'journal-list')} />
           )}
-          <Slot layout={layout} screen="journal" slot="header" className="flex items-center" render={{
-            'settings-entry': (_p, k) => <HeaderIconButton key={k} id="profile" label="Profile" icon="user" onClick={() => navigate('/profile')} />,
-            'assistant-button': (_p, k) => <AssistantButton key={k} screen="journal" />,
-            'start-button': (p, k) => <StartButton key={k} props={p} />,
+          render={{
+            'settings-entry': (p, k) => <HeaderIconButton key={k} id="profile" label="Profile" icon="user" props={p} onClick={() => navigate('/profile')} />,
+            'assistant-button': (p, k) => <AssistantButton key={k} screen="journal" props={p} />,
+            'start-button': (p, k) => <StartButton key={k} props={p} size="small" />,
           }} />
-        </>
-      }
+      )}
     >
       {settings.autoFinishedNotice && (
         <div className="m-3 flex items-start gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100" {...tid('auto-finish-notice')}>
@@ -56,7 +48,7 @@ export function Journal() {
         </div>
       )}
       {active === 'journal-calendar' ? <JournalCalendar items={items} /> : <JournalList items={items} />}
-      <Slot layout={layout} screen="journal" slot="footer" className="flex justify-center p-4" render={{
+      <Slot layout={layout} screen="journal" slot="footer" defaultAlign="center" className="p-4" render={{
         'start-button': (p, k) => <StartButton key={k} props={p} />,
       }} />
     </Page>
@@ -120,7 +112,7 @@ function JournalCalendar({ items }: { items: JournalItem[] }) {
           const isSel = selected === keyOf(day);
           return (
             <button key={i} onClick={() => setSelected(has ? keyOf(day) : null)}
-              className={`aspect-square rounded-full text-sm ${has ? 'bg-blue-600 font-semibold text-white' : 'text-gray-700 dark:text-gray-300'} ${isSel ? 'ring-2 ring-blue-300' : ''}`}>
+              className={`aspect-square rounded-full text-sm ${has ? 'bg-accent-600 font-semibold text-white' : 'text-gray-700 dark:text-gray-300'} ${isSel ? 'ring-2 ring-accent-300' : ''}`}>
               {day}
             </button>
           );
