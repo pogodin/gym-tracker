@@ -1,6 +1,6 @@
 # Gym-tracker: where the app goes next
 
-Status: **proposal** (2026-12-21). Nothing here is built yet. Merging this file records the proposal; the direction choices in section 9 are Sergey's.
+Status: **proposal** (2026-12-21). Nothing here is built yet. The direction choices in section 9 were decided by Sergey on 2026-12-21.
 Scope: the gym-tracker app only. How the factory itself is organised is designed separately in [dim-forge](https://github.com/pogodin/dim-forge).
 Based on: `main` at `91a445c` (PR #21), [spec v1](../../spec/features/README.md), [architecture](../architecture/README.md), [backlog v2](../../spec/backlog-v2.md).
 
@@ -81,7 +81,7 @@ quadrantChart
   Health and watch: [0.9, 0.4]
 ```
 
-Three possible directions after MVP (decision D1 in section 9):
+Three possible directions after MVP (decision D1 in section 9, decided: A):
 
 | | A. Real users first | B. Deepen the adaptive UI | C. Catch up with Stacked |
 |---|---|---|---|
@@ -89,7 +89,7 @@ Three possible directions after MVP (decision D1 in section 9):
 | Good | Evidence before effort; tests the factory loop end to end | Strengthens the one thing no competitor has | Familiar, low product risk |
 | Bad | Needs testers and the Play fee; slower visible feature growth | Guessing which blocks matter | Becomes a weaker copy of an existing app |
 
-Recommended: **A, leaning to B** once requests start arriving. C only where beta users leave because a basic is missing.
+Chosen: **A**, leaning to B once requests start arriving. C only where beta users leave because a basic is missing.
 
 ## 4. Spec-driven loop
 
@@ -194,7 +194,7 @@ flowchart LR
 - **Exploratory AI tester.** An agent with a persona ("beginner, first workout", "experienced lifter mid-set, impatient") uses the web build without knowing the scenarios, then reports confusion and failures. It finds what scripted flows cannot: unclear wording, dead ends.
 - **Assistant eval set.** A growing list of real user phrasings with expected outcomes (apply / cannot). Every real request that was handled badly is added.
 - **Report a problem.** Uses the same Worker path as unmet assistant requests: text + screen + app version + anonymous id, no workout data.
-- **Usage counts** (decision D3): counters only, such as workouts finished per week and assistant requests, never workout contents. Without them, the beta questions in section 3 cannot be answered.
+- **Usage counts** (decision D3, approved): counters only, such as workouts finished per week and assistant requests, never workout contents. Without them, the beta questions in section 3 cannot be answered.
 - **Triage rule.** Behaviour that contradicts the spec is a bug: fix with a regression scenario, no gate. Anything that changes or adds behaviour goes through `gate:spec`.
 
 Cost note: nightly agents spend subscription tokens. Scripts and CI checks (trace, property tests, fixtures) are free and come first; the agent-based checks start weekly, not nightly, and are switched up only if they find real problems.
@@ -319,18 +319,20 @@ Each is one small PR, in this order. Steps 1 to 5 need no product decisions.
 4. Diagram set v1 (six views), generators for views 2, 3, 5, the diagram map and its check.
 5. `docs/decisions/` with the template and the three backfilled decisions.
 6. Property tests: any-layout and sync convergence.
-7. Beta kit: "Report a problem", usage counters (if D3 is approved), weekly digest, Play internal testing.
+7. Beta kit: "Report a problem", usage counters (D3, with a spec rule), weekly digest, Play internal testing.
 8. Weekly drift audit and exploratory tester.
 
 Coordination: the MVP build thread owns the code right now. Steps 1 to 5 touch scripts, CI and docs, and start only after that thread's queue is merged, to avoid conflicts.
 
 ## 9. Decisions for Sergey
 
-| # | Question | Recommended |
+Decided by Sergey on 2026-12-21:
+
+| # | Question | Decision |
 |---|---|---|
-| D1 | Direction after MVP acceptance: real users first, deepen the adaptive UI, or catch up with Stacked | Real users first (A), leaning to B |
-| D2 | Diagram approach: Mermaid in the repo with generated views, or Figma boards | Mermaid in the repo |
-| D3 | Collect anonymous usage counts in the beta (no workout contents) | Yes |
+| D1 | Direction after MVP acceptance: real users first, deepen the adaptive UI, or catch up with Stacked | **Real users first** (private beta; later features chosen by requests and usage) |
+| D2 | Diagram approach: Mermaid in the repo with generated views, or Figma boards | **Mermaid in the repo** |
+| D3 | Collect anonymous usage counts in the beta (no workout contents) | **Yes, counters only** |
 
 ## 10. Risks of this plan
 
