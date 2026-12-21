@@ -21,6 +21,7 @@
     "test:e2e:cloud:ios": "npm run build:e2e:ios && maestro cloud --app-file=ios/App/DerivedData/Build/Products/Debug-iphonesimulator/App.app e2e/maestro/",
     "test:e2e:cloud:multi": "npx tsx scripts/maestro-multi-agent.ts",
     "test": "vitest run",
+    "spec:trace": "node scripts/spec-trace.mjs",
     "typecheck": "tsc -b",
     "test:e2e:ai": "scripts/e2e-web/run-ai.sh"
   },
