@@ -21,7 +21,7 @@ The fixed set of views of gym-tracker. Format: Mermaid in Markdown (decided 2026
   ## 1. A sync round
   ```
 
-  A pull request that touches the named code either updates the item or has a line `No spec impact: <reason>` in its description, which the reviewer checks against the diff. `scripts/spec-sync.mjs` checks this; a marker that points at code that is gone fails `npm test`.
+  A pull request that touches the named code either updates the item or has a line `No spec impact: <reason>` in its description, which the reviewer checks against the diff. `scripts/spec-sync.mjs` checks this on every pull request (workflow `spec-sync`); a marker that points at code that is gone also fails `npm test`.
 - **The same marker links every hand-written description**, not only diagrams: the sections of [the architecture](../README.md), [adaptive-ui.md](../adaptive-ui.md), [data-model.md](../data-model.md), the [screen pages](../../screens/README.md) and the [test plans](../../testing/ai-assistant-e2e.md). A marker before a heading owns the section (before the title: the whole document), before a code fence it owns that block, otherwise the paragraph or table. This is the factory-wide contract: [dim-forge factory/spec-sync.md](https://github.com/pogodin/dim-forge/blob/main/factory/spec-sync.md). Rules in `spec/` are linked the other way round, by the tests that cite them ([spec-trace.md](../../spec-trace.md)).
 - One diagram answers one question. If a picture needs a legend longer than the picture, split it.
 - Text in diagrams is English and plain: name things the way the code does.

@@ -95,7 +95,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 
 Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user's text, the screen, the current layout config and the block catalog to the Worker. The Worker checks the **daily limit (20 per user per day)**, asks Claude for either a list of layout operations or "not possible", **validates** the operations against the block schemas and locked core blocks, and returns them. The app applies them as a new layout version (undo = previous version). Requests that can't be done become **GitHub issues** labeled `ai-request` (anonymous id, no personal data, deduplicated). When a later app version ships the missing block, the app re-runs that user's stored request and applies it for them only.
 
-<!-- spec: covers=.github/workflows/ci.yml,scripts/spec-trace.mjs,scripts/spec-sync.mjs -->
+<!-- spec: covers=.github/workflows/ci.yml,.github/workflows/spec-sync.yml,scripts/spec-trace.mjs,scripts/spec-sync.mjs -->
 ## 7. Testing and checks
 
 | Layer | Tool | Runs |
@@ -105,7 +105,7 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 | Layout ops & AI output validation | Vitest with recorded AI answers (no live LLM in CI) | every PR |
 | Worker | Vitest + `@cloudflare/vitest-pool-workers` (local D1) | every PR |
 | Import boundaries | ESLint `no-restricted-imports` (section 3) | every PR |
-| Spec in step with code | rule trace, generated diagrams, spec-sync links ([diagrams/README.md](diagrams/README.md)) | every PR |
+| Spec in step with code | rule trace and generated diagrams in `npm test`; spec-sync links ([diagrams/README.md](diagrams/README.md)) in the `spec-sync` workflow | every PR |
 | End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (Linux runner) and iOS simulator (macOS runner); free for this public repo | **not in CI yet** (planned) |
 | Real phones | Sergey | Gate 3 |
 
