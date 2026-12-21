@@ -59,15 +59,19 @@ in plain Russian.
   2. problem: what is wrong or missing today, or what Sergey asked for, and why it matters. Start here,
      not with the change.
   3. solution: what this PR does about it, in one to three sentences.
-  4. before / after (optional): only when a concrete side-by-side helps, e.g. a screen or a flow.
-     Keep each to one sentence. Do not repeat the problem and solution in other words.
+  4. benefits: what we gain, concretely (one gain per line).
   5. tradeoffs: what we give up by choosing this option: what we lose that we have today, or what an
      alternative would have kept (money, lock-in, flexibility, time, simplicity, a risk we accept).
-     Not a pros-and-cons list: the gains are already in problem and solution. One loss per line.
+     Not the downsides of a pros-and-cons list, and never a repeat of benefits. One loss per line.
   6. alternatives: see below.
   7. recommendation: approve or reject, and the one main reason.
+  8. before / after (optional, shown after the alternatives): only for a visible or structural change, such
+     as a screen, a flow or the architecture. One sentence each. Never a repeat of problem and solution.
   For UI changes describe the screen as a user sees it ("Before: the Start button is at the bottom...").
+  If the description says this PR is one half of a change split across repositories ("paired with
+  owner/repo#N"), start the title with "Part 1 of 2" or "Part 2 of 2" and say in solution what the other
+  half does, so Sergey sees one decision and not a duplicate.
 - alternatives / alternatives_ru: always a numbered Markdown list with one item per alternative, even
-  when there is only one ("1. ..."). Put each item on its own line. If one alternative has several
-  points, list them as bullets indented under that item ("   - ..."). Never run several alternatives
-  together in one sentence.
+  when there is only one ("1. ..."), each on its own line. Under each alternative, three short indented
+  bullets: "   - Plus: ...", "   - Minus: ...", "   - Trade-off: ..." (Russian copy: "Плюс", "Минус",
+  "Чем жертвуем"). Never run several alternatives together in one sentence.
