@@ -13,6 +13,8 @@ interface RestState {
   start(p: { workoutExerciseId: string; exerciseId: string; exerciseName: string; seconds: number }): void;
   /** Returns the new total seconds (to remember for the exercise, WR-14). */
   adjust(delta: number): number;
+  /** WR-14: a typed rest time replaces the total; the running countdown keeps its start. */
+  setTotal(seconds: number): void;
   stop(): void;
 }
 
@@ -33,6 +35,11 @@ export const useRestTimer = create<RestState>((set, get) => ({
     set({ seconds });
     if (s.workoutExerciseId) void scheduleRestAlert(new Date(s.startedAt + seconds * 1000), s.exerciseName);
     return seconds;
+  },
+  setTotal: (seconds) => {
+    const s = get();
+    set({ seconds });
+    if (s.workoutExerciseId) void scheduleRestAlert(new Date(s.startedAt + seconds * 1000), s.exerciseName);
   },
   stop: () => {
     set({ workoutExerciseId: null, exerciseId: null });
