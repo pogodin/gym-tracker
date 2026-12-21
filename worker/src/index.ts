@@ -5,7 +5,7 @@ import { cors } from 'hono/cors';
 import type { Env, Vars } from './env';
 import { verifyRequest } from './auth';
 import { deleteAccountData, sync, syncRequest } from './sync';
-import { aiRequest, answerRequest, retryAt, takeGlobalQuota, takeQuota } from './ai';
+import { aiRequest, answerRequest, honestSummary, quotaDay, retryAt, takeGlobalQuota, takeQuota } from './ai';
 import { fileUnmetRequest } from './issues';
 
 export const app = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -37,8 +37,9 @@ app.post('/ai/layout', async (c) => {
   if (!parsed.success) return c.json({ error: 'bad request' }, 400);
   const req = parsed.data;
   const uid = c.get('uid');
-  if (!(await takeQuota(c.env.DB, uid, req.localDay))) {
-    return c.json({ kind: 'limit', retryAt: retryAt(req.localDay, req.tzOffsetMin) }, 429);
+  const day = quotaDay(Date.now(), req.tzOffsetMin);
+  if (!(await takeQuota(c.env.DB, uid, day))) {
+    return c.json({ kind: 'limit', retryAt: retryAt(day, req.tzOffsetMin) }, 429);
   }
   if (!(await takeGlobalQuota(c.env.DB))) return c.json({ error: 'assistant busy' }, 503);
   // Acceptance flows ask for recorded answers; honoured only outside prod.
@@ -50,7 +51,7 @@ app.post('/ai/layout', async (c) => {
     return c.json({ error: 'assistant unavailable' }, 503);
   }
   await c.env.DB.prepare('UPDATE ai_usage SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE user_id = ? AND day = ?')
-    .bind(result.usage.input, result.usage.output, uid, req.localDay).run();
+    .bind(result.usage.input, result.usage.output, uid, day).run();
   const { answer } = result;
   if (answer.kind === 'cannot' && answer.noIssue) {
     return c.json({ kind: 'cannot', partialOps: [], summary: answer.summary });
@@ -59,7 +60,8 @@ app.post('/ai/layout', async (c) => {
     const filed = await fileUnmetRequest(c.env, c.env.DB, uid, {
       text: req.text, screen: req.screen, missing: answer.missing, catalogVersion: req.catalogVersion, appVersion: req.appVersion,
     });
-    return c.json({ kind: 'cannot', partialOps: answer.partialOps ?? [], summary: answer.summary, requestId: filed.id });
+    const sent = filed.status !== 'not_filed';
+    return c.json({ kind: 'cannot', partialOps: answer.partialOps ?? [], summary: honestSummary(answer.summary, sent), requestId: filed.id, sent });
   }
   return c.json({ kind: 'apply', ops: answer.ops, summary: answer.summary });
 });
