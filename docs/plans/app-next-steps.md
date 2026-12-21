@@ -281,7 +281,7 @@ sequenceDiagram
 **How they stay maintained** (three layers, cheapest first):
 
 1. *Generate what can be generated.* Views 2, 3, 5, 6 are produced by scripts; CI regenerates them and fails if the committed file differs.
-2. *Diagram map.* `docs/architecture/diagram-map.yaml` lists which code paths each hand-written diagram describes (for example `worker/src/**` → system, key flows). A PR that touches those paths must either change the diagram or say "no diagram impact: reason" in its description. The AI reviewer checks the claim.
+2. *Links.* Each hand-written diagram carries a `<!-- spec: covers=... -->` marker naming the code it describes (for example `worker/src/**` → system, key flows). A PR that touches those paths must either change the diagram or say `No spec impact: <reason>` in its description. The AI reviewer checks the claim. *(Updated 2026-12-21: first built as `diagram-map.yaml`, then replaced by the factory-wide marker, which also links screen pages and architecture sections.)*
 3. *Weekly drift audit* (section 5) as the safety net.
 
 ## 7. Decisions with a picture

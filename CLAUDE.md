@@ -12,6 +12,7 @@
 - Never merge your own PR and never enable auto-merge. The `ai-review` workflow reviews and merges. Policy: https://github.com/pogodin/dim-forge/blob/main/factory/review-policy.md
 - Never add the `decision:approved` label. On `status:changes-requested`, fix and push to the same branch.
 - Changes to `.github/` and `spec/` always go to Sergey; `spec/` also needs the `gate:spec` label.
+- Docs follow the code: a section or diagram marked `<!-- spec: covers=... -->` must change in the same PR as the code it names, or the PR description needs a line `No spec impact: <reason>`. Check locally: `npm run spec:sync -- origin/main`. Rules: docs/architecture/diagrams/README.md.
 - Write honest, specific PR descriptions: the reviewer and Sergey's decision card are built from them.
 
 ## Where things are

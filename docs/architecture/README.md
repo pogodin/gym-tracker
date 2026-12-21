@@ -1,6 +1,6 @@
 # Gym-tracker architecture (MVP)
 
-Status: **proposed** (gate:architecture). Approve = merge.
+Status: **accepted** 2026-12-20 (gate:architecture). Kept in step with the code by the spec-sync links described in [diagrams/README.md](diagrams/README.md).
 Inputs: [spec v1](../../spec/features/README.md) · [dim-forge decision 0002: React + Capacitor](https://github.com/pogodin/dim-forge/blob/main/docs/decisions/0002-mobile-stack-proposed.md) · [dim-forge decision 0003: Cloudflare + Firebase SDKs](https://github.com/pogodin/dim-forge/blob/main/docs/decisions/0003-hosting-platform-proposed.md) · [code review](../product/existing-code-review.md)
 
 Diagrams: [diagrams/](diagrams/README.md) (system, modules, data model, key flows) · Details: [data-model.md](data-model.md) (SQLite schema, migrations, versioning, sync) · [adaptive-ui.md](adaptive-ui.md) (blocks, layout config, AI assistant) · Acceptance: [spec/scenarios/](../../spec/scenarios/README.md)
@@ -23,6 +23,7 @@ Diagrams: [diagrams/](diagrams/README.md) (system, modules, data model, key flow
 
 **Local-first.** Every screen reads and writes the local SQLite database only. Sync runs in the background when online. The app is fully usable offline and without signing in; signing in turns sync on (AC-1).
 
+<!-- spec: covers=capacitor.config.ts,worker/wrangler.toml,src/platform/** -->
 ## 2. Stack
 
 | Concern | Choice | Why |
@@ -33,24 +34,25 @@ Diagrams: [diagrams/](diagrams/README.md) (system, modules, data model, key flow
 | State | Zustand (UI state) + TanStack Query over repositories | Existing |
 | Validation | `zod` for layout config, AI output, sync payloads, import files | One schema = types + runtime checks |
 | Sign-in | Firebase Auth via `@capacitor-firebase/authentication` (Apple, Google, email) | Decision 0003; Apple sign-in required by App Store when Google is offered |
-| Crash reports | `@capacitor-firebase/crashlytics` | Decision 0003 |
+| Crash reports | `@capacitor-firebase/crashlytics` (**not added yet**) | Decision 0003 |
 | Rest timer alert | `@capacitor/local-notifications` + `@capacitor/haptics` | JS timers stop when the phone is locked (WR-15) |
 | Push (FCM) | **Not in MVP.** "Your requested change is ready" (AI-6) is shown in-app on next open | Nothing in spec needs remote push yet |
 | Backend | Cloudflare Worker (TypeScript, Hono), D1, Wrangler deploys from GitHub Actions | Decision 0003 |
 | LLM | Claude via the Anthropic API, called only from the Worker; small/fast model (Haiku class), configurable | Cheap, structured tool output |
 
+<!-- spec: covers=eslint.config.js,scripts/gen-diagrams.mjs -->
 ## 3. Code layout and boundaries
 
 ```
 src/
   domain/      pure rules (no React, no DB, no I/O): workout, templates, warm-up, plates, units, rest timer, layout ops
-  data/        SQLite: connection, migrations/, repositories, transactions, export/import
+  data/        SQLite: connection, migrations/, transactions; repos/ = repositories, export/import
   sync/        outbox, push/pull client, conflict rules
-  ui/blocks/   block library: one folder per block (component + props schema + test ids)
-  ui/layout/   layout config schema, defaults, renderer, undo
+  ui/kit/      shared building blocks of screens (page, sheet, number field, icons)
+  ui/layout/   block catalog, layout config schema, defaults, patch operations, slot renderer
   ui/screens/  screens = slots filled by the renderer
-  features/    thin glue per area (workout, templates, history, progress, account, assistant)
-  platform/    Capacitor plugin wrappers (auth, notifications, haptics, crashlytics)
+  features/    thin glue: data hooks, identity and sync loop, assistant, API client, rest timer
+  platform/    Capacitor plugin wrappers (auth, notifications, files, lifecycle)
 worker/        Cloudflare Worker + D1 migrations (own package.json, own tests)
 spec/          protected spec + acceptance scenarios
 ```
@@ -68,6 +70,7 @@ Allowed imports, enforced by ESLint (`no-restricted-imports` in `eslint.config.j
 
 Screens call repository functions (through the `useRead` / `useAction` hooks from `features`, which supply the database context). They never import the database connection, migrations, sync or platform wrappers. *(Updated 2026-12-21: the first version said screens reach data only through `features`; the code calls repositories directly, which keeps the same guarantee with less glue.)*
 
+<!-- spec: covers=src/data/migrate.ts,src/data/migrations/**,src/data/db.ts -->
 ## 4. Data safety (fixes from the code review)
 
 - **No cascade deletes of history.** Deleting a template or workout sets `deleted_at` (trash). Workouts keep `template_name` copied in, so history shows the name even if the template is gone (TP-4).
@@ -76,6 +79,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 - **Versioning**: templates and finished workouts get immutable snapshots on each save (TP-3, HI-3). Restore = new version. Details in [data-model.md](data-model.md).
 - **AI can't touch data**: the assistant's only write path is the layout config (AI-7).
 
+<!-- spec: covers=src/sync/**,worker/src/sync.ts,worker/src/auth.ts,src/platform/auth.ts,src/features/identity.ts -->
 ## 5. Sign-in and sync (AC-1, AC-2)
 
 - On first launch the app signs in **anonymously** with Firebase, so every install has a user id (needed for the AI quota) with no sign-up screen. Signing in with Apple, Google or email links that anonymous account, keeping the same id; sync is on only for linked accounts.
@@ -86,10 +90,12 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 - New device / reinstall: full pull, then normal sync. Signing out keeps local data unless the user chooses "remove from this phone".
 - Account delete (AC-6): Worker deletes all D1 rows for the uid, app deletes the Firebase user and the local DB.
 
+<!-- spec: covers=worker/src/ai.ts,worker/src/issues.ts,src/features/assistant.ts -->
 ## 6. AI assistant (AI-1..AI-10)
 
 Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user's text, the screen, the current layout config and the block catalog to the Worker. The Worker checks the **daily limit (20 per user per day)**, asks Claude for either a list of layout operations or "not possible", **validates** the operations against the block schemas and locked core blocks, and returns them. The app applies them as a new layout version (undo = previous version). Requests that can't be done become **GitHub issues** labeled `ai-request` (anonymous id, no personal data, deduplicated). When a later app version ships the missing block, the app re-runs that user's stored request and applies it for them only.
 
+<!-- spec: covers=.github/workflows/ci.yml,scripts/spec-trace.mjs,scripts/spec-sync.mjs -->
 ## 7. Testing and checks
 
 | Layer | Tool | Runs |
@@ -98,12 +104,14 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 | Migrations | Vitest + sql.js on fixture DBs | every PR |
 | Layout ops & AI output validation | Vitest with recorded AI answers (no live LLM in CI) | every PR |
 | Worker | Vitest + `@cloudflare/vitest-pool-workers` (local D1) | every PR |
-| Import boundaries | eslint-plugin-boundaries | every PR |
-| End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (Linux runner) and iOS simulator (macOS runner); free for this public repo | PRs to master + nightly |
+| Import boundaries | ESLint `no-restricted-imports` (section 3) | every PR |
+| Spec in step with code | rule trace, generated diagrams, spec-sync links ([diagrams/README.md](diagrams/README.md)) | every PR |
+| End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (Linux runner) and iOS simulator (macOS runner); free for this public repo | **not in CI yet** (planned) |
 | Real phones | Sergey | Gate 3 |
 
 Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they are judged by. Existing `e2e/maestro/` flows are retired once `spec/scenarios/flows/` passes.
 
+<!-- spec: covers=.github/workflows/worker.yml,.github/workflows/android.yml,worker/wrangler.toml -->
 ## 8. Environments and deploy
 
 - `dev` and `prod` Worker + D1 (`gym-tracker-dev`, `gym-tracker-prod`), deployed by GitHub Actions with `CLOUDFLARE_API_TOKEN` (same pattern as the dim-forge dashboard). Secrets in Worker settings: `ANTHROPIC_API_KEY`, `GITHUB_ISSUES_TOKEN` (fine-grained, issues:write on this repo only).

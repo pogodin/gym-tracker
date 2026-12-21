@@ -1,7 +1,8 @@
 # Key flows
 
-Hand-written; code paths these describe are in [diagram-map.yaml](diagram-map.yaml).
+Hand-written; the marker above each section names the code it describes ([how that is checked](README.md#rules)).
 
+<!-- spec: covers=src/sync/**,worker/src/sync.ts,src/features/identity.ts -->
 ## 1. A sync round
 
 Runs on start, on resume, after a workout and every five minutes, only for a linked (non-anonymous) account. Code: `src/sync/engine.ts`, `worker/src/sync.ts`.
@@ -39,6 +40,7 @@ Conflict rules applied on the phone when a pulled row arrives:
 
 These rules are checked by a randomized test (`src/sync/convergence.test.ts`): 100 seeded runs of random offline edits and syncs on two devices must leave both, and a newly signed-in third device, with identical data.
 
+<!-- spec: covers=src/features/assistant.ts,worker/src/ai.ts,worker/src/issues.ts -->
 ## 2. An assistant request
 
 Code: `src/features/assistant.ts`, `worker/src/ai.ts`, `worker/src/issues.ts`.
@@ -75,6 +77,7 @@ sequenceDiagram
 
 Planned, not built yet: when a later app version ships the missing block, the app asks the Worker for its pending requests, re-runs them and applies the change for that user only (AI-6).
 
+<!-- spec: covers=src/data/repos/workouts.ts,src/data/repos/history.ts -->
 ## 3. Life of a workout
 
 Code: `src/data/repos/workouts.ts`, `src/data/repos/history.ts`.

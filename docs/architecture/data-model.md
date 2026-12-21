@@ -2,6 +2,7 @@
 
 Part of [architecture](README.md). Local SQLite is the source of truth on the phone; D1 holds a synced copy per user.
 
+<!-- spec: covers=src/data/migrations/**,worker/migrations/** -->
 ## Conventions
 
 - Primary keys: UUID v7 text (sortable, generated offline). No autoincrement ids in synced tables.
@@ -10,7 +11,10 @@ Part of [architecture](README.md). Local SQLite is the source of truth on the ph
 - Durations in seconds, timestamps in ms since epoch (UTC).
 - No `ON DELETE CASCADE` from templates to workouts. Child rows (exercises, sets) cascade only inside one workout or one template version.
 
+<!-- spec: covers=src/data/migrations/**,worker/migrations/** -->
 ## Schema v2 (sketch)
+
+The design sketch from the architecture gate. The current tables, generated from the migrations: [diagrams/data-model.md](diagrams/data-model.md).
 
 ```sql
 -- exercises: free-text names reused across templates (TP-5)
@@ -71,6 +75,7 @@ CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- cursor
 
 Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
 
+<!-- spec: covers=src/data/repos/templates.ts,src/data/repos/history.ts,src/data/repos/layout.ts,src/data/repos/workouts.ts -->
 ## Versioning rules
 
 - **Template save** (TP-3): in one transaction, insert `template_version` with `version_no + 1`, point `template.current_version_id` at it. Restore v3 = new version whose content equals v3, note "restored v3".
@@ -78,6 +83,7 @@ Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
 - **Edit finished workout** (HI-3): in one transaction, snapshot the current workout (exercises + sets as JSON) into `workout_version`, apply the edit, `edit_count + 1`. Restore = snapshot current, then write the old snapshot back.
 - **Trash** (HI-4, HI-5, TP-4, WR-19): set `deleted_at` (+ `trash_reason`). Trash screen = rows with `deleted_at` set. Restore clears it. "Delete forever" and the 30-day purge hard-delete the row and its versions, the only hard delete in the app. Queries for history/progress always filter `deleted_at IS NULL`.
 
+<!-- spec: covers=src/data/migrate.ts -->
 ## Migrations
 
 - Files `src/data/migrations/NNN_name.sql` (+ optional `NNN_name.ts` for data transforms). Runner reads `PRAGMA user_version`, copies the DB file to `backup-vN.db`, runs each pending step in its own transaction, sets `user_version`. Failure = rollback + keep backup + crash report.
@@ -85,6 +91,7 @@ Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
 - CI: fixture DBs for v1 and every later version are migrated to head and checked against expected rows.
 - D1 has its own migrations in `worker/migrations/` (Wrangler).
 
+<!-- spec: covers=src/sync/**,worker/src/sync.ts -->
 ## Sync protocol
 
 ```
