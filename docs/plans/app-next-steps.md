@@ -318,7 +318,7 @@ Each is one small PR, in this order. Steps 1 to 5 need no product decisions.
 3. Remove drift: install and configure boundary lint or correct the architecture text; align the blocks description with the code; retire `docs/screens/` and `e2e/maestro/`; refresh the README (G3 to G5).
 4. Diagram set v1: done for views 1 to 4 and 6 in [docs/architecture/diagrams/](../architecture/diagrams/README.md), with generators for views 2 and 3 and the diagram map. Still open: view 5 (screen map) and teaching the AI reviewer to check the diagram map.
 5. `docs/decisions/`: started with [0001](../decisions/0001-screens-may-call-repositories.md) and the record format. Rule since 2026-12-21: the before/after picture is shown to Sergey **before** he decides, on the decision card. Still open: backfill the three earlier decisions.
-6. Property tests: any-layout and sync convergence.
+6. Property tests: sync convergence done (`src/sync/convergence.test.ts`; it found and fixed four sync bugs, see [flows](../architecture/diagrams/flows.md)). Still open: the any-layout test.
 7. Beta kit: "Report a problem", usage counters (D3, with a spec rule), weekly digest, Play internal testing.
 8. Weekly drift audit and exploratory tester.
 
