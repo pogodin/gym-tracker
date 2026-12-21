@@ -33,7 +33,7 @@ function rng(seed: number) {
 }
 
 async function server(): Promise<Transport> {
-  const env: Env = { DB: await fakeD1(), FIREBASE_PROJECT_ID: 't', AUTH_MODE: 'test', ENVIRONMENT: 'dev' };
+  const env: Env = { DB: await fakeD1(), FIREBASE_PROJECT_ID: 't', AUTH_MODE: 'test', AI_MODE: 'recorded', ENVIRONMENT: 'dev' };
   return async (body) => {
     const res = await app.request('/sync', { method: 'POST', headers: { authorization: 'Bearer test:alice', 'content-type': 'application/json' }, body: JSON.stringify(body) }, env);
     if (!res.ok) throw new Error(`sync ${res.status}: ${await res.text()}`);

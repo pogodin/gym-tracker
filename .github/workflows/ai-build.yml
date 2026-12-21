@@ -63,7 +63,7 @@ jobs:
     if: needs.pick.outputs.issue != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions: { issues: write, contents: read, id-token: write }
+    permissions: { issues: write, contents: read }
     outputs:
       decision: ${{ steps.check.outputs.decision }}
       spec: ${{ steps.check.outputs.spec }}
@@ -104,14 +104,17 @@ jobs:
             let d = r.decision;
             if (!["build", "decline", "needs-owner"].includes(d)) d = "needs-owner";
             if (d === "build" && (!r.block || known.includes(`"${r.block.id}"`) || known.includes(`\x27${r.block.id}\x27`))) d = "needs-owner";
+            // The model read untrusted issue text: never let anything that looks like a credential
+            // travel on to the builder or into a public PR.
+            const secretLike = /(sk-ant|ghp_|gho_|ghs_|github_pat_|cfut_|AKIA)[\w-]*|[A-Za-z0-9+\/_-]{32,}/;
+            if (d === "build" && secretLike.test(JSON.stringify(r.block))) d = "needs-owner";
             const out = fs.createWriteStream(process.env.GITHUB_OUTPUT, { flags: "a" });
             out.write(`decision=${d}\n`);
             if (d === "build") out.write(`spec=${JSON.stringify({ ...r.block, issue: Number(process.env.N) })}\n`);
-            fs.writeFileSync("reason.txt", String(r.reason || "").replace(/[\r\n]+/g, " ").slice(0, 300));
           '
           D=$(grep '^decision=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)
           if [ "$D" != build ]; then
-            gh issue comment "$N" --repo "${{ github.repository }}" --body "Triage: **$D**. $(cat reason.txt)"
+            gh issue comment "$N" --repo "${{ github.repository }}" --body "Triage: **$D**. Model text is not posted publicly."
             gh issue edit "$N" --repo "${{ github.repository }}" --add-label "ai-build:$D"
           fi
 
@@ -120,7 +123,7 @@ jobs:
     if: needs.triage.outputs.decision == 'build'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions: { contents: read, id-token: write }
+    permissions: { contents: read }
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }

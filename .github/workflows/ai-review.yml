@@ -40,7 +40,7 @@ env:
   REVIEW_MODEL: claude-sonnet-5-5         # different model from the authors: two opinions, not one
   MAX_REVIEW_ROUNDS: '3'                  # after this many "changes" rounds, Sergey settles it
   # Paths that always need Sergey, whatever the AI says (regex on changed file paths).
-  ALWAYS_ESCALATE: '^(\.github/|factory/review-policy\.md|factory/pipeline\.yaml|factory/gates\.md|spec/)'
+  ALWAYS_ESCALATE: '^(\.github/|factory/review-policy\.md|factory/pipeline\.yaml|factory/gates\.md|spec/|src/ui/blocks/)'
   # Workflows to dispatch after a merge (merges made with GITHUB_TOKEN do not fire push events).
   # Format: "workflow-file:path-regex" separated by spaces.
   POST_MERGE_DISPATCH: 'android.yml:^(src/|android/|public/|index\.html|\.env\.production|package(-lock)?\.json|capacitor\.config\.ts) worker.yml:^(worker/|src/ui/layout/|\.github/workflows/worker\.yml)'

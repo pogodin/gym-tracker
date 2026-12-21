@@ -16,7 +16,7 @@ app.use('*', cors({ origin: '*', allowHeaders: ['authorization', 'content-type',
 app.get('/health', (c) => c.json({ ok: true, env: c.env.ENVIRONMENT ?? 'dev' }));
 
 const auth = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
-  const uid = await verifyRequest(c.req.header('authorization'), c.env);
+  const uid = await verifyRequest(c.req.header('authorization'), c.env, c.env.AI_MODE === 'recorded' || c.req.header('x-ai-mode') === 'recorded');
   if (!uid) return c.json({ error: 'unauthorized' }, 401);
   c.set('uid', uid);
   await next();

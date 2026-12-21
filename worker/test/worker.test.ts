@@ -109,6 +109,26 @@ describe('AI assistant', () => {
     }
   });
 
+  it('a live dev Worker rejects test logins unless the request asks for recorded answers', async () => {
+    const e = await env({ AI_MODE: 'live', GH_ISSUES_TOKEN: 'x', ANTHROPIC_API_KEY: 'x' });
+    const spy = vi.spyOn(globalThis, 'fetch');
+    try {
+      const res = await app.request('/ai/layout', { method: 'POST', headers: { authorization: 'Bearer test:mallory', 'content-type': 'application/json' }, body: JSON.stringify(ai('show my heart rate during the workout')) }, e);
+      expect(res.status).toBe(401);
+      expect(spy).not.toHaveBeenCalled();
+      const sync = await app.request('/sync', { method: 'POST', headers: { authorization: 'Bearer test:mallory', 'content-type': 'application/json' }, body: '{}' }, e);
+      expect(sync.status).toBe(401);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('prod never accepts test logins, even with the recorded header', async () => {
+    const e = await env({ ENVIRONMENT: 'prod' });
+    const res = await app.request('/ai/layout', { method: 'POST', headers: { authorization: 'Bearer test:alice', 'content-type': 'application/json', 'x-ai-mode': 'recorded' }, body: JSON.stringify(ai('make it green')) }, e);
+    expect(res.status).toBe(401);
+  });
+
   it('AI-9: a refused core-action request is not filed as a GitHub issue', async () => {
     const e = await env({ GH_ISSUES_TOKEN: 'x' });
     const spy = vi.spyOn(globalThis, 'fetch');

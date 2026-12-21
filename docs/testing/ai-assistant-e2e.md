@@ -34,6 +34,7 @@ The part from the issue to the new APK is designed in `docs/architecture/ai-requ
 
 - `scripts/e2e-web/ai-server.ts` runs the real Worker app on Node with an in-memory D1, `AI_MODE=recorded` (no model calls, no cost) and a fake GitHub that only records what it would have filed. `GET /__github` returns those calls.
 - The web app is built with `VITE_AUTH_MODE=test`, `VITE_AI_MODE=recorded` and `VITE_API_URL` pointing to that Worker.
+- Test logins (`Bearer test:<uid>`, from `VITE_AUTH_MODE=test`) are accepted only outside prod and only on requests that get recorded answers: a recorded Worker, or the `x-ai-mode: recorded` header that `VITE_AI_MODE=recorded` builds send. Against the deployed dev Worker such requests never call the model and never file real issues, so a made-up login cannot spend the API key or file issues.
 - `scripts/e2e-web/run-ai.sh` starts both and runs `ai-flows.cjs` (Playwright). Set `PW_CHROMIUM` to use a preinstalled Chromium.
 
 ## Scenarios
