@@ -78,8 +78,22 @@ describe('AI assistant', () => {
 
   it('AI-9: an answer that removes a core action is rejected and becomes "cannot"', async () => {
     const e = await env();
-    const res = await (await call(e, '/ai/layout', ai('remove the finish button'))).json() as { kind: string };
+    const res = await (await call(e, '/ai/layout', ai('remove the finish button'))).json() as { kind: string; summary: string };
     expect(res.kind).toBe('cannot');
+    expect(res.summary).toMatch(/finish button is a core action/);
+  });
+
+  it('AI-9: a refused core-action request is not filed as a GitHub issue', async () => {
+    const e = await env({ GH_ISSUES_TOKEN: 'x' });
+    const spy = vi.spyOn(globalThis, 'fetch');
+    try {
+      await call(e, '/ai/layout', ai('remove the finish button'));
+      expect(spy).not.toHaveBeenCalled();
+      const rows = await e.DB.prepare('SELECT COUNT(*) AS n FROM ai_request').first<{ n: number }>();
+      expect(rows?.n).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('AI-7: requests carrying anything but the layout are refused', async () => {
