@@ -1,6 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { DataProvider, useLayout, useSettings } from './features/data';
+import { DataProvider, useLayout, useRead, useSettings } from './features/data';
+import { getActiveWorkout } from './data/repos/workouts';
+import { shouldResumeOnOpen } from './features/start';
 import { wireBackButton } from './platform/lifecycle';
 import { Shell } from './ui/screens/Shell';
 import { Journal } from './ui/screens/Journal';
@@ -43,12 +45,27 @@ function BackButton() {
   return null;
 }
 
+/** WR-8: opening the app with an unfinished workout goes straight back to it (once per app start). */
+function ResumeOnOpen() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const { data: active, isSuccess } = useRead(['active-workout'], getActiveWorkout);
+  const checked = useRef(false);
+  useEffect(() => {
+    if (!isSuccess || checked.current) return;
+    checked.current = true;
+    if (shouldResumeOnOpen(pathname, !!active)) navigate('/workout');
+  }, [isSuccess, active, pathname, navigate]);
+  return null;
+}
+
 export default function App() {
   return (
     <DataProvider>
       <ThemeSync />
       <BrowserRouter>
         <BackButton />
+        <ResumeOnOpen />
         <div className="h-full bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
           <Routes>
             <Route element={<Shell />}>

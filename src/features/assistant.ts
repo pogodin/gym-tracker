@@ -11,7 +11,7 @@ import { apiFetch, apiConfigured } from './api';
 
 export type AssistantAnswer =
   | { kind: 'apply'; ops: PatchOp[]; summary: string; requestId?: string }
-  | { kind: 'cannot'; partialOps?: PatchOp[]; summary: string; requestId?: string }
+  | { kind: 'cannot'; partialOps?: PatchOp[]; summary: string; requestId?: string; sent?: boolean }
   | { kind: 'limit'; retryAt: string }
   | { kind: 'error'; message: string };
 
@@ -21,12 +21,12 @@ export async function askAssistant(text: string, screen: string, layout: LayoutC
   if (!apiConfigured()) {
     return { kind: 'error', message: 'The assistant is not connected yet in this test build. Undo and reset still work.' };
   }
-  const now = new Date();
-  const localDay = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  // The Worker works out the day for the daily limit from its own clock and this time zone (AI-10).
+  const tzOffsetMin = new Date().getTimezoneOffset();
   try {
     const res = await apiFetch('/ai/layout', {
       method: 'POST',
-      body: JSON.stringify({ text, screen, layoutConfig: layout, catalogVersion: CATALOG_VERSION, appVersion: APP_VERSION, localDay, tzOffsetMin: now.getTimezoneOffset() }),
+      body: JSON.stringify({ text, screen, layoutConfig: layout, catalogVersion: CATALOG_VERSION, appVersion: APP_VERSION, tzOffsetMin }),
     });
     if (res.status === 429) return { kind: 'limit', retryAt: (await res.json()).retryAt };
     if (!res.ok) return { kind: 'error', message: 'The assistant is not available right now. Please try again later.' };

@@ -5,7 +5,7 @@ import type { Env } from '../src/env';
 import { DEFAULT_LAYOUT } from '../../src/ui/layout/defaultLayout';
 import { applyPatch } from '../../src/ui/layout/patch';
 import { fileUnmetRequest, issueBody, MAX_ISSUES_PER_DAY } from '../src/issues';
-import { DAILY_LIMIT, lockedRefusal, retryAt } from '../src/ai';
+import { DAILY_LIMIT, honestSummary, lockedRefusal, quotaDay } from '../src/ai';
 import { BLOCKS } from '../../src/ui/layout/blocks';
 import { validateLayout } from '../../src/ui/layout/schema';
 
@@ -116,20 +116,77 @@ describe('AI assistant', () => {
   });
 
   it('AI-10: the 21st request in a local day is refused with the time it is available again', async () => {
-    const e = await env();
-    for (let i = 0; i < DAILY_LIMIT; i++) expect((await call(e, '/ai/layout', ai('make the finish button round'))).status).toBe(200);
-    const over = await call(e, '/ai/layout', ai('make the finish button round'));
-    expect(over.status).toBe(429);
-    expect(await over.json()).toEqual({ kind: 'limit', retryAt: retryAt('2026-12-20', 480) });
-    expect(retryAt('2026-12-20', 480)).toBe('2026-12-21T08:00:00.000Z'); // midnight in UTC-8
-    expect((await call(e, '/ai/layout', ai('make the finish button round', { localDay: '2026-12-21' }))).status).toBe(200);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-20T20:00:00Z')); // noon on 20 Dec in UTC-8
+      const e = await env();
+      for (let i = 0; i < DAILY_LIMIT; i++) expect((await call(e, '/ai/layout', ai('make the finish button round'))).status).toBe(200);
+      const over = await call(e, '/ai/layout', ai('make the finish button round'));
+      expect(over.status).toBe(429);
+      expect(await over.json()).toEqual({ kind: 'limit', retryAt: '2026-12-21T08:00:00.000Z' }); // midnight in UTC-8
+      vi.setSystemTime(new Date('2026-12-21T08:00:01Z'));
+      expect((await call(e, '/ai/layout', ai('make the finish button round'))).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('AI-10: the day comes from the server clock, so a changed phone date gives no extra requests', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-20T20:00:00Z'));
+      const e = await env();
+      for (let i = 0; i < DAILY_LIMIT; i++) await call(e, '/ai/layout', ai('make the finish button round'));
+      for (const localDay of ['2026-12-21', '2027-01-01', '2020-01-01']) {
+        expect((await call(e, '/ai/layout', ai('make the finish button round', { localDay }))).status).toBe(429);
+      }
+      // A request without the old localDay field (current app) is accepted and counted the same way.
+      const other = await call(e, '/ai/layout', ai('make the finish button round', { localDay: undefined }), 'bob');
+      expect(other.status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(quotaDay(Date.parse('2026-12-21T03:00:00Z'), 480)).toBe('2026-12-20'); // still 20 Dec in UTC-8
+    expect(quotaDay(Date.parse('2026-12-20T20:00:00Z'), -600)).toBe('2026-12-21'); // already 21 Dec in UTC+10
+    // An impossible time zone is clamped, so it cannot reach more than the real range of dates.
+    expect(quotaDay(Date.parse('2026-12-20T12:00:00Z'), -900)).toBe(quotaDay(Date.parse('2026-12-20T12:00:00Z'), -840));
+    expect(quotaDay(Date.parse('2026-12-20T12:00:00Z'), 900)).toBe(quotaDay(Date.parse('2026-12-20T12:00:00Z'), 720));
   });
 
   it('AI-4/AI-5: unmet request is answered honestly and filed', async () => {
-    const e = await env();
-    const res = await (await call(e, '/ai/layout', ai('show my heart rate during the workout'))).json() as { kind: string; summary: string };
-    expect(res.kind).toBe('cannot');
-    expect(res.summary).toMatch(/sent.*developer/);
+    const e = await env({ GH_ISSUES_TOKEN: 't' });
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ number: 7 }), { status: 201 }));
+    try {
+      const res = await (await call(e, '/ai/layout', ai('show my heart rate during the workout'))).json() as { kind: string; summary: string; sent: boolean };
+      expect(res.kind).toBe('cannot');
+      expect(res.sent).toBe(true);
+      expect(res.summary).toMatch(/sent.*developer/);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('AI-4: when the request could not be filed, the answer does not claim it was sent', async () => {
+    const ask = async (e: Env) => (await (await call(e, '/ai/layout', ai('show my heart rate during the workout'))).json()) as { summary: string; sent: boolean };
+    // No GitHub token configured.
+    const noToken = await ask(await env());
+    expect(noToken.sent).toBe(false);
+    expect(noToken.summary).not.toMatch(/sent/i);
+    expect(noToken.summary).toMatch(/couldn't pass this request to the developer/);
+    expect(noToken.summary).toMatch(/no heart-rate block/); // the honest part of the answer stays
+    // GitHub is down.
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 500 }));
+    try {
+      const down = await ask(await env({ GH_ISSUES_TOKEN: 't' }));
+      expect(down.sent).toBe(false);
+      expect(down.summary).not.toMatch(/sent/i);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(honestSummary('I can do part of it. I have forwarded the rest to the developers!', false)).toBe("I can do part of it. I couldn't pass this request to the developer right now, so please ask again later.");
+    expect(honestSummary("I can't do that yet.", true)).toBe("I can't do that yet. I've sent your request to the developer.");
+    expect(honestSummary("Not yet. I've sent your request to the developer.", true)).toBe("Not yet. I've sent your request to the developer.");
   });
 });
 

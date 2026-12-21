@@ -19,6 +19,8 @@ Code: `src/ui/screens/`. Default layout: `src/ui/layout/defaultLayout.ts`. Block
 | Profile | `/profile` | `Profile.tsx`, `AccountSection.tsx` | `profile.body` |
 | Trash | `/profile/trash` | `Profile.tsx` | none |
 
+Opening the app while a workout is unfinished goes straight to `/workout` (WR-8, `ResumeOnOpen` in `App.tsx`).
+
 Shared on the main tabs (`Shell.tsx`): bottom bar `Journal | + | Analytics` (`nav.bar`, `nav.center`) and an optional corner (`nav.corner`). The assistant sheet (`Assistant.tsx`) opens from the assistant button on Journal and Workout.
 
 ## What the assistant can change

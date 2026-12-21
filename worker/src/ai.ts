@@ -16,7 +16,8 @@ export const aiRequest = z.object({
   layoutConfig,
   catalogVersion: z.number().int(),
   appVersion: z.string().max(40),
-  localDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  // Sent by older app versions; ignored. The day is worked out here from the server clock (quotaDay).
+  localDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   tzOffsetMin: z.number().int().min(-900).max(900),
 });
 export type AiRequest = z.infer<typeof aiRequest>;
@@ -34,6 +35,16 @@ export function lockedRefusal(error: string): ModelAnswer | null {
     kind: 'cannot', partialOps: [], missing: '', noIssue: true,
     summary: `The ${name} is a core action, so I can't remove or hide it. I can move it or change its color, size or shape instead.`,
   };
+}
+
+/**
+ * AI-10: the user's local day, from the server clock and the phone's time zone only. The phone's own idea of
+ * the date is never trusted: changing the phone's date must not give another 20 requests. Real time zones
+ * run from UTC-12 to UTC+14 (getTimezoneOffset 720 to -840); anything outside is clamped.
+ */
+export function quotaDay(now: number, tzOffsetMin: number): string {
+  const offset = Math.min(720, Math.max(-840, tzOffsetMin));
+  return new Date(now - offset * 60_000).toISOString().slice(0, 10);
 }
 
 /** AI-10: count this request against the user's local day; returns false when over the limit. */
@@ -55,7 +66,22 @@ export async function takeGlobalQuota(db: D1Database, now = new Date()): Promise
 /** Next local midnight as an ISO time (when the assistant is available again). */
 export function retryAt(localDay: string, tzOffsetMin: number): string {
   const [y, m, d] = localDay.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d + 1) + tzOffsetMin * 60_000).toISOString();
+  const offset = Math.min(720, Math.max(-840, tzOffsetMin));
+  return new Date(Date.UTC(y, m - 1, d + 1) + offset * 60_000).toISOString();
+}
+
+const SENT = "I've sent your request to the developer.";
+const NOT_SENT = "I couldn't pass this request to the developer right now, so please ask again later.";
+
+/**
+ * AI-4: the answer says the request went to the developer only when it really was filed. The model writes
+ * the summary before filing is attempted, so its sentences about sending are checked against what happened.
+ */
+export function honestSummary(summary: string, filed: boolean): string {
+  const about = /\b(sent|send|sending|forward\w*|pass\w*|developer\w*)\b/i;
+  if (filed) return about.test(summary) ? summary : `${summary.trim()} ${SENT}`;
+  const kept = (summary.match(/[^.!?]+[.!?]*/g) ?? []).map((s) => s.trim()).filter((s) => s && !about.test(s));
+  return [...kept, NOT_SENT].join(' ');
 }
 
 /** Step 4: the patch applies, the result passes every block schema and keeps core actions. */

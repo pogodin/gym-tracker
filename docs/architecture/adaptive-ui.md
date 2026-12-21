@@ -40,12 +40,12 @@ The renderer fills each screen's slots from the config, falling back to defaults
 <!-- spec: covers=worker/src/ai.ts,src/features/assistant.ts,src/ui/screens/Assistant.tsx -->
 ## Assistant request flow
 
-1. User types text on any screen. App sends `{text, screen, layoutConfig, catalogVersion, appVersion}` to `POST /ai/layout` with the ID token. **No workout data is sent** (AI-7).
-2. Worker checks the quota in D1: `ai_usage(user_id, day, count)`, day in the user's local date (sent by the app), limit **20** (AI-10). Over the limit: returns `retryAt` (next local midnight); app says when it's available.
+1. User types text on any screen. App sends `{text, screen, layoutConfig, catalogVersion, appVersion, tzOffsetMin}` to `POST /ai/layout` with the ID token. **No workout data is sent** (AI-7).
+2. Worker checks the quota in D1: `ai_usage(user_id, day, count)`, day = the user's local date, worked out by the Worker from its own clock and the phone's time zone (the phone's date is never trusted, so changing it gives no extra requests), limit **20** (AI-10). Over the limit: returns `retryAt` (next local midnight); app says when it's available.
 3. Worker calls Claude with the block catalog (cached prompt) and a tool with two outputs: `apply({ops, summary})` or `cannot({partialOps?, missing, summary})`. `ops` are JSON Patch operations on the layout config.
 4. Worker **validates**: patch applies, result passes every block schema, no locked block removed or hidden, size limit. Invalid → one retry with the error, then answered as `cannot`.
 5. App applies ops as a new `layout_version` (source `ai`) and shows the result immediately (AI-2). **Undo** = new version equal to the previous one; **Reset** = new version equal to the default (AI-8). Nothing is ever overwritten.
-6. `cannot`: assistant tells the user what it did (partial) and that the request went to the developer (AI-4).
+6. `cannot`: assistant tells the user what it did (partial) and that the request went to the developer (AI-4). The Worker files the request first and corrects the answer to what really happened: if nothing was filed (GitHub down, no token, per-user cap reached) the answer says the request could not be passed on, and the response carries `sent: false`.
 
 <!-- spec: covers=worker/src/issues.ts -->
 ## Unmet requests → GitHub issues (AI-5, AI-6)

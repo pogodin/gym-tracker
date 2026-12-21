@@ -54,7 +54,7 @@ sequenceDiagram
   participant G as GitHub issues
   U->>A: "remove the rest timer"
   A->>W: text, screen, layout config, catalog version (no workout data)
-  W->>W: daily limit: 20 per user per local day
+  W->>W: daily limit: 20 per user per local day<br/>(day from the Worker's clock + phone time zone)
   alt over the limit
     W-->>A: limit + when it is available again
   else allowed
@@ -69,8 +69,8 @@ sequenceDiagram
       W-->>A: cannot + explanation (no issue filed)
     else no block can do it
       W->>G: issue "AI request: ..." (anonymous id, deduplicated, max 5 per user per day)
-      W-->>A: cannot + what was possible + request id
-      A-->>U: honest answer: sent to the developer
+      W-->>A: cannot + what was possible + request id + sent yes/no
+      A-->>U: honest answer: sent to the developer,<br/>or "could not pass it on, ask again later" if filing failed
     end
   end
 ```
