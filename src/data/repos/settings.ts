@@ -3,7 +3,9 @@ import type { WeightUnit } from '../../domain/units';
 import { DEFAULT_PLATES, type PlateConfig } from '../../domain/plates';
 import { recordChange, type DataContext } from '../context';
 
-export type Theme = 'system' | 'light' | 'dark';
+import type { Theme } from '../../domain/theme';
+
+export type { Theme };
 
 export interface Settings {
   unit: WeightUnit;

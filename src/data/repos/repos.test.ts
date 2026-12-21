@@ -166,6 +166,25 @@ describe('workouts (WR)', () => {
     expect((await loadWorkout(ctx.db, w.id)).templateName).toBe('Push B');
   });
 
+  it('WR-11 bodyweight sets need no weight (added weight is optional); timed sets record a duration instead of reps', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    const dips = await addWorkoutExercise(ctx, w.id, 'Dips', 'bodyweight');
+    const plank = await addWorkoutExercise(ctx, w.id, 'Plank', 'timed');
+    const plain = await addSet(ctx, dips);
+    await updateSet(ctx, plain, { reps: 12, done: true });
+    const weighted = await addSet(ctx, dips, 11340);
+    await updateSet(ctx, weighted, { reps: 8, done: true });
+    const hold = await addSet(ctx, plank);
+    await updateSet(ctx, hold, { durationS: 90, done: true });
+    await finishWorkout(ctx, w.id);
+
+    const saved = await loadWorkout(ctx.db, w.id);
+    expect(saved.exercises.map((e) => e.exercise.kind)).toEqual(['bodyweight', 'timed']);
+    expect(saved.exercises[0].sets.map((x) => [x.weightG, x.reps, x.durationS])).toEqual([[null, 12, null], [11340, 8, null]]);
+    expect(saved.exercises[1].sets.map((x) => [x.weightG, x.reps, x.durationS])).toEqual([[null, null, 90]]);
+  });
+
   it('WR-19 finish records duration; cancel sends to the trash', async () => {
     const ctx = await testContext();
     const w = await startWorkout(ctx, null);
@@ -195,6 +214,21 @@ describe('workouts (WR)', () => {
 });
 
 describe('history and trash (HI)', () => {
+  it('HI-1 journal lists finished workouts newest first with date, template name, exercises and set count', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    const first = await logOneWorkout(ctx, id);
+    const second = await logOneWorkout(ctx, id);
+    await startWorkout(ctx, id); // an unfinished workout is not in the journal
+    const journal = await listJournal(ctx);
+    expect(journal.map((j) => j.id)).toEqual([second, first]);
+    expect(journal[1].templateName).toBe('Push Day');
+    expect(journal[1].exerciseNames).toEqual(['Bench Press', 'Overhead Press']);
+    expect(journal[1].setCount).toBe(1);
+    expect(journal[1].finishedAt - journal[1].startedAt).toBe(30 * MIN);
+    expect(journal.every((j) => !j.edited)).toBe(true);
+  });
+
   it('HI-2/HI-3 edits keep the previous version; no-op edits leave no version', async () => {
     const ctx = await testContext();
     const id = await pushDay(ctx);
@@ -273,6 +307,24 @@ describe('progress (PR) and settings (AC)', () => {
     expect((await getSettings(ctx)).unit).toBe('lb');
     await setSetting(ctx, 'unit', 'kg');
     expect((await getSettings(ctx)).unit).toBe('kg');
+  });
+
+  it('AC-4 theme follows the phone by default; the choice persists', async () => {
+    const ctx = await testContext();
+    expect((await getSettings(ctx)).theme).toBe('system');
+    await setSetting(ctx, 'theme', 'dark');
+    expect((await getSettings(ctx)).theme).toBe('dark');
+  });
+
+  it('AC-8 bar weight and available plates are editable per unit and persist', async () => {
+    const ctx = await testContext();
+    const before = await getSettings(ctx);
+    expect(before.plates.lb).toEqual({ bar: 45, plates: [45, 35, 25, 10, 5, 2.5] });
+    expect(before.plates.kg).toEqual({ bar: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25] });
+    await setSetting(ctx, 'plates', { ...before.plates, lb: { bar: 35, plates: [45, 25, 10] } });
+    const after = await getSettings(ctx);
+    expect(after.plates.lb).toEqual({ bar: 35, plates: [45, 25, 10] });
+    expect(after.plates.kg).toEqual(before.plates.kg);
   });
 
   it('every write lands in the sync outbox', async () => {
