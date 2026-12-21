@@ -1,5 +1,5 @@
 // One exercise in a workout: set rows (WR-9, WR-10, WR-11), warm-ups (WR-17), plates (WR-18), rest timer (WR-13).
-import { Fragment, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { WorkoutExercise, WorkoutSet } from '../../domain/model';
 import { fromGrams, toGrams, type WeightUnit } from '../../domain/units';
@@ -104,16 +104,16 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
           const id = `set-${index}-${j}`;
           const weight = s.weightG === null ? null : fromGrams(s.weightG, unit);
           return (
-            <Fragment key={s.id}>
-              <button className={`${dim(s.done)} text-center font-semibold ${s.isWarmup ? 'text-orange-500' : 'text-gray-600 dark:text-gray-300'}`} onClick={() => setSetMenuFor(s)}
+            <Row key={s.id} done={s.done}>
+              <button className={`text-center font-semibold ${s.isWarmup ? 'text-orange-500' : 'text-gray-600 dark:text-gray-300'}`} onClick={() => setSetMenuFor(s)}
                 aria-label={`Set ${s.isWarmup ? 'W' : s.setNumber} options`}>
                 {s.isWarmup ? 'W' : s.setNumber}
               </button>
               {options.showPrevious && (
-                <div {...tid(`${id}-previous`)} className={`${dim(s.done)} truncate text-center text-gray-400`}>{prev ? fmtSet(prev, unit) || '–' : '–'}</div>
+                <div {...tid(`${id}-previous`)} className="truncate text-center text-gray-400">{prev ? fmtSet(prev, unit) || '–' : '–'}</div>
               )}
               {hasWeight && (
-                <div className={`${dim(s.done)} relative`}>
+                <div className="relative">
                   <NumberField testId={`${id}-weight`} label="Weight" value={weight}
                     placeholder={prev?.weightG != null ? fromGrams(prev.weightG, unit) : null}
                     onCommit={(v) => patch(s, { weightG: v === null ? null : toGrams(v, unit) })}
@@ -125,21 +125,17 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
                 </div>
               )}
               {timed ? (
-                <div className={dim(s.done)}>
-                  <NumberField testId={`${id}-reps`} label="Seconds" value={s.durationS} decimals={false} placeholder={prev?.durationS ?? null}
-                    onCommit={(v) => patch(s, { durationS: v })} />
-                </div>
+                <NumberField testId={`${id}-reps`} label="Seconds" value={s.durationS} decimals={false} placeholder={prev?.durationS ?? null}
+                  onCommit={(v) => patch(s, { durationS: v })} />
               ) : (
-                <div className={dim(s.done)}>
-                  <NumberField testId={`${id}-reps`} label="Reps" value={s.reps} decimals={false} placeholder={prev?.reps ?? null}
-                    onCommit={(v) => patch(s, { reps: v })} />
-                </div>
+                <NumberField testId={`${id}-reps`} label="Reps" value={s.reps} decimals={false} placeholder={prev?.reps ?? null}
+                  onCommit={(v) => patch(s, { reps: v })} />
               )}
               <button {...tid(`${id}-done`)} aria-label={s.done ? 'Mark not done' : 'Mark done'} aria-pressed={s.done} onClick={() => toggleDone(s)}
                 className={`mx-auto flex h-9 w-9 items-center justify-center rounded-lg ${s.done ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-400 dark:bg-gray-800'}`}>
                 <Icon name="check" />
               </button>
-            </Fragment>
+            </Row>
           );
         })}
       </div>
@@ -161,9 +157,9 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
   );
 }
 
-// Set rows are direct children of the grid. A `display: contents` wrapper hid them from the
-// accessibility tree in Android System WebView 113, so TalkBack and Maestro could not see them.
-const dim = (done: boolean) => (done ? 'opacity-80' : '');
+function Row({ done, children }: { done: boolean; children: ReactNode }) {
+  return <div className={`contents ${done ? '[&>*]:opacity-80' : ''}`}>{children}</div>;
+}
 
 function PlateSheet({ weight, unit, plates, onClose }: { weight: number | null; unit: WeightUnit; plates: PlateConfig; onClose: () => void }) {
   const load = weight === null ? null : platesFor(weight, plates);

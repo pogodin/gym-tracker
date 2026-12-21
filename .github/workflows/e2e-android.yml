@@ -41,7 +41,12 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Pick flows
         run: |
-          FLOWS=$(ls spec/scenarios/flows/*.yaml | grep -v '/_')
+          # The spec flows stay as written; the runner reads the WebView through Chrome DevTools,
+          # because Android WebView leaves dynamically added nodes out of the accessibility tree
+          # (docs.maestro.dev/troubleshooting/known-issues). Debug builds allow WebView debugging.
+          mkdir -p /tmp/flows && cp spec/scenarios/flows/*.yaml /tmp/flows/
+          sed -i '1i androidWebViewHierarchy: devtools' /tmp/flows/*.yaml
+          FLOWS=$(ls /tmp/flows/*.yaml | grep -v '/_')
           if [ -z "$VITE_API_URL" ]; then
             echo "::warning::vars.GYM_API_DEV_URL not set: skipping AI flows"
             FLOWS=$(echo "$FLOWS" | grep -v '/ai-')
