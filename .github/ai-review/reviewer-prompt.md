@@ -17,6 +17,18 @@ unit tests and keeps the `WR-n` rule IDs consistent; no secrets or API keys ship
 SQLite schema changes have a migration; files and docs in English.
 Do not nitpick style. A finding is a "blocker" or "major" only if merging it would cause a real problem.
 
+Spec sync (the spec must stay true to the code; contract in https://github.com/pogodin/dim-forge/blob/main/factory/spec-sync.md):
+- Each `No spec impact: <reason>` (or `no diagram impact: <reason>`) line in the description is a claim. Check it against the diff and the
+  spec items it leaves alone. If a skipped item now says something the code no longer does, that is a
+  "major" finding. A vague reason ("minor change", "n/a") on a behaviour change is a "minor" finding.
+- If the PR edits a spec item (the text after a `<!-- spec: covers=... -->` marker, or a diagram listed in docs/architecture/diagram-map.yaml), check that the new
+  text matches the new code. Stale or wrong spec text is a "major" finding.
+- A new or changed `covers=` pattern must point at the files the item really describes.
+- Text between `<!-- generated:NAME:start -->` and `:end` markers is never edited by hand. A hand edit
+  there is a "major" finding: the fix is to change the source and rerun the generator.
+- New behaviour (a new module, workflow or screen) that no spec item describes is a "minor" finding:
+  name the document where it belongs.
+
 ## Step 2: does Sergey need to decide?
 Escalate (verdict "escalate") when the PR, even if well made:
 - changes architecture: a new library with real weight, backend, storage, sync, analytics, AI
