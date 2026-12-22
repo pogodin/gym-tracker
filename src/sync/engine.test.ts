@@ -1,5 +1,6 @@
 // Two simulated devices syncing through the real Worker code with an in-memory D1 (AC-2).
 import { readFileSync } from 'node:fs';
+import { wipeLocalData } from '../data/repos/account';
 import { describe, expect, it } from 'vitest';
 import { app } from '../../worker/src/index';
 import { fakeD1 } from '../../worker/test/fakeD1';
@@ -45,6 +46,21 @@ describe('sync between two devices (AC-2)', () => {
     expect((await listTemplates(b)).map((t) => t.name)).toEqual(['Push Day']);
     expect((await getSettings(b)).unit).toBe('kg');
     expect((await currentLayout(b))?.config).toEqual({ custom: true });
+  });
+
+  it('signing out and in again on the same phone brings everything back', async () => {
+    const send = (await server())('alice');
+    const a = await testContext();
+    const w = await startWorkout(a, await createTemplate(a, 'Push Day', [{ name: 'Bench Press' }]));
+    for (let i = 0; i < 520; i++) await addSet(a, w.exercises[0].id, 1000 + i); // more than one page
+    while ((await syncOnce(a, send)).more);
+    const count = async () => (await a.db.all<{ n: number }>('SELECT COUNT(*) AS n FROM workout_set'))[0].n;
+    const before = await count();
+    await wipeLocalData(a); // what sign-out does; the phone keeps its device id
+    expect(await count()).toBe(0);
+    await syncOnce(a, send);
+    expect(await count()).toBe(before);
+    expect((await listTemplates(a)).map((t) => t.name)).toEqual(['Push Day']);
   });
 
   it('history converted from the old app is uploaded, also from a phone that already has v2', async () => {
