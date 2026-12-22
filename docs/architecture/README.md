@@ -108,6 +108,7 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 | Import boundaries | ESLint `no-restricted-imports` (section 3) | every PR |
 | Spec in step with code | rule trace and generated diagrams in `npm test`; spec-sync links ([diagrams/README.md](diagrams/README.md)) in the `spec-sync` workflow | every PR |
 | End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (Linux runner) and iOS simulator (macOS runner); free for this public repo | **not in CI yet** (planned) |
+| What the PR changes on screen | before/after screenshots of every changed screen for the decision card ([ui-screenshots.md](../testing/ui-screenshots.md)) | every PR that can change a screen |
 | Real phones | Sergey | Gate 3 |
 
 Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they are judged by. Existing `e2e/maestro/` flows are retired once `spec/scenarios/flows/` passes.
