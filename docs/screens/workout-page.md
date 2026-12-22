@@ -40,7 +40,7 @@ The active workout: the user logs weight and reps for each set, marks sets done,
 | exercise | `add-set-button` | `add-set-<e>` | Copies the last set |
 | exercise | `warmup-button` | `add-warmup-<e>` | Adds warm-ups from the first working weight |
 | exercise | `rest-timer` | `rest-timer` | Starts when a set is marked done; ±15 s, or tap the time to type one (`rest-timer-input`: `2:30`, `3` = 3 min, `90` = 90 s); 15 s to 60 min; remembered per exercise |
-| footer | `add-exercise-button` | `add-exercise` | Opens the exercise picker |
+| footer | `add-exercise-button` | `add-exercise` | Opens the exercise picker; there, exercises whose main muscle was trained in the last days carry a rest mark (TP-7) |
 | footer | `cancel-button` | `cancel-workout` | Confirm: "Cancel workout?" → trash, restorable for 30 days |
 
 ## Actions

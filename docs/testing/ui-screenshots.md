@@ -3,7 +3,7 @@
 
 Every pull request that can change a screen is photographed before and after. The owner sees the changed screens side by side on the decision card, with the changes framed and described. Rules and design: [dim-forge factory/ui-shots.md](https://github.com/pogodin/dim-forge/blob/main/factory/ui-shots.md).
 
-- `scripts/ui-shots/screens.mjs` lists the screens and how to reach each one. **When you build a new screen, dialog or state, add it there in the same pull request.** Demo data is made through the interface: one program and three workouts, the last with a set not done.
+- `scripts/ui-shots/screens.mjs` lists the screens and how to reach each one. **When you build a new screen, dialog or state, add it there in the same pull request.** Demo data is made through the interface: one program and three workouts, the last with a set not done. A few states make their own, such as `exercise-picker-rest`: bench press two days ago.
 - `scripts/ui-shots/ui-shots.mjs` takes and compares the pictures. It is a copy from dim-forge; change it there.
 - `.github/workflows/ui-shots.yml` runs it and puts the pictures on the `ui-shots` branch.
 
