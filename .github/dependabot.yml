@@ -16,6 +16,13 @@ updates:
       # The types follow the Node version we run (22), not the newest one.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # Capacitor 9 and Firebase 13 only work together (@capacitor-firebase 8 wants firebase 12, 9 wants 13), and
+      # the move also needs work in the Android and iOS projects. It is one planned pull request made by hand, due by
+      # April 2027: Capacitor 8 is maintained until 30 May 2027. Remove both holds in it.
+      - dependency-name: '@capacitor*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: firebase
+        update-types: ['version-update:semver-major']
     groups:
       # The packages of one Capacitor version only work together.
       capacitor-major:
