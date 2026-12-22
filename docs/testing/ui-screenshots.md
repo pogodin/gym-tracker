@@ -6,11 +6,11 @@ Every pull request that can change a screen is photographed before and after. Th
 - `scripts/ui-shots/screens.mjs` lists the screens and how to reach each one. **When you build a new screen, dialog or state, add it there in the same pull request.** Demo data is made through the interface: one program and three workouts, the last with a set not done.
 - `scripts/ui-shots/ui-shots.mjs` takes and compares the pictures. It is a copy from dim-forge; change it there.
 - `.github/workflows/ui-shots.yml` runs it and puts the pictures on the `ui-shots` branch.
-- `.github/ai-review/get-shots.sh` gives those pictures to the AI reviewer, which writes the words under each pair from what it sees. It waits up to 8 minutes; without pictures the review goes on. It is a copy from dim-forge.
+- `.github/ai-review/get-shots.sh` gives those pictures to the AI reviewer, which writes the words under each pair from what it sees. **No pictures, no review:** when the check fails or gives no result, the change does not go forward. It is a copy from dim-forge.
 
-The check fails when a listed screen can't be opened, or when interface files changed and no screen looks different. If nothing visible changed, say so in the description, `No visible change: <reason>`, and re-run the failed job.
+The check fails when a listed screen can't be opened, or when interface files changed and no screen looks different. If nothing visible changed, say so in the description, `No visible change: <reason>`, and re-run the failed job, then the `review` job.
 
-Not covered: sign-in and the account section, which only the Android build shows; anything below the first screen height.
+Not covered: sign-in and the account section, which only the Android build shows; anything below the first screen height. A change there can't go forward until `screens.mjs` can show it.
 
 Run it locally:
 

@@ -80,7 +80,11 @@ in plain Russian.
   blue"), so that he can find it when the pictures look alike. The diff explains what you see, but do not
   describe what the pictures do not show. One or two sentences, no reasons and no praise. If a picture shows
   something broken or something the description does not mention, that is also a finding.
-  Without ./ui-pictures, leave ui_changes out unless a screen clearly changes; then take it from the diff.
+  Without ./ui-pictures, leave ui_changes out.
+- missing_pictures: true when the diff visibly changes a screen, dialog or state that is not on any picture in
+  ./ui-pictures, also when the description says "No visible change". Name the missing screen in a "major"
+  finding: the author adds it to the screens config. Such a change goes no further, whatever the verdict.
+  False when every visible change is on a picture, or nothing visible changes.
 - alternatives / alternatives_ru: always a numbered Markdown list with one item per alternative, even
   when there is only one ("1. ..."), each on its own line. Under each alternative, three short indented
   bullets: "   - Plus: ...", "   - Minus: ...", "   - Trade-off: ..." (Russian copy: "Плюс", "Минус",
