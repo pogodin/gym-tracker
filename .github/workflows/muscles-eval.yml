@@ -1,6 +1,6 @@
 name: muscles-eval
 # Asks the real model for the muscles of known exercises when the prompt or the catalogue changes
-# (TP-8, scripts/muscles-eval.ts). About 2 cents a run.
+# (TP-8, scripts/muscles-eval.ts). Runs on the Claude subscription, never on the app's API key.
 on:
   pull_request:
     branches: [main]
@@ -21,10 +21,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: npm install -g @anthropic-ai/claude-code
       - run: npx tsx scripts/muscles-eval.ts
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

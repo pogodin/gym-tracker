@@ -55,7 +55,7 @@ jobs:
       (github.event.pull_request.user.login == 'pogodin' || github.event.pull_request.user.login == 'dependabot[bot]') &&
       vars.FACTORY_AGENTS != 'off'
     runs-on: ubuntu-latest
-    timeout-minutes: 80   # up to 25 for the pictures, up to 30 for the other checks
+    timeout-minutes: 80   # up to 25 for the pictures, up to 45 for the other checks
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
@@ -77,10 +77,10 @@ jobs:
           fi
 
       - name: Check out main (trusted)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check out the PR (read-only, never executed)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: pr-head
@@ -124,7 +124,6 @@ jobs:
           github_token: ${{ github.token }}
           allowed_bots: 'dependabot[bot]'   # otherwise the action refuses Dependabot PRs
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
             You are the independent reviewer of pull request #${{ github.event.pull_request.number }}
             in ${{ github.repository }}. Another AI agent wrote it; you did not.
@@ -163,7 +162,6 @@ jobs:
           github_token: ${{ github.token }}
           allowed_bots: 'dependabot[bot]'
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
             Read ./ui-pictures/<name>-pair.png for each of these screens: ${{ steps.words.outputs.missing }}
             Left is before, right is after, the frames mark what differs. For each screen return one entry in
@@ -193,6 +191,7 @@ jobs:
           RESULT: ${{ steps.words2.outputs.result || steps.ai.outputs.structured_output }}
           NO_PICTURES: ${{ steps.shots.outputs.blocked || (steps.words2.outputs.missing && format('no description of what changed on {0}, although the reviewer was asked twice', steps.words2.outputs.missing)) || '' }}
           SCREENS_CHANGED: ${{ steps.shots.outputs.changed }}
+          AI_EXECUTION_FILE: ${{ steps.ai.outputs.execution_file }}   # only its final result text is read
           FORCE_REASON: ${{ steps.pre.outputs.force_reason }}
           ROUNDS: ${{ steps.pre.outputs.rounds }}
           MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN || github.token }}
@@ -217,5 +216,5 @@ jobs:
       MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN || github.token }}
       DECISION_SIGNING_KEY: ${{ secrets.DECISION_SIGNING_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: bash .github/ai-review/act.sh approved

@@ -29,7 +29,7 @@ jobs:
     outputs:
       made: ${{ steps.made.outputs.made }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 2 }   # the merge of the PR into its base; HEAD^1 is the base
       - name: Which files changed
         id: files
@@ -37,7 +37,7 @@ jobs:
           files=$(git diff --name-only HEAD^1 HEAD | grep -v '\.test\.' || true)
           grep -qE "$RENDERS" <<<"$files" && echo "renders=true" >> "$GITHUB_OUTPUT" || echo "Nothing here can change a screen."
           grep -qE "$INTERFACE" <<<"$files" && echo "interface=true" >> "$GITHUB_OUTPUT" || true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.files.outputs.renders
         with: { node-version: 22 }
       - name: Install both versions
@@ -60,7 +60,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node "$TOOL" --config "$CONFIG" --base "$RUNNER_TEMP/base" --head . --out "$RUNNER_TEMP/shots"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.files.outputs.renders
         with: { name: ui-shots, path: '${{ runner.temp }}/shots', retention-days: 14 }
       - id: made
@@ -90,7 +90,7 @@ jobs:
       contents: write
       pull-requests: read
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: ui-shots, path: shots }
       - name: Put the pictures on the ui-shots branch
         env:
