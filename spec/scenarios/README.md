@@ -4,7 +4,7 @@ Protected, like the rest of `spec/` (changes only via `gate:spec`). Builders are
 
 Three kinds:
 - **`rules/*.json`: tests-as-data** for business rules. Each file names its rule ID and lists input → expected cases. A Vitest suite in `src/domain/` must load every file here and run every case; CI fails if a file has no runner.
-- **`flows/*.yaml`: Maestro end-to-end flows**, run on an Android emulator for PRs to `main` (an iOS simulator is planned). The app runs signed out (anonymous) against the dev Worker with `AI_MODE=recorded` (recorded model answers, no live LLM), so runs are repeatable.
+- **`flows/*.yaml`: Maestro end-to-end flows**, run on an Android emulator for PRs to `main` (an iOS simulator is planned). The app runs signed out (anonymous) against a Worker started for that run from the PR's own code, with `AI_MODE=recorded` (recorded model answers, no live LLM), so runs are repeatable.
 - **`release/*.yaml`: the release check**, run on the exact APK people install, with real sign-in and sync to a second phone ([release/README.md](release/README.md)). It blocks every PR, and publishing.
 
 Writing flows: Maestro matches `id` and visible text as a **full-match regex** (escape `(`, `)`, `+`). On Android the WebView's accessibility tree joins the texts of one line or one button into a single node, so a value that shares a line with other text needs a pattern such as `"(.* )?145( .*)?"`, or an `id`.
