@@ -45,5 +45,7 @@ fi
 SECOND=$(failed maestro-report-retry.xml)
 echo "::error::Flows failed twice: $SECOND"
 echo "**Failed twice:** $SECOND. Screenshots are in the maestro-results artifact." >> "$SUMMARY"
+# Agents read job logs but cannot download artifacts, so the failure screenshots go into the log too.
+find maestro-debug -name "*.png" | head -10 | while read -r f; do echo "FAILSHOT $f"; base64 -w0 "$f"; echo; done
 adb logcat -d | grep -E "Capacitor/Console" | grep -iE "error|uncaught|warn" | tail -60
 exit 1
