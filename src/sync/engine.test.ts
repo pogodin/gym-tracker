@@ -1,9 +1,15 @@
 // Two simulated devices syncing through the real Worker code with an in-memory D1 (AC-2).
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { app } from '../../worker/src/index';
 import { fakeD1 } from '../../worker/test/fakeD1';
 import type { Env } from '../../worker/src/env';
 import { testContext } from '../data/testing/testContext';
+import { openTestDb } from '../data/testing/openTestDb';
+import { createContext } from '../data/context';
+import { migrate } from '../data/migrate';
+import { migrations } from '../data/migrations';
+import { sql as legacySql } from '../data/migrations/001_legacy';
 import { syncOnce, type Transport } from './engine';
 import { createTemplate, getTemplate, listTemplates, saveTemplate } from '../data/repos/templates';
 import { addSet, finishWorkout, startWorkout, updateSet } from '../data/repos/workouts';
@@ -39,6 +45,38 @@ describe('sync between two devices (AC-2)', () => {
     expect((await listTemplates(b)).map((t) => t.name)).toEqual(['Push Day']);
     expect((await getSettings(b)).unit).toBe('kg');
     expect((await currentLayout(b))?.config).toEqual({ custom: true });
+  });
+
+  it('history converted from the old app is uploaded, also from a phone that already has v2', async () => {
+    const send = (await server())('alice');
+    const { db } = await openTestDb();
+    await db.exec(legacySql + readFileSync(new URL('../data/fixtures/v1.sql', import.meta.url), 'utf8'));
+    await migrate(db, migrations.filter((m) => m.version <= 2));
+    await migrate(db);
+    await syncOnce(await createContext(db), send);
+
+    const b = await testContext();
+    await syncOnce(b, send);
+    for (const t of ['exercise', 'template_version', 'workout', 'workout_set']) {
+      const count = async (from: typeof db) => (await from.all<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`))[0].n;
+      expect(await count(db), t).toBeGreaterThan(0);
+      expect(await count(b.db), t).toBe(await count(db));
+    }
+  });
+
+  it('a history of more than 500 rows goes up in several batches, and says when more is waiting', async () => {
+    const send = (await server())('alice');
+    const a = await testContext();
+    const w = await startWorkout(a, await createTemplate(a, 'Push Day', [{ name: 'Bench Press' }]));
+    for (let i = 0; i < 520; i++) await addSet(a, w.exercises[0].id, 1000 + i);
+    expect((await syncOnce(a, send)).more).toBe(true);
+    while ((await syncOnce(a, send)).more);
+    const b = await testContext();
+    await syncOnce(b, send);
+    const [{ n }] = await b.db.all<{ n: number }>('SELECT COUNT(*) AS n FROM workout_set');
+    const [{ n: mine }] = await a.db.all<{ n: number }>('SELECT COUNT(*) AS n FROM workout_set');
+    expect(n).toBe(mine);
+    expect(n).toBeGreaterThanOrEqual(520);
   });
 
   it('edits and trash flow both ways; offline versions from both devices are kept', async () => {
@@ -92,7 +130,7 @@ describe('sync between two devices (AC-2)', () => {
       await syncOnce(a, send);
       await syncOnce(b, send);
     }
-    expect([await syncOnce(a, send), await syncOnce(b, send)]).toEqual([{ pushed: 0, pulled: 0 }, { pushed: 0, pulled: 0 }]);
+    expect([await syncOnce(a, send), await syncOnce(b, send)]).toEqual([{ pushed: 0, pulled: 0, more: false }, { pushed: 0, pulled: 0, more: false }]);
     const survivors: string[] = [];
     for (const ctx of [a, b]) {
       // One live exercise; the other copy stays as a merged (soft-deleted) row.

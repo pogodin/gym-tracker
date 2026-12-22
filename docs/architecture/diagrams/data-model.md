@@ -5,7 +5,7 @@ Explanations (conventions, versioning, sync protocol): [data-model.md](../data-m
 
 ## On the phone (SQLite, the source of truth)
 
-Source: `src/data/migrations/002_v2.ts`. Solid line: required link. Dotted line: optional link.
+Source: `src/data/migrations/002_v2.ts`, `src/data/migrations/003_enqueue_all.ts`. Solid line: required link. Dotted line: optional link.
 
 ```mermaid
 erDiagram

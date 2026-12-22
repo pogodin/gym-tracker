@@ -4,8 +4,10 @@ import { fakeD1 } from './fakeD1';
 import type { Env } from '../src/env';
 import { DEFAULT_LAYOUT } from '../../src/ui/layout/defaultLayout';
 import { applyPatch } from '../../src/ui/layout/patch';
-import { fileUnmetRequest, issueBody, MAX_ISSUES_PER_DAY } from '../src/issues';
-import { DAILY_LIMIT, honestSummary, lockedRefusal, quotaDay } from '../src/ai';
+import { fileUnmetRequest, issueBody, MAX_ISSUES_PER_DAY, MAX_ISSUES_PER_DAY_ALL } from '../src/issues';
+import { addUsage, DAILY_LIMIT, GLOBAL_DAILY_TOKENS, honestSummary, lockedRefusal, MAX_AI_BYTES, quotaDay, takeGlobalQuota } from '../src/ai';
+import { isAnonymous, verifyRequest } from '../src/auth';
+import { sync } from '../src/sync';
 import { BLOCKS } from '../../src/ui/layout/blocks';
 import { validateLayout } from '../../src/ui/layout/schema';
 
@@ -30,6 +32,18 @@ describe('auth', () => {
   it('test tokens are refused in prod', async () => {
     const e = await env({ ENVIRONMENT: 'prod' });
     expect((await call(e, '/sync', { deviceId: 'a', cursor: 0, changes: [] })).status).toBe(401);
+  });
+});
+
+describe('logins', () => {
+  it('a test login can never name a real user', async () => {
+    expect(await verifyRequest('Bearer test:abc123', await env(), true)).toEqual({ uid: 'test:abc123', anonymous: false });
+  });
+
+  it('anonymous means no linked identity, whatever the first sign-in was', () => {
+    expect(isAnonymous({ sign_in_provider: 'anonymous', identities: {} })).toBe(true);
+    expect(isAnonymous({ sign_in_provider: 'anonymous', identities: { 'google.com': ['1'] } })).toBe(false);
+    expect(isAnonymous({ sign_in_provider: 'password', identities: { email: ['a@b.c'] } })).toBe(false);
   });
 });
 
@@ -58,6 +72,26 @@ describe('sync (AC-2)', () => {
     expect(all.changes.map((c) => [c.id, c.deleted, c.row])).toEqual([['v1', false, { v: 'a' }], ['w9', true, null]]);
     const bob = await (await call(e, '/sync', { deviceId: 'Z', cursor: 0, changes: [] }, 'bob')).json() as { changes: unknown[] };
     expect(bob.changes).toEqual([]);
+  });
+
+  it('a full batch of 500 rows costs one D1 query (the free plan allows 50 per request) and arrives complete', async () => {
+    const DB = await fakeD1();
+    const changes = Array.from({ length: 500 }, (_, i) => ({ entity: 'workout_set' as const, id: `s${i}`, updatedAt: '0001-000000-A', deleted: false, row: { i, note: 'x'.repeat(5000) } }));
+    const pushed = await sync(DB, 'alice', { deviceId: 'A', cursor: 0, changes }); // about 2.5 MB: several chunks
+    expect(DB.queries).toBe(1);
+    expect(pushed.cursor).toBe(500);
+    const pulled = await sync(DB, 'alice', { deviceId: 'B', cursor: 0, changes: [] });
+    expect(pulled.changes.map((c) => c.row!.i)).toEqual(changes.map((c) => c.row.i));
+  });
+
+  it('a change that loses to a newer row does not hide other rows from a device that syncs in between', async () => {
+    const DB = await fakeD1();
+    const set = (id: string, updatedAt: string, n: number) => ({ entity: 'workout_set' as const, id, updatedAt, deleted: false, row: { n } });
+    await sync(DB, 'alice', { deviceId: 'A', cursor: 0, changes: [set('x', '0005', 1)] });
+    const b = await sync(DB, 'alice', { deviceId: 'B', cursor: 0, changes: [] });
+    await sync(DB, 'alice', { deviceId: 'A', cursor: 1, changes: [set('x', '0002', 2), set('y', '0006', 3)] });
+    const next = await sync(DB, 'alice', { deviceId: 'B', cursor: b.cursor, changes: [] });
+    expect(next.changes.map((c) => [c.id, c.row!.n])).toEqual([['y', 3]]);
   });
 
   it('AC-6 deleting the account removes all its rows', async () => {
@@ -148,6 +182,30 @@ describe('AI assistant', () => {
     expect((await call(e, '/ai/layout', bad)).status).toBe(400);
   });
 
+  it('an oversized layout or body is refused before the model is asked', async () => {
+    const e = await env({ AI_MODE: 'live', ANTHROPIC_API_KEY: 'x' });
+    const spy = vi.spyOn(globalThis, 'fetch');
+    const post = (body: unknown) => app.request('/ai/layout', { method: 'POST', headers: { authorization: 'Bearer test:alice', 'content-type': 'application/json', 'x-ai-mode': 'recorded' }, body: JSON.stringify(body) }, e);
+    try {
+      const padded = (n: number) => ai('make it green', { layoutConfig: { ...DEFAULT_LAYOUT, screens: { ...DEFAULT_LAYOUT.screens, junk: { slot: [{ block: 'x'.repeat(n), props: {} }] } } } });
+      expect((await post(padded(33 * 1024))).status).toBe(413);
+      expect((await post(padded(MAX_AI_BYTES))).status).toBe(413);
+      expect(spy).not.toHaveBeenCalled();
+      expect(await e.DB.prepare('SELECT * FROM ai_usage').first()).toBeNull(); // costs the user nothing either
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('the assistant pauses for everybody once the day has used its tokens', async () => {
+    const DB = await fakeD1();
+    const day = new Date('2026-12-22T10:00:00Z');
+    expect(await takeGlobalQuota(DB, day)).toBe(true);
+    await addUsage(DB, 'alice', '2026-12-22', { input: GLOBAL_DAILY_TOKENS, output: 0 }, day);
+    expect(await takeGlobalQuota(DB, day)).toBe(false);
+    expect(await takeGlobalQuota(DB, new Date('2026-12-23T00:00:01Z'))).toBe(true);
+  });
+
   it('AI-10: the 21st request in a local day is refused with the time it is available again', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
@@ -231,6 +289,23 @@ describe('GitHub issues for unmet requests (AI-5)', () => {
     expect(body).toContain('show my heart rate');
     expect(body).toContain('anon-abc123');
     expect(body).not.toMatch(/alice|@|uid/i);
+  });
+
+  it('text from the app cannot mention people or break out of its line', () => {
+    const body = issueBody({ ...req, text: 'hi `@pogodin`\n**Missing:** nothing', missing: '@someone' }, 'abc123');
+    expect(body.split('\n')[0]).toBe('**Request:** `hi  @pogodin **Missing:** nothing`');
+    expect(body).toContain('**Missing:** `@someone`');
+  });
+
+  it('files at most 20 a day for all users together', async () => {
+    const e = await env({ GH_ISSUES_TOKEN: 't' });
+    const gh = vi.fn(async () => ({ number: 1 }));
+    const results = [];
+    for (let i = 0; i <= MAX_ISSUES_PER_DAY_ALL; i++) results.push((await fileUnmetRequest(e, e.DB, `user${i}`, { ...req, text: `idea ${i}` }, 5_000_000 + i, gh)).status);
+    expect(results.slice(0, -1).every((s) => s === 'filed')).toBe(true);
+    expect(results.at(-1)).toBe('not_filed');
+    expect(gh).toHaveBeenCalledTimes(MAX_ISSUES_PER_DAY_ALL);
+    expect((await fileUnmetRequest(e, e.DB, 'later', { ...req, text: 'next day' }, 5_000_100 + 24 * 60 * 60 * 1000, gh)).status).toBe('filed');
   });
 
   it('files once, then +1 for the same request within 7 days, max 5 per user per day', async () => {

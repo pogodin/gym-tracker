@@ -41,7 +41,7 @@ The renderer fills each screen's slots from the config, falling back to defaults
 ## Assistant request flow
 
 1. User types text on any screen. App sends `{text, screen, layoutConfig, catalogVersion, appVersion, tzOffsetMin}` to `POST /ai/layout` with the ID token. **No workout data is sent** (AI-7).
-2. Worker checks the quota in D1: `ai_usage(user_id, day, count)`, day = the user's local date, worked out by the Worker from its own clock and the phone's time zone (the phone's date is never trusted, so changing it gives no extra requests), limit **20** (AI-10). Over the limit: returns `retryAt` (next local midnight); app says when it's available.
+2. Worker checks the quota in D1: `ai_usage(user_id, day, count)`, day = the user's local date, worked out by the Worker from its own clock and the phone's time zone (the phone's date is never trusted, so changing it gives no extra requests), limit **20** (AI-10). A layout over 32 KB is refused (413) before anything is counted, because it goes into the prompt. All users together share 1000 requests and 4 million tokens per UTC day; past either, the assistant answers "not available" (503). Over the limit: returns `retryAt` (next local midnight); app says when it's available.
 3. Worker calls Claude with the block catalog (cached prompt) and a tool with two outputs: `apply({ops, summary})` or `cannot({partialOps?, missing, summary})`. `ops` are JSON Patch operations on the layout config.
 4. Worker **validates**: patch applies, result passes every block schema, no locked block removed or hidden, size limit. Invalid → one retry with the error, then answered as `cannot`.
 5. App applies ops as a new `layout_version` (source `ai`) and shows the result immediately (AI-2). **Undo** = new version equal to the previous one; **Reset** = new version equal to the default (AI-8). Nothing is ever overwritten.
@@ -51,7 +51,7 @@ The renderer fills each screen's slots from the config, falling back to defaults
 ## Unmet requests → GitHub issues (AI-5, AI-6)
 
 - Worker stores `ai_request(id, user_id, text, screen, status, issue_number, fulfilled_in_version)` in D1 and files an issue in `pogodin/gym-tracker` with label `ai-request`: the user's words, screen, catalog version, anonymous id (hash of uid). No names, emails or workout data.
-- **Dedupe**: same normalized text + screen within 7 days adds a "+1 (anon id)" comment instead of a new issue. Max 5 issues per user per day.
+- **Dedupe**: same normalized text + screen within 7 days adds a "+1 (anon id)" comment instead of a new issue. Max 5 issues or comments per user per day, and 20 for all users together, because the repository is public and logins are free to create. Text that comes from the app is written as inline code, so it cannot @mention anyone or add links.
 - Factory picks up `ai-request` issues; a new block goes through the normal gates. The release PR lists the issues it closes; the Worker marks those requests `fulfilled_in_version = X`.
 - On start, an app with version ≥ X asks `GET /ai/pending`, re-runs each pending request against the new catalog (not counted against the daily limit), applies it as a layout version with source `app_update`, and tells the user (AI-6). Only that user's config changes.
 

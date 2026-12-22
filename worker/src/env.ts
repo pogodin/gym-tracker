@@ -13,4 +13,4 @@ export interface Env {
   ENVIRONMENT?: string;
 }
 
-export interface Vars { uid: string }
+export interface Vars { uid: string; anonymous: boolean }

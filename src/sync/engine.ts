@@ -14,6 +14,8 @@ const HAS_UPDATED_AT = new Set<SyncedEntity>(['exercise', 'template', 'workout',
 /** Append-only tables numbered per scope (column, or null for one global scope); see renumberVersions. */
 const VERSION_SCOPE: Partial<Record<SyncedEntity, string | null>> = { template_version: 'template_id', workout_version: 'workout_id', layout_version: null };
 const BATCH = 500;
+/** A push also stops at about this size, so a long history never makes one oversized request. */
+const BATCH_CHARS = 2_000_000;
 
 const keyOf = (e: SyncedEntity) => KEY[e] ?? 'id';
 
@@ -22,19 +24,25 @@ async function getCursor(ctx: DataContext): Promise<number> {
   return row ? Number(row.value) : 0;
 }
 
-/** One push + pull round. Returns how many local and remote changes moved. */
-export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pushed: number; pulled: number }> {
+/** One push + pull round. Returns how many local and remote changes moved, and whether more local changes wait. */
+export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pushed: number; pulled: number; more: boolean }> {
   const outbox = await ctx.db.all<{ seq: number; entity: SyncedEntity; row_id: string }>(
     'SELECT seq, entity, row_id FROM sync_outbox ORDER BY seq LIMIT ?', [BATCH]);
   const seen = new Set<string>();
   const changes: Change[] = [];
+  let lastSeq = 0;
+  let size = 0;
   for (const o of outbox) {
+    if (size > BATCH_CHARS) break;
+    lastSeq = o.seq;
     const k = `${o.entity}:${o.row_id}`;
     if (seen.has(k)) continue;
     seen.add(k);
     const [row] = await ctx.db.all<Record<string, unknown>>(`SELECT * FROM ${o.entity} WHERE ${keyOf(o.entity)} = ?`, [o.row_id]);
     const updatedAt = row ? String(row.updated_at ?? `${String(row.created_at).padStart(13, '0')}-000000-${ctx.deviceId}`) : ctx.hlc.now();
-    changes.push({ entity: o.entity, id: o.row_id, updatedAt, deleted: !row, row: row ?? null });
+    const change = { entity: o.entity, id: o.row_id, updatedAt, deleted: !row, row: row ?? null };
+    changes.push(change);
+    size += JSON.stringify(change).length;
   }
 
   let cursor = await getCursor(ctx);
@@ -48,6 +56,7 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
     if (!res.more) break;
   }
 
+  const more = outbox.length === BATCH || lastSeq < (outbox[outbox.length - 1]?.seq ?? 0);
   await ctx.db.transaction(async (tx) => {
     await tx.exec('PRAGMA defer_foreign_keys = ON');
     const sorted = [...pulled].sort((a, b) => ORDER.indexOf(a.entity) - ORDER.indexOf(b.entity));
@@ -63,10 +72,10 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
       scopes.set(`${c.entity}:${scope}`, { entity: c.entity, scope });
     }
     for (const { entity, scope } of scopes.values()) await renumberVersions(tx, entity, scope);
-    if (outbox.length) await tx.run('DELETE FROM sync_outbox WHERE seq <= ?', [outbox[outbox.length - 1].seq]);
+    if (outbox.length) await tx.run('DELETE FROM sync_outbox WHERE seq <= ?', [lastSeq]);
     await tx.run("INSERT INTO sync_state (key, value) VALUES ('cursor', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [String(cursor)]);
   });
-  return { pushed: changes.length, pulled: pulled.length };
+  return { pushed: changes.length, pulled: pulled.length, more };
 }
 
 /**

@@ -3,12 +3,13 @@ const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/
 
 export const apiConfigured = () => BASE !== '';
 
-type TokenProvider = () => Promise<string | null>;
+type TokenProvider = (fresh?: boolean) => Promise<string | null>;
 let tokenProvider: TokenProvider = async () => null;
 export function setTokenProvider(p: TokenProvider) { tokenProvider = p; }
 
-export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const token = await tokenProvider();
+/** `freshToken` asks Firebase for a new ID token instead of the cached one (valid up to an hour). */
+export async function apiFetch(path: string, init: RequestInit = {}, freshToken = false): Promise<Response> {
+  const token = await tokenProvider(freshToken);
   return fetch(`${BASE}${path}`, {
     ...init,
     headers: {
