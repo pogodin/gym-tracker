@@ -42,6 +42,7 @@ env:
   MAX_REVIEW_ROUNDS: '3'                  # after this many "changes" rounds, Sergey settles it
   # Paths that always need Sergey, whatever the AI says (regex on changed file paths).
   ALWAYS_ESCALATE: '^(\.github/|factory/review-policy\.md|factory/pipeline\.yaml|factory/gates\.md|spec/|src/ui/blocks/)'
+  ESCALATE_EXEMPT: '^\.github/dependabot\.yml$'    # Sergey: Dependabot config is the reviewer's call (gym-tracker#84, 2026-12-22)
   # Workflows to dispatch after a merge (merges made with GITHUB_TOKEN do not fire push events).
   # Format: "workflow-file:path-regex" separated by spaces.
   POST_MERGE_DISPATCH: 'android.yml:^(src/|android/|public/|index\.html|\.env\.production|package(-lock)?\.json|capacitor\.config\.ts) worker.yml:^(worker/|src/ui/layout/|\.github/workflows/worker\.yml)'
@@ -90,7 +91,7 @@ jobs:
         id: pre
         run: |
           files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
-          forced=$(grep -E "$ALWAYS_ESCALATE" <<<"$files" || true)
+          forced=$(grep -E "$ALWAYS_ESCALATE" <<<"$files" | grep -vE "$ESCALATE_EXEMPT" || true)
           # Dependabot bumps of action versions don't need Sergey (his decision, dim-forge#88):
           # all commits by Dependabot and only `uses:` versions change under .github/.
           if [ -n "$forced" ] && [ "$PR_AUTHOR" = "dependabot[bot]" ] && ! grep -vqE '^\.github/' <<<"$forced"; then
