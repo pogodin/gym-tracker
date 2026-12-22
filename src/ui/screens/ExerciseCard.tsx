@@ -11,7 +11,7 @@ import { useAction, useData } from '../../features/data';
 import { useRestRemaining, useRestTimer } from '../../features/restTimer';
 import { addSet, removeSet, removeWorkoutExercise, moveWorkoutExercise, setWarmups, updateSet, type SetPatch } from '../../data/repos/workouts';
 import { updateExercise } from '../../data/repos/exercises';
-import { NumberField } from '../kit/NumberField';
+import { NumberField, type FieldStart } from '../kit/NumberField';
 import { Icon } from '../kit/Icon';
 import { tid } from '../kit/tid';
 import { softButtonClass } from '../kit/blockStyle';
@@ -62,13 +62,20 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
   // check mark and the rest timer wait until the field is left, when the number is complete.
   const keep = (s: WorkoutSet, p: SetPatch) => void updateSet(data, s.id, p);
 
+  // A suggestion that was filled in (and so stored) and then emptied goes back to being a suggestion (WR-1).
+  const entered = (v: number | null, start: FieldStart): SetPatch => {
+    const undo = v === null && start.value === null && start.suggested !== null;
+    const n = undo ? start.suggested : v;
+    return { ...(timed ? { durationS: n } : { reps: n }), ...(undo ? { done: false } : {}) };
+  };
+
   // WR-10: reps (seconds for timed exercises) entered = set done. The rest starts at once, not after the
   // save, so that tapping Finish right after typing can't leave a timer running.
-  const enter = (s: WorkoutSet, p: { reps: number | null } | { durationS: number | null }, before: number | null) => {
-    if (options.startRest && !isPerformed(before) && isPerformed('reps' in p ? p.reps : p.durationS)) {
+  const enter = (s: WorkoutSet, v: number | null, start: FieldStart) => {
+    if (options.startRest && !isPerformed(start.value) && isPerformed(v)) {
       rest.start({ workoutExerciseId: we.id, exerciseId: we.exercise.id, exerciseName: we.exercise.name, seconds: we.exercise.restSeconds });
     }
-    void patch(s, p);
+    void patch(s, entered(v, start));
   };
 
   const addWarmups = async () => {
@@ -142,11 +149,11 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
               {timed ? (
                 <NumberField testId={`${id}-reps`} label="Seconds" value={s.done ? s.durationS : null} decimals={false}
                   placeholder={s.durationS ?? prev?.durationS ?? null}
-                  onDraft={(v) => keep(s, { durationS: v })} onCommit={(v, before) => enter(s, { durationS: v }, before)} />
+                  onDraft={(v, start) => keep(s, entered(v, start))} onCommit={(v, start) => enter(s, v, start)} />
               ) : (
                 <NumberField testId={`${id}-reps`} label="Reps" value={s.done ? s.reps : null} decimals={false}
                   placeholder={s.reps ?? prev?.reps ?? null}
-                  onDraft={(v) => keep(s, { reps: v })} onCommit={(v, before) => enter(s, { reps: v }, before)} />
+                  onDraft={(v, start) => keep(s, entered(v, start))} onCommit={(v, start) => enter(s, v, start)} />
               )}
               <div className="flex justify-center text-green-600">
                 {s.done && <span {...tid(`${id}-done`)} role="img" aria-label="Done"><Icon name="check" /></span>}

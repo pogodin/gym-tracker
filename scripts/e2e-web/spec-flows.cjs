@@ -149,6 +149,18 @@ const flows = {
     await id(page, 'start-workout').click(); await id(page, 'template-start-Push Day').click();
     await id(page, 'set-0-0-reps').click(); await reopen();
     await visible(page, 'set-0-0-reps', '12'); await visible(page, 'set-0-0-done');
+    // WR-1: a suggestion filled in by mistake and emptied is a suggestion again, also for a set skipped last time
+    // (its reps are known only from the set itself).
+    await page.evaluate(async () => {
+      const { db } = window.__ctx;
+      await db.run("UPDATE workout_set SET reps = 9 WHERE set_number = 2 AND workout_exercise_id IN (SELECT we.id FROM workout_exercise we JOIN workout w ON w.id = we.workout_id WHERE w.finished_at IS NULL)");
+    });
+    await reopen();
+    await id(page, 'set-0-1-reps').click(); await page.keyboard.press('Backspace'); await page.keyboard.press('Enter');
+    await reopen();
+    await absent(page, 'set-0-1-done');
+    const hint = await id(page, 'set-0-1-reps').getAttribute('placeholder');
+    if (hint !== '9') throw new Error(`suggestion after emptying: "${hint}", expected "9"`);
   },
   async 'workout-from-template'(page) {
     await setup(page, 'Push Day', 'Bench Press', 'Overhead Press');

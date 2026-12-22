@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { tid } from './tid';
 
+/** What the field showed when the user entered it: its value, and the grey suggestion. */
+export interface FieldStart { value: number | null; suggested: number | null }
+
 /**
  * Numeric input. WR-22: `onDraft` gets every value the moment it is in the field, so that the caller can
  * store it; the phone may close the app before the field is left. `onCommit` follows on blur/Enter.
@@ -9,10 +12,10 @@ import { tid } from './tid';
  */
 export function NumberField({ value, placeholder, onCommit, onDraft, testId, label, className = '', decimals = true, readOnly }: {
   value: number | null; placeholder?: number | null;
-  /** The user left the field after changing it. `before` is the value it had when they entered it. */
-  onCommit: (v: number | null, before: number | null) => void;
+  /** The user left the field after changing it. */
+  onCommit: (v: number | null, start: FieldStart) => void;
   /** Called on every keystroke, and when a tap fills in the placeholder. */
-  onDraft: (v: number | null) => void; testId?: string;
+  onDraft: (v: number | null, start: FieldStart) => void; testId?: string;
   label: string; className?: string; decimals?: boolean; readOnly?: boolean;
 }) {
   const [text, setText] = useState(value === null ? '' : String(value));
@@ -21,7 +24,7 @@ export function NumberField({ value, placeholder, onCommit, onDraft, testId, lab
   const selectPending = useRef(false);
   // `value` may already be the draft when the field is left (a sync re-reads the data), so whether
   // there is something to commit is remembered here.
-  const before = useRef<number | null>(null);
+  const start = useRef<FieldStart>({ value: null, suggested: null });
   const draft = useRef<{ value: number | null } | null>(null);
 
   useEffect(() => {
@@ -38,14 +41,14 @@ export function NumberField({ value, placeholder, onCommit, onDraft, testId, lab
     setText(raw);
     const next = parse(raw);
     draft.current = { value: next };
-    onDraft(next);
+    onDraft(next, start.current);
   };
 
   const commit = () => {
     focused.current = false;
     const changed = draft.current;
     draft.current = null;
-    if (changed) onCommit(changed.value, before.current);
+    if (changed) onCommit(changed.value, start.current);
     const shown = changed ? changed.value : value;
     setText(shown === null ? '' : String(shown));
   };
@@ -68,7 +71,7 @@ export function NumberField({ value, placeholder, onCommit, onDraft, testId, lab
       value={text}
       onFocus={(e) => {
         focused.current = true;
-        before.current = value;
+        start.current = { value, suggested: placeholder ?? null };
         // Select the whole value, so typing replaces it instead of being inserted at the tap point.
         // The tap that focused the field may move the caret afterwards, so select again on its
         // pointer-up and on the next frame, unless the user has already typed.

@@ -202,7 +202,8 @@ export async function addSet(ctx: DataContext, workoutExerciseId: string, explic
   });
 }
 
-export type SetPatch = Partial<Pick<WorkoutSet, 'weightG' | 'reps' | 'durationS'>>;
+/** `done: false` stores the reps (or seconds) as a suggestion, not as entered. */
+export type SetPatch = Partial<Pick<WorkoutSet, 'weightG' | 'reps' | 'durationS'>> & { done?: false };
 
 /** WR-10: entering reps (or seconds) marks the set done; emptying them clears the mark. */
 export async function updateSet(ctx: DataContext, setId: string, patch: SetPatch) {
@@ -212,7 +213,7 @@ export async function updateSet(ctx: DataContext, setId: string, patch: SetPatch
     if ('weightG' in patch) { cols.push('weight_g = ?'); params.push(patch.weightG ?? null); }
     if ('reps' in patch) { cols.push('reps = ?'); params.push(patch.reps ?? null); }
     if ('durationS' in patch) { cols.push('duration_s = ?'); params.push(patch.durationS ?? null); }
-    if ('reps' in patch || 'durationS' in patch) { cols.push('done = ?'); params.push(isPerformed(patch.reps ?? patch.durationS) ? 1 : 0); }
+    if ('reps' in patch || 'durationS' in patch) { cols.push('done = ?'); params.push(patch.done !== false && isPerformed(patch.reps ?? patch.durationS) ? 1 : 0); }
     if (!cols.length) return;
     await tx.run(`UPDATE workout_set SET ${cols.join(', ')}, updated_at = ?, device_id = ? WHERE id = ?`,
       [...params, ctx.hlc.now(), ctx.deviceId, setId]);
