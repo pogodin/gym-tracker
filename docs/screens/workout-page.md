@@ -3,11 +3,13 @@
 
 ## Overview
 
-The active workout: the user logs weight and reps for each set, marks sets done, rests between sets, and finishes or cancels. Started from Start (`/start`) with a template or empty. Only one workout can be active. When an exercise is added here, suggestions whose main muscle was trained in the last days carry a rest mark (TP-7).
+The active workout: the user logs weight and reps for each set, marks sets done, rests between sets, and finishes or cancels. Started from Start (`/start`) with a template or empty. Only one workout can be active.
 
 ## Route
 
 `/workout` (the active workout; no id in the URL). Code: `src/ui/screens/Workout.tsx`, `src/ui/screens/ExerciseCard.tsx`.
+
+The add-exercise sheet is `ExercisePicker.tsx`. Opened from here, suggestions whose main muscle was trained in the last days carry a rest mark (TP-7).
 
 ## Layout (default)
 
