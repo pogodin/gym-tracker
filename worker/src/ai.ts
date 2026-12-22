@@ -1,7 +1,7 @@
 // POST /ai/layout (adaptive-ui.md "Assistant request flow"): quota → model → validate → answer.
 import { z } from 'zod';
 import { applyPatch, type PatchOp } from '../../src/ui/layout/patch';
-import { layoutConfig, validateLayout } from '../../src/ui/layout/schema';
+import { layoutConfig, MAX_LAYOUT_BYTES, validateLayout } from '../../src/ui/layout/schema';
 import { BLOCKS, CATALOG_VERSION } from '../../src/ui/layout/blocks';
 import type { Env } from './env';
 import { RECORDED, normalize } from './recorded';
@@ -9,6 +9,13 @@ import { RECORDED, normalize } from './recorded';
 export const DAILY_LIMIT = 20;
 /** Spend guard for the whole Worker (all users), per UTC day. */
 export const GLOBAL_DAILY_LIMIT = 1000;
+/** The same guard in tokens: requests differ in size, and tokens are what is paid for. */
+export const GLOBAL_DAILY_TOKENS = 4_000_000;
+/** Largest /ai/layout body: a full-size layout plus the request text. */
+export const MAX_AI_BYTES = 2 * MAX_LAYOUT_BYTES;
+
+/** The layout goes into the prompt, so it obeys the size limit the assistant's own output has. */
+export const layoutTooLarge = (config: unknown) => new TextEncoder().encode(JSON.stringify(config)).length > MAX_LAYOUT_BYTES;
 
 export const aiRequest = z.object({
   text: z.string().trim().min(1).max(500),
@@ -59,8 +66,17 @@ export async function takeQuota(db: D1Database, uid: string, day: string): Promi
 export async function takeGlobalQuota(db: D1Database, now = new Date()): Promise<boolean> {
   const row = await db.prepare(
     `INSERT INTO ai_usage (user_id, day, count) VALUES ('*', ?, 1)
-     ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1 RETURNING count`).bind(now.toISOString().slice(0, 10)).first<{ count: number }>();
-  return (row?.count ?? 1) <= GLOBAL_DAILY_LIMIT;
+     ON CONFLICT (user_id, day) DO UPDATE SET count = count + 1 RETURNING count, input_tokens + output_tokens AS tokens`).bind(now.toISOString().slice(0, 10)).first<{ count: number; tokens: number }>();
+  return (row?.count ?? 1) <= GLOBAL_DAILY_LIMIT && (row?.tokens ?? 0) < GLOBAL_DAILY_TOKENS;
+}
+
+/** Books the tokens of one answered request on the user's day and on the day's total for everybody. */
+export async function addUsage(db: D1Database, uid: string, day: string, usage: { input: number; output: number }, now = new Date()) {
+  const add = db.prepare('UPDATE ai_usage SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ? WHERE user_id = ? AND day = ?');
+  await db.batch([
+    add.bind(usage.input, usage.output, uid, day),
+    add.bind(usage.input, usage.output, '*', now.toISOString().slice(0, 10)),
+  ]);
 }
 
 /** Next local midnight as an ISO time (when the assistant is available again). */

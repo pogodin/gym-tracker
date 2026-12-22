@@ -74,7 +74,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 ## 4. Data safety (fixes from the code review)
 
 - **No cascade deletes of history.** Deleting a template or workout sets `deleted_at` (trash). Workouts keep `template_name` copied in, so history shows the name even if the template is gone (TP-4).
-- **Migrations**: numbered SQL files, `PRAGMA user_version`, each in a transaction, DB file copied to a backup before migrating. CI opens a fixture DB from every past version and migrates it forward.
+- **Migrations**: numbered SQL files, `PRAGMA user_version`, each in a transaction. A copy of the DB file before migrating is planned, not built. CI opens a fixture DB from every past version and migrates it forward.
 - **Transactions**: every multi-row write (finish workout, save template version, restore, import) goes through one `withTransaction()` helper; partial writes roll back.
 - **Versioning**: templates and finished workouts get immutable snapshots on each save (TP-3, HI-3). Restore = new version. Details in [data-model.md](data-model.md).
 - **AI can't touch data**: the assistant's only write path is the layout config (AI-7).
@@ -83,7 +83,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 ## 5. Sign-in and sync (AC-1, AC-2)
 
 - On first launch the app signs in **anonymously** with Firebase, so every install has a user id (needed for the AI quota) with no sign-up screen. Signing in with Apple, Google or email links that anonymous account, keeping the same id; sync is on only for linked accounts.
-- The app sends the Firebase ID token to the Worker as `Authorization: Bearer`. The Worker verifies it (Google public keys, `jose`), user id = Firebase `uid`.
+- The app sends the Firebase ID token to the Worker as `Authorization: Bearer`. The Worker verifies it (Google public keys, `jose`), user id = Firebase `uid`. `/sync` is refused for anonymous logins, which are free to create. Test logins (dev only) keep a `test:` prefix in their id, so they can never reach a real user's rows.
 - Every synced row has a UUID, `updated_at` (hybrid logical clock) and `deleted_at`. Local writes also append to an **outbox**.
 - `/sync` push: outbox rows → D1 (stored per user as JSON, keyed by entity + id), each gets a server sequence number. Pull: rows with sequence > the device's cursor.
 - **Conflicts**: last writer wins per row by clock. Version snapshots are append-only, so an older edit is never lost, only superseded and still visible in version history.
@@ -93,7 +93,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 <!-- spec: covers=worker/src/ai.ts,worker/src/issues.ts,src/features/assistant.ts -->
 ## 6. AI assistant (AI-1..AI-10)
 
-Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user's text, the screen, the current layout config and the block catalog to the Worker. The Worker checks the **daily limit (20 per user per day)**, asks Claude for either a list of layout operations or "not possible" (the day for the limit comes from the Worker's clock, not the phone's), **validates** the operations against the block schemas and locked core blocks, and returns them. The app applies them as a new layout version (undo = previous version). Requests that can't be done become **GitHub issues** labeled `ai-request` (anonymous id, no personal data, deduplicated). When a later app version ships the missing block, the app re-runs that user's stored request and applies it for them only.
+Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user's text, the screen, the current layout config and the block catalog to the Worker. The Worker checks the **daily limit (20 per user per day)**, asks Claude for either a list of layout operations or "not possible" (the day for the limit comes from the Worker's clock, not the phone's), **validates** the operations against the block schemas and locked core blocks, and returns them. The app applies them as a new layout version (undo = previous version). Requests that can't be done become **GitHub issues** labeled `ai-request` (anonymous id, no personal data, deduplicated, at most 20 a day for all users together). When a later app version ships the missing block, the app re-runs that user's stored request and applies it for them only.
 
 <!-- spec: covers=.github/workflows/ci.yml,.github/workflows/spec-sync.yml,scripts/spec-trace.mjs,scripts/spec-sync.mjs -->
 ## 7. Testing and checks

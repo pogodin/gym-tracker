@@ -357,6 +357,38 @@ describe('export / import (AC-5)', () => {
     expect((await listTemplates(b)).map((t) => t.exercises.length)).toEqual([2]);
   });
 
+  it('importing over existing data keeps what the file does not have', async () => {
+    const { exportAll, importAll } = await import('./exportImport');
+    const a = await testContext();
+    const w = await startWorkout(a, await pushDay(a));
+    await addSet(a, w.exercises[0].id, 60000);
+    const file = JSON.stringify(await exportAll(a));
+    a.advance(1000);
+    await addSet(a, w.exercises[0].id, 70000); // logged after the export
+    await a.db.run('DELETE FROM sync_outbox');
+    await importAll(a, file);
+    const weights = (await loadWorkout(a.db, w.id)).exercises[0].sets.map((s) => s.weightG);
+    expect(weights).toContain(60000);
+    expect(weights).toContain(70000);
+    const queued = await a.db.all<{ entity: string }>('SELECT DISTINCT entity FROM sync_outbox');
+    expect(queued.map((q) => q.entity)).toContain('workout_set');
+  });
+
+  it('importing on a phone that already has the same exercises reuses them', async () => {
+    const { exportAll, importAll } = await import('./exportImport');
+    const a = await testContext();
+    await logOneWorkout(a, await pushDay(a));
+    const b = await testContext();
+    await logOneWorkout(b, await pushDay(b));
+    await importAll(b, JSON.stringify(await exportAll(a)));
+    const names = (await b.db.all<{ name: string }>('SELECT name FROM exercise WHERE deleted_at IS NULL')).map((e) => e.name.toLowerCase());
+    expect(new Set(names).size).toBe(names.length);
+    expect(await listJournal(b)).toHaveLength(2);
+    expect(await b.db.all('PRAGMA foreign_key_check')).toEqual([]);
+    const versions = await b.db.all<{ version_no: number }>('SELECT version_no FROM template_version');
+    expect(versions.every((v) => v.version_no > 0)).toBe(true);
+  });
+
   it('imports the pre-spec app export (weights in lb)', async () => {
     const ctx = await testContext();
     const { importAll } = await import('./exportImport');
