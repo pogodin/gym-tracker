@@ -66,11 +66,12 @@ app.post('/ai/layout', async (c) => {
     return c.json({ kind: 'cannot', partialOps: [], summary: answer.summary });
   }
   if (answer.kind === 'cannot') {
-    // Acceptance runs against a real deployment (recorded header, live Worker) must not file real issues.
-    const issueEnv = recorded && c.env.AI_MODE !== 'recorded' ? { ...c.env, GH_ISSUES_TOKEN: undefined } : c.env;
-    const filed = await fileUnmetRequest(issueEnv, c.env.DB, uid, {
+    // Acceptance runs against a real deployment (recorded header, live Worker) must not file real issues,
+    // yet they check the answer a user gets when filing works: GitHub is played by a stand-in.
+    const pretend = recorded && c.env.AI_MODE !== 'recorded';
+    const filed = await fileUnmetRequest(pretend ? { ...c.env, GH_ISSUES_TOKEN: 'pretend' } : c.env, c.env.DB, uid, {
       text: req.text, screen: req.screen, missing: answer.missing, catalogVersion: req.catalogVersion, appVersion: req.appVersion,
-    });
+    }, Date.now(), pretend ? async () => ({}) : undefined);
     const sent = filed.status !== 'not_filed';
     return c.json({ kind: 'cannot', partialOps: answer.partialOps ?? [], summary: honestSummary(answer.summary, sent), requestId: filed.id, sent });
   }

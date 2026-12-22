@@ -130,14 +130,16 @@ describe('AI assistant', () => {
     }
   });
 
-  it('recorded acceptance runs against a live deployment never file real issues', async () => {
+  it('recorded acceptance runs against a live deployment get the "sent" answer but never file real issues', async () => {
     const e = await env({ AI_MODE: 'live', GH_ISSUES_TOKEN: 'x' });
     const spy = vi.spyOn(globalThis, 'fetch');
     try {
       const res = await app.request('/ai/layout', { method: 'POST', headers: { authorization: 'Bearer test:alice', 'content-type': 'application/json', 'x-ai-mode': 'recorded' }, body: JSON.stringify(ai('show my heart rate during the workout')) }, e);
-      expect((await res.json() as { kind: string }).kind).toBe('cannot');
+      const answer = await res.json() as { kind: string; summary: string };
+      expect(answer.kind).toBe('cannot');
+      expect(answer.summary).toMatch(/sent.*developer/); // what spec/scenarios/flows/ai-unmet-request.yaml looks for
       expect(spy).not.toHaveBeenCalled();
-      expect((await e.DB.prepare('SELECT status FROM ai_request').first<{ status: string }>())?.status).toBe('not_filed');
+      expect((await e.DB.prepare('SELECT issue_number FROM ai_request').first<{ issue_number: number | null }>())?.issue_number).toBeNull();
     } finally {
       spy.mockRestore();
     }

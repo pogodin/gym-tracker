@@ -47,8 +47,9 @@ export async function fileUnmetRequest(env: Env, db: D1Database, uid: string, r:
   const anon = await anonId(uid);
   const norm = normalize(r.text);
   const id = crypto.randomUUID();
+  // Only what really reached GitHub counts (it has an issue number); acceptance runs do not use up the caps.
   const dayStart = now - 24 * 60 * 60 * 1000;
-  const [{ mine, all }] = (await db.prepare("SELECT COALESCE(SUM(user_id = ?), 0) AS mine, COUNT(*) AS \"all\" FROM ai_request WHERE created_at > ? AND status IN ('filed','duplicate')")
+  const [{ mine, all }] = (await db.prepare("SELECT COALESCE(SUM(user_id = ?), 0) AS mine, COUNT(*) AS \"all\" FROM ai_request WHERE created_at > ? AND issue_number IS NOT NULL")
     .bind(uid, dayStart).all<{ mine: number; all: number }>()).results;
   const dup = await db.prepare("SELECT issue_number FROM ai_request WHERE norm_text = ? AND screen = ? AND created_at > ? AND issue_number IS NOT NULL ORDER BY created_at DESC LIMIT 1")
     .bind(norm, r.screen, now - WEEK_MS).first<{ issue_number: number }>();
