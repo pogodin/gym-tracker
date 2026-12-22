@@ -98,8 +98,8 @@ const flows = {
     for (const set of [0, 1]) {
       await id(page, 'add-set-0').click();
       await id(page, `set-0-${set}-weight`).fill('95');
-      await id(page, `set-0-${set}-reps`).fill('8');
-      await id(page, `set-0-${set}-done`).click();
+      await id(page, `set-0-${set}-reps`).fill('8'); // entering the reps marks the set done (WR-10)
+      await page.keyboard.press('Enter');
     }
     const asked = page.waitForResponse((r) => r.url().endsWith('/exercises/muscles') && r.request().method() === 'POST');
     await id(page, 'finish-workout').click();
