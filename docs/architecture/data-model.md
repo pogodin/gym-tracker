@@ -83,6 +83,14 @@ Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
 - **Edit finished workout** (HI-3): in one transaction, snapshot the current workout (exercises + sets as JSON) into `workout_version`, apply the edit, `edit_count + 1`. Restore = snapshot current, then write the old snapshot back.
 - **Trash** (HI-4, HI-5, TP-4, WR-19): set `deleted_at` (+ `trash_reason`). Trash screen = rows with `deleted_at` set. Restore clears it. "Delete forever" and the 30-day purge hard-delete the row and its versions, the only hard delete in the app. Queries for history/progress always filter `deleted_at IS NULL`.
 
+<!-- spec: covers=src/data/repos/exportImport.ts,src/data/versions.ts -->
+## Export and import (AC-5)
+
+- Import **merges**. A row with the same id takes the file's content and counts as edited now, so it also wins on other devices. Rows the file does not have stay, including sets logged after the export.
+- A stored version never changes; versions new to this phone are added and each scope is renumbered by date.
+- An exercise with the same name as one already on the phone reuses that one.
+- All or nothing: a file that does not fit the schema changes nothing.
+
 <!-- spec: covers=src/data/migrate.ts -->
 ## Migrations
 
