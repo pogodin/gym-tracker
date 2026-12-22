@@ -16,10 +16,15 @@ sequenceDiagram
   participant D as D1
   A->>DB: write row + add to sync_outbox (one transaction)
   Note over S: later, in the background
+  opt first sync after an app update changed the tables
+    S->>W: cursor 0, full, no changes
+    W-->>S: every row, own rows too
+    S->>DB: fill the new columns
+  end
   S->>DB: read outbox (up to 500 rows, one entry per row;<br/>repeats until it is empty)
   S->>W: deviceId, cursor, changes + ID token
   W->>W: verify token → user id<br/>(anonymous login → 403)
-  W->>D: one batch = one transaction:<br/>store changes that are newer by clock (last writer wins),<br/>version snapshots are never overwritten,<br/>then read rows with seq > cursor from other devices
+  W->>D: one batch = one transaction:<br/>store changes that are newer by clock (last writer wins),<br/>keeping stored fields the app did not send,<br/>version snapshots are never overwritten,<br/>then read rows with seq > cursor from other devices<br/>(from every device when cursor is 0)
   W-->>S: changes, new cursor, more?
   opt more pages
     S->>W: cursor only
@@ -33,9 +38,10 @@ Conflict rules applied on the phone when a pulled row arrives:
 - A row the phone changed later than the pulled one is kept (compared by hybrid logical clock).
 - Version snapshots (template, workout, layout) are append-only, so nothing is lost. Their numbers are display order only: after a sync each device numbers them 1..n by creation time, so every device shows the same numbers and the newest is the highest.
 - Two devices created an exercise with the same name offline: the one with the smaller id survives on every device, whichever syncs first. The other is kept as a merged (soft-deleted) row, and workouts and template versions that used it are re-pointed to the survivor.
+- A table this app version does not have is skipped.
 - A pulled row is written with an upsert, never "delete and insert": deleting a workout row would cascade to its exercises and sets.
 
-These rules are checked by a randomized test (`src/sync/convergence.test.ts`): 100 seeded runs of random offline edits and syncs on two devices must leave both, and a newly signed-in third device, with identical data.
+These rules are checked by a randomized test (`src/sync/convergence.test.ts`): 100 seeded runs of random offline edits and syncs on two devices must leave both, and a newly signed-in third device, with identical data. Phones on different app versions are covered by `src/sync/versions.test.ts`.
 
 <!-- spec: covers=src/features/assistant.ts,worker/src/ai.ts,worker/src/issues.ts -->
 ## 2. An assistant request

@@ -51,7 +51,8 @@ jobs:
       github.event.action != 'labeled' &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.pull_request.user.login == 'pogodin' || github.event.pull_request.user.login == 'dependabot[bot]')
+      (github.event.pull_request.user.login == 'pogodin' || github.event.pull_request.user.login == 'dependabot[bot]') &&
+      vars.FACTORY_AGENTS != 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -59,6 +60,7 @@ jobs:
       REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_AUTHOR: ${{ github.event.pull_request.user.login }}
     steps:
       - name: Mark review pending
         run: |
@@ -84,6 +86,15 @@ jobs:
         run: |
           files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
           forced=$(grep -E "$ALWAYS_ESCALATE" <<<"$files" || true)
+          # Dependabot bumps of action versions don't need Sergey (his decision, dim-forge#88):
+          # all commits by Dependabot and only `uses:` versions change under .github/.
+          if [ -n "$forced" ] && [ "$PR_AUTHOR" = "dependabot[bot]" ] && ! grep -vqE '^\.github/' <<<"$forced"; then
+            others=$(gh api "repos/$REPO/pulls/$PR/commits?per_page=100" --jq '[.[]|select(.author.login != "dependabot[bot]")]|length')
+            if [ "$others" = 0 ] && gh api "repos/$REPO/pulls/$PR/files?per_page=100" \
+                 --jq '[.[]|select(.filename|startswith(".github/"))]' | python3 .github/ai-review/uses-only.py; then
+              forced=""
+            fi
+          fi
           gate=$(gh api repos/$REPO/issues/$PR/labels --jq '[.[].name|select(startswith("gate:"))]|join(",")')
           reason=""
           [ -n "$forced" ] && reason="Protected files changed: $(echo $forced | tr '\n' ' ')"
@@ -101,6 +112,7 @@ jobs:
           # Use the workflow token for GitHub; without it the action tries an OIDC exchange for the
           # Claude GitHub App, which fails with "Invalid OIDC token" here.
           github_token: ${{ github.token }}
+          allowed_bots: 'dependabot[bot]'   # otherwise the action refuses Dependabot PRs
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |

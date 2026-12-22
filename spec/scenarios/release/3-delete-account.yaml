@@ -1,0 +1,12 @@
+# AC-6: delete the account with everything in the cloud. Also cleans up after the other flows.
+androidWebViewHierarchy: devtools
+appId: com.gymtracker.app
+---
+- stopApp
+- launchApp
+- runFlow: _ready.yaml
+- tapOn: { id: "profile" }
+- tapOn: { id: "account" }
+- tapOn: { id: "account-delete" }
+- tapOn: "Delete everything"
+- extendedWaitUntil: { visible: { id: "account-signin" }, timeout: 30000 }

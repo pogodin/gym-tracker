@@ -1,0 +1,25 @@
+# AC-2: the same account on an empty phone shows the workout, so the first phone's data reached the server.
+androidWebViewHierarchy: devtools
+appId: com.gymtracker.app
+---
+- launchApp: { clearState: true }
+- runFlow: _ready.yaml
+- assertNotVisible: { id: "journal-item-0" }
+- tapOn: { id: "profile" }
+- tapOn: { id: "account-signin" }
+- tapOn: { id: "account-email" }
+- tapOn: "I have an account"
+- tapOn: { id: "account-email-input" }
+- inputText: ${EMAIL}
+- tapOn: { id: "account-password-input" }
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil: { visible: { id: "account" }, timeout: 30000 }
+- stopApp                                       # a restart also proves the login is kept
+- launchApp
+- runFlow: _ready.yaml
+- extendedWaitUntil: { visible: { id: "journal-item-0" }, timeout: 45000 }
+- assertVisible: "Push Day"
+- takeScreenshot: second-phone
+- tapOn: { id: "journal-item-0" }
+- assertVisible: "(.* )?135( .*)?"              # the set itself arrived, not only the workout row

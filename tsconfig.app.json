@@ -5,7 +5,7 @@
     "useDefineForClassFields": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
-    "types": ["vite/client"],
+    "types": ["vite/client", "node"],
     "skipLibCheck": true,
 
     /* Bundler mode */
@@ -25,5 +25,5 @@
     "noUncheckedSideEffectImports": true
   },
   "include": ["src"],
-  "exclude": ["src/sync/engine.test.ts", "src/sync/convergence.test.ts", "src/ui/layout/adaptive.test.tsx"]
+  "exclude": ["src/sync/engine.test.ts", "src/sync/convergence.test.ts", "src/sync/versions.test.ts", "src/ui/layout/adaptive.test.tsx"]
 }

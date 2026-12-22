@@ -74,7 +74,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 ## 4. Data safety (fixes from the code review)
 
 - **No cascade deletes of history.** Deleting a template or workout sets `deleted_at` (trash). Workouts keep `template_name` copied in, so history shows the name even if the template is gone (TP-4).
-- **Migrations**: numbered SQL files, `PRAGMA user_version`, each in a transaction. A copy of the DB file before migrating is planned, not built. CI opens a fixture DB from every past version and migrates it forward.
+- **Migrations**: numbered SQL files, `PRAGMA user_version`, each in a transaction. A copy of the DB file before migrating is planned, not built. CI migrates a fixture DB from the old app forward. A database written by a newer app is refused with a message to update, and nothing is written to it. Rules for changing a schema: [data-model.md](data-model.md#changing-a-schema).
 - **Transactions**: every multi-row write (finish workout, save template version, restore, import) goes through one `withTransaction()` helper; partial writes roll back.
 - **Versioning**: templates and finished workouts get immutable snapshots on each save (TP-3, HI-3). Restore = new version. Details in [data-model.md](data-model.md).
 - **AI can't touch data**: the assistant's only write path is the layout config (AI-7).
@@ -87,6 +87,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 - Every synced row has a UUID, `updated_at` (hybrid logical clock) and `deleted_at`. Local writes also append to an **outbox**.
 - `/sync` push: outbox rows → D1 (stored per user as JSON, keyed by entity + id), each gets a server sequence number. Pull: rows with sequence > the device's cursor.
 - **Conflicts**: last writer wins per row by clock. Version snapshots are append-only, so an older edit is never lost, only superseded and still visible in version history.
+- **App versions differ between phones**: the server keeps stored fields that an older app does not send, an older app skips tables it does not have, and an app that was updated reads everything once more to pick up what it skipped.
 - New device / reinstall: full pull, then normal sync.
 - **Sign-out** (decided 2026-12-22): sync first, then sign out and remove all user data and the sync position from the phone (`signOutAccount` in `src/features/account.ts`); the data stays in the account. If changes could not be saved (offline), the user is asked before they are lost. So one phone holds one account's data at a time, and the next account pulls from the beginning.
 - Account delete (AC-6), in this order: Worker deletes all D1 rows for the uid, the app deletes the local data, then the Firebase user. If the first step fails nothing is deleted; if only the last one fails (Firebase asks for a recent sign-in) the user is told the data is gone and how to remove the sign-in itself (`src/features/account.ts`).
@@ -107,9 +108,10 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 | Worker | Vitest + `@cloudflare/vitest-pool-workers` (local D1) | every PR |
 | Import boundaries | ESLint `no-restricted-imports` (section 3) | every PR |
 | Spec in step with code | rule trace and generated diagrams in `npm test`; spec-sync links ([diagrams/README.md](diagrams/README.md)) in the `spec-sync` workflow | every PR |
-| End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (Linux runner) and iOS simulator (macOS runner); free for this public repo | **not in CI yet** (planned) |
+| End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (test build, `e2e-android.yml`); the iOS simulator is planned | every PR |
+| Release check | the exact APK people install, on an Android emulator: real sign-in, a workout, a second phone, account deletion ([spec/scenarios/release](../../spec/scenarios/release/README.md)) | every PR (blocks the merge), and `main` before publishing |
 | What the PR changes on screen | before/after screenshots of every changed screen for the decision card ([ui-screenshots.md](../testing/ui-screenshots.md)) | every PR that can change a screen |
-| Real phones | Sergey | Gate 3 |
+| Real phones | a person, only what a machine cannot check: Google's own sign-in window, locked-screen sound and vibration | Gate 3 |
 
 Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they are judged by. Existing `e2e/maestro/` flows are retired once `spec/scenarios/flows/` passes.
 
@@ -117,8 +119,8 @@ Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they ar
 ## 8. Environments and deploy
 
 - `dev` and `prod` Worker + D1 (`gym-tracker-dev`, `gym-tracker-prod`), deployed by GitHub Actions with `CLOUDFLARE_API_TOKEN` (same pattern as the dim-forge dashboard). Secrets in Worker settings: `ANTHROPIC_API_KEY`, `GITHUB_ISSUES_TOKEN` (fine-grained, issues:write on this repo only).
-- `worker.yml` registers the account's workers.dev subdomain if it has none (repo variable `WORKERS_SUBDOMAIN`, default `dim-forge`), so `dev` is served at `https://gym-api-dev.<subdomain>.workers.dev`; `.env.production` points the app there. Auto-merges made by the AI reviewer dispatch `android.yml` and `worker.yml` (`POST_MERGE_DISPATCH`), and `android.yml` refreshes the `android-latest` pre-release from any run on `main` that is not a pull request.
-- Every pull request runs `e2e-web.yml` (AI assistant scenarios in a browser) and `e2e-android.yml` (the spec flows on an Android emulator, debug build).
+- `worker.yml` registers the account's workers.dev subdomain if it has none (repo variable `WORKERS_SUBDOMAIN`, default `dim-forge`), so `dev` is served at `https://gym-api-dev.<subdomain>.workers.dev`; `.env.production` points the app there. Auto-merges made by the AI reviewer dispatch `android.yml` and `worker.yml` (`POST_MERGE_DISPATCH`), and `android.yml` refreshes the `android-latest` pre-release from any run on `main` that is not a pull request, after its `release-check` job passed on that APK.
+- Every pull request runs `e2e-web.yml` (AI assistant scenarios in a browser) and `e2e-android.yml` (the spec flows on an Android emulator: a test build against a Worker started from the same commit, so nothing deployed is involved).
 - Two Firebase projects (dev, prod). App builds point to dev until Gate 4.
 - Minimum OS: iOS 15, Android 7 (Capacitor 8 / modern WebView); confirmed on Sergey's phones at Gate 3.
 
