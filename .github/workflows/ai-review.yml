@@ -193,6 +193,7 @@ jobs:
           RESULT: ${{ steps.words2.outputs.result || steps.ai.outputs.structured_output }}
           NO_PICTURES: ${{ steps.shots.outputs.blocked || (steps.words2.outputs.missing && format('no description of what changed on {0}, although the reviewer was asked twice', steps.words2.outputs.missing)) || '' }}
           SCREENS_CHANGED: ${{ steps.shots.outputs.changed }}
+          AI_EXECUTION_FILE: ${{ steps.ai.outputs.execution_file }}   # only its final result text is read
           FORCE_REASON: ${{ steps.pre.outputs.force_reason }}
           ROUNDS: ${{ steps.pre.outputs.rounds }}
           MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN || github.token }}
