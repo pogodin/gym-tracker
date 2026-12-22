@@ -1,0 +1,117 @@
+name: ui-shots
+# Before/after screenshots of every screen a pull request changes, for the decision card on the dashboard.
+# Contract: https://github.com/pogodin/dim-forge/blob/main/factory/ui-shots.md
+# Keep this file identical in every factory repository except the env block (source of truth: dim-forge).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+# No concurrency group and no `edited` trigger: a cancelled or superseded run would stay on the commit as a
+# failed check, and the merge step counts it. The description is read live, so re-running the job is enough.
+
+permissions:
+  contents: read
+  pull-requests: read   # the description
+
+env:
+  APP_DIR: .                                # where package.json is
+  TOOL: scripts/ui-shots/ui-shots.mjs
+  CONFIG: scripts/ui-shots/screens.mjs
+  # Files that can change what is on screen: take pictures.
+  RENDERS: '^(src/|public/|index\.html|tailwind\.config\.js|postcss\.config\.js|vite\.config\.ts|package(-lock)?\.json|scripts/ui-shots/)'
+  # Interface files: some screen must look different, or the description says why not.
+  INTERFACE: '^(src/(ui/.*|App)\.tsx|src/.*\.css|src/ui/layout/defaultLayout\.ts|index\.html|tailwind\.config\.js)$'
+
+jobs:
+  shoot:
+    # Playwright 1.58 has no Chromium build for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      made: ${{ steps.made.outputs.made }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }   # the merge of the PR into its base; HEAD^1 is the base
+      - name: Which files changed
+        id: files
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD | grep -v '\.test\.' || true)
+          grep -qE "$RENDERS" <<<"$files" && echo "renders=true" >> "$GITHUB_OUTPUT" || echo "Nothing here can change a screen."
+          grep -qE "$INTERFACE" <<<"$files" && echo "interface=true" >> "$GITHUB_OUTPUT" || true
+      - uses: actions/setup-node@v4
+        if: steps.files.outputs.renders
+        with: { node-version: 22 }
+      - name: Install both versions
+        if: steps.files.outputs.renders
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          (cd "$APP_DIR" && npm ci)
+          if cmp -s "$APP_DIR/package-lock.json" "$RUNNER_TEMP/base/$APP_DIR/package-lock.json"; then
+            cp -a "$APP_DIR/node_modules" "$RUNNER_TEMP/base/$APP_DIR/"
+          else
+            (cd "$RUNNER_TEMP/base/$APP_DIR" && npm ci)
+          fi
+          (cd "$APP_DIR" && npx playwright install --with-deps chromium)
+      - name: Take the screenshots and compare them
+        if: steps.files.outputs.renders
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node "$TOOL" --config "$CONFIG" --base "$RUNNER_TEMP/base" --head . --out "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        if: steps.files.outputs.renders
+        with: { name: ui-shots, path: '${{ runner.temp }}/shots', retention-days: 14 }
+      - id: made
+        if: steps.files.outputs.renders
+        run: echo "made=true" >> "$GITHUB_OUTPUT"
+      - name: An interface change must be visible on a screenshot
+        if: steps.files.outputs.interface
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          [ "$(jq '.screens | length' "$RUNNER_TEMP/shots/manifest.json")" -gt 0 ] && exit 0
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')
+          grep -qiE '^[[:space:]]*no visible change:[[:space:]]*[^[:space:]].{7,}' <<<"$body" && exit 0
+          echo "::error::Interface files changed, but no captured screen looks different. Add the changed screen or state to $CONFIG, or put a line 'No visible change: <reason>' in the pull request description and re-run this job."
+          exit 1
+
+  publish:
+    # Separate job: the only one that can write, and it runs nothing from the pull request.
+    needs: shoot
+    if: >-
+      !cancelled() && needs.shoot.outputs.made == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ui-shots, path: shots }
+      - name: Put the pictures on the ui-shots branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # A slower run of an older commit must not replace the pictures of the current one.
+          [ "$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)" = "$SHA" ] || { echo "$SHA is not the latest commit any more."; exit 0; }
+          url="https://x-access-token:$GH_TOKEN@github.com/$REPO"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for try in 1 2 3 4 5; do   # another pull request may publish at the same moment
+            rm -rf store
+            if ! git clone -q --depth 1 --branch ui-shots "$url" store; then
+              git init -q -b ui-shots store && git -C store remote add origin "$url"
+              echo "Before/after screenshots of pull requests, written by the ui-shots workflow. Do not edit." > store/README.md
+            fi
+            rm -rf "store/pr-$PR" && mkdir -p "store/pr-$PR/$SHA" && cp shots/* "store/pr-$PR/$SHA/"
+            git -C store add -A
+            git -C store diff --cached --quiet && exit 0
+            git -C store commit -q -m "Screenshots for #$PR at ${SHA:0:7}"
+            git -C store push -q origin ui-shots && exit 0
+            sleep $((try * 3))
+          done
+          exit 1

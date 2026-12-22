@@ -99,12 +99,12 @@ export function WorkoutDetail() {
 
 type SnapSet = { isWarmup: boolean; setNumber: number; weightG: number | null; reps: number | null; durationS: number | null; done: boolean };
 
-/** Read-only exercises and sets. The top working weight is shown with its unit next to each exercise. */
+/** Read-only exercises and sets. The top weight among sets marked done is shown next to each exercise; sets not done are dimmed. */
 function SnapshotView({ exercises, unit }: { exercises: { name: string; sets: SnapSet[] }[]; unit: WeightUnit }) {
   return (
     <div className="space-y-3 px-3">
       {exercises.map((e, i) => {
-        const weights = e.sets.filter((s) => !s.isWarmup && s.weightG !== null).map((s) => s.weightG!);
+        const weights = e.sets.filter((s) => !s.isWarmup && s.done && s.weightG !== null).map((s) => s.weightG!);
         const best = weights.length ? fromGrams(Math.max(...weights), unit) : null;
         return (
           <section key={i} className="rounded-2xl bg-white p-3 shadow-sm dark:bg-gray-900">
@@ -115,7 +115,7 @@ function SnapshotView({ exercises, unit }: { exercises: { name: string; sets: Sn
             {!e.sets.length && <p className="text-sm text-gray-500">No sets</p>}
             <ol className="space-y-0.5 text-sm">
               {e.sets.map((s, j) => (
-                <li key={j} className="flex gap-2 tabular-nums">
+                <li key={j} className={`flex gap-2 tabular-nums ${s.done || s.isWarmup ? '' : 'text-gray-400'}`}>
                   <span className={`w-6 text-center ${s.isWarmup ? 'text-orange-500' : 'text-gray-500'}`}>{s.isWarmup ? 'W' : s.setNumber}</span>
                   {s.durationS !== null ? <span>{`${s.durationS} s`}</span> : (
                     <>
@@ -123,6 +123,7 @@ function SnapshotView({ exercises, unit }: { exercises: { name: string; sets: Sn
                       <span className="text-gray-500">{`${s.weightG !== null ? unit + ' ' : ''}× ${s.reps ?? '–'}`}</span>
                     </>
                   )}
+                  {!s.done && !s.isWarmup && <span className="text-xs">not done</span>}
                 </li>
               ))}
             </ol>
