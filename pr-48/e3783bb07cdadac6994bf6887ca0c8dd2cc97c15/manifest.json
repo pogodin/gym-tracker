@@ -1,13 +1,13 @@
 {
   "version": 1,
   "pr": 48,
-  "sha": "3e2506312ec973de515b9d7eef363e70591b404e",
+  "sha": "e3783bb07cdadac6994bf6887ca0c8dd2cc97c15",
   "unchanged": 15,
   "screens": [
     {
       "name": "exercise-picker",
       "title": "Add an exercise",
-      "share": 0.26807,
+      "share": 0.26742,
       "regions": [
         {
           "x": 0,
