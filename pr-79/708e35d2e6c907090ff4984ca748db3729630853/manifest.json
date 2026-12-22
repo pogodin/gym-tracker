@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "pr": 79,
+  "sha": "708e35d2e6c907090ff4984ca748db3729630853",
+  "unchanged": 18,
+  "screens": [
+    {
+      "name": "exercise-picker-rest-server",
+      "title": "Add an exercise after one the app did not know",
+      "share": 0.04994,
+      "regions": [
+        {
+          "x": 0,
+          "y": 0.5438,
+          "w": 1,
+          "h": 0.2109
+        }
+      ],
+      "before": {
+        "file": "exercise-picker-rest-server-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "exercise-picker-rest-server-after.png",
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}
