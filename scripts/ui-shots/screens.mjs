@@ -60,6 +60,11 @@ async function workout(page, url) {
   await logSet(page, 0, 0, 155, 8);
 }
 
+async function profile(page, url) {
+  await openApp(page, url);
+  await id(page, 'profile').click();
+}
+
 /** TP-7: bench press two days ago; picking an exercise for an empty workout today. */
 async function restMarks(page, url) {
   const addTyped = async (typed) => {
@@ -82,11 +87,6 @@ async function restMarks(page, url) {
   await text(page, 'Incline Bench Press · Barbell').waitFor();
 }
 
-async function profile(page, url) {
-  await openApp(page, url);
-  await id(page, 'profile').click();
-}
-
 const dark = { context: { colorScheme: 'dark' } };
 
 export default {
@@ -105,13 +105,13 @@ export default {
     { name: 'program', title: 'Program', open: async (p, u) => { await openApp(p, u); await createProgram(p); await id(p, 'template-item-Push Day').click(); await text(p, 'Bench Press').waitFor(); } },
     { name: 'program-edit', title: 'Edit a program', open: async (p, u) => { await openApp(p, u); await createProgram(p); await id(p, 'template-menu-Push Day').click(); await text(p, 'Edit').click(); await id(p, 'template-name-input').waitFor(); } },
     { name: 'exercise-picker', title: 'Add an exercise', open: async (p, u) => { await openApp(p, u); await id(p, 'start-workout').click(); await text(p, 'New template').click(); await id(p, 'add-exercise').click(); await p.keyboard.type('Bench'); } },
-    { name: 'exercise-picker-rest', title: 'Add an exercise, muscle trained lately', open: restMarks },
     { name: 'workout', title: 'Workout', open: workout },
     { name: 'workout-finish', title: 'Finishing a changed workout', open: async (p, u) => {
       await workout(p, u);
       await id(p, 'add-exercise').click(); await p.keyboard.type('Curl'); await text(p, 'Dumbbell / machine').click();
       await id(p, 'finish-workout').click(); await text(p, 'Update template?').waitFor();
     } },
+    { name: 'exercise-picker-rest', title: 'Add an exercise, muscle trained lately', open: restMarks },
     { name: 'past-workout', title: 'Past workout', open: async (p, u) => { await usedApp(p, u); await id(p, 'journal-item-0').click(); await id(p, 'workout-edit').waitFor(); } },
     { name: 'analytics', title: 'Analytics', open: async (p, u) => { await usedApp(p, u); await id(p, 'nav-analytics').click(); await id(p, 'chart-card-0').waitFor(); } },
     { name: 'exercise-history', title: 'Exercise history', open: async (p, u) => { await usedApp(p, u); await id(p, 'nav-analytics').click(); await id(p, 'chart-card-0').getByRole('link').click(); await id(p, 'chart-card-0').waitFor({ state: 'detached' }); } },
