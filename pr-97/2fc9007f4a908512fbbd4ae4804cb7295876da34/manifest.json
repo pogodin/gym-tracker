@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "pr": 97,
+  "sha": "2fc9007f4a908512fbbd4ae4804cb7295876da34",
+  "unchanged": 22,
+  "screens": [
+    {
+      "name": "account-sync-offline",
+      "title": "Account, Sync now without internet",
+      "share": 0.57809,
+      "regions": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 0.9917
+        }
+      ],
+      "before": {
+        "file": "account-sync-offline-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "account-sync-offline-after.png",
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}
