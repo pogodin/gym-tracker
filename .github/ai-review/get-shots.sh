@@ -46,4 +46,6 @@ while read -r name; do
   [ -z "$name" ] && continue
   [[ "$name" =~ ^[a-z0-9-]+$ ]] && [ -s "$dir/$name-pair.png" ] || blocked "a changed screen has no before/after picture"
 done <<<"$names"
+# A person confirms every interface change: act.sh sends the pull request to Sergey when this is not 0.
+echo "changed=$(grep -c . <<<"$names")" >> "${GITHUB_OUTPUT:-/dev/stdout}"
 echo "Pictures: $(find "$dir" -name '*-pair.png' | wc -l)"

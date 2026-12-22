@@ -128,6 +128,7 @@ jobs:
             Get the description with: gh pr view ${{ github.event.pull_request.number }}
             This is review round ${{ steps.pre.outputs.rounds }} (0 = first).
             Before/after pictures of the changed screens, if there are any, are in ./ui-pictures.
+            Screens that look different: ${{ steps.shots.outputs.changed || '0' }}. If not 0, Sergey must decide: escalate (or "changes").
             Deterministic checks say: "${{ steps.pre.outputs.force_reason || 'nothing forced' }}".
 
             Follow the review policy in your system prompt exactly, then return the JSON verdict.
@@ -144,6 +145,7 @@ jobs:
         env:
           RESULT: ${{ steps.ai.outputs.structured_output }}
           NO_PICTURES: ${{ steps.shots.outputs.blocked }}
+          SCREENS_CHANGED: ${{ steps.shots.outputs.changed }}
           FORCE_REASON: ${{ steps.pre.outputs.force_reason }}
           ROUNDS: ${{ steps.pre.outputs.rounds }}
           MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN || github.token }}

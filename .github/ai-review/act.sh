@@ -128,6 +128,8 @@ summary=$(jq -r .summary <<<"$RESULT")
 findings=$(jq -r '.findings[]? | "- **\(.severity)** \(if .file then "`\(.file)\(if .line then ":\(.line)" else "" end)` " else "" end)\(.text)"' <<<"$RESULT")
 
 # Deterministic rules beat the model.
+# An interface change goes in only after Sergey has looked at the pictures and approved it (Sergey, 2026-12-22).
+if [ "${SCREENS_CHANGED:-0}" != 0 ]; then FORCE_REASON="${FORCE_REASON:+$FORCE_REASON; }Screens that look different: $SCREENS_CHANGED"; fi
 if [ -n "${FORCE_REASON:-}" ] && [ "$verdict" = approve ]; then verdict=escalate; fi
 if [ "$verdict" = changes ] && [ "${ROUNDS:-0}" -ge "${MAX_REVIEW_ROUNDS:-3}" ]; then
   verdict=escalate

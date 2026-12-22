@@ -33,10 +33,10 @@ Spec sync (the spec must stay true to the code; contract in https://github.com/p
 Escalate (verdict "escalate") when the PR, even if well made:
 - changes architecture: a new library with real weight, backend, storage, sync, analytics, AI
   provider or paid service; a change to the data model or how data flows;
-- changes what the user sees or does in a way the spec or screen specs do not already describe
-  (new screen, layout, navigation, wording of main actions). Implementing a screen exactly as an
-  accepted screen spec describes is NOT an escalation;
+- changes what the user can do in a way the spec or screen specs do not already describe;
 - changes `spec/`, CI, permissions, privacy, cost;
+- changes how any screen looks, down to wording or colour (there are pictures in ./ui-pictures): nobody but Sergey
+  can approve an interface change, and only with its before/after pictures in front of him;
 - carries a gate:* label, or the deterministic checks forced escalation.
 Do not escalate: bug fixes, refactors, tests, implementation that follows the spec, dependency patch
 bumps, docs that decide nothing.
