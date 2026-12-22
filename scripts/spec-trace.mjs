@@ -27,6 +27,7 @@ const CHECK_SOURCES = [
   { kind: 'worker test', dir: 'worker/test', match: /\.test\.ts$/ },
   { kind: 'rule table', dir: 'spec/scenarios/rules', match: /\.json$/ },
   { kind: 'flow', dir: 'spec/scenarios/flows', match: /\.yaml$/ },
+  { kind: 'release check', dir: 'spec/scenarios/release', match: /\.yaml$/ },
   { kind: 'web e2e', dir: 'scripts/e2e-web', match: /\.(cjs|ts)$/ },
 ];
 
