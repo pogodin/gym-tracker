@@ -8,7 +8,7 @@ const APPEND_ONLY = ['template_version', 'workout_version', 'layout_version'];
 export const syncRequest = z.object({
   deviceId: z.string().min(1).max(64),
   cursor: z.number().int().min(0),
-  /** Also return rows this device wrote last: an updated app reads everything again to pick up fields it used to skip. */
+  /** Also return rows this device wrote last. Sent when reading from the beginning: after a sign-out or an app update. */
   full: z.boolean().optional(),
   changes: z.array(z.object({
     entity: z.enum(SYNCED),

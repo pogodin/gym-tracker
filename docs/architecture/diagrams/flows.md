@@ -24,7 +24,7 @@ sequenceDiagram
   S->>DB: read outbox (up to 500 rows, one entry per row;<br/>repeats until it is empty)
   S->>W: deviceId, cursor, changes + ID token
   W->>W: verify token → user id<br/>(anonymous login → 403)
-  W->>D: one batch = one transaction:<br/>store changes that are newer by clock (last writer wins),<br/>keeping stored fields the app did not send,<br/>version snapshots are never overwritten,<br/>then read rows with seq > cursor from other devices
+  W->>D: one batch = one transaction:<br/>store changes that are newer by clock (last writer wins),<br/>keeping stored fields the app did not send,<br/>version snapshots are never overwritten,<br/>then read rows with seq > cursor from other devices<br/>(from every device when cursor is 0)
   W-->>S: changes, new cursor, more?
   opt more pages
     S->>W: cursor only

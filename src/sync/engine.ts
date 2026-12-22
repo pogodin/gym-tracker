@@ -78,13 +78,15 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
 
 /**
  * Sends `changes`, reads everything after `cursor` and applies it in one transaction.
- * `added` = columns this app version has just learned; it makes the pull a full one (see catchUpAfterUpdate).
+ * A pull from the beginning asks for this device's own rows too: after a sign-out the phone is empty but keeps its id.
+ * `added` = columns this app version has just learned (see catchUpAfterUpdate).
  */
 async function pull(ctx: DataContext, send: Transport, cursor: number, changes: Change[], added?: Record<string, string[]>, lastSeq = 0): Promise<number> {
+  const full = cursor === 0;
   const pulled: Change[] = [];
   let first = true;
   for (;;) {
-    const res = await send({ deviceId: ctx.deviceId, cursor, changes: first ? changes : [], ...(added ? { full: true } : {}) });
+    const res = await send({ deviceId: ctx.deviceId, cursor, changes: first ? changes : [], ...(full ? { full: true } : {}) });
     first = false;
     // A newer app may sync tables this one does not have. Skip them; catchUpAfterUpdate reads them after an update.
     pulled.push(...res.changes.filter((c) => ORDER.includes(c.entity)));
