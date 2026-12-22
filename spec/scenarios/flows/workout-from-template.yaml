@@ -12,7 +12,7 @@ tags: [workout]
 - inputText: "8"
 - tapOn: { id: "set-0-0-done" }
 - assertVisible: { id: "rest-timer" }            # WR-13
-- assertVisible: { id: "rest-timer-value", text: "2:5.*" }
+- assertVisible: { id: "rest-timer-value", text: "2:[0-5][0-9]" }   # counting down from 3:00; a slow emulator may take 30 s to look
 - tapOn: { id: "finish-workout" }
 - assertVisible: { id: "journal-item-0" }        # WR-19 saved
 - assertVisible: "Push Day"

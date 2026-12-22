@@ -1,6 +1,8 @@
 name: android
-# Builds an installable debug APK. On main (a push, or the dispatch the auto-merge sends after
-# merging) it also refreshes the "android-latest" pre-release, so the newest build is one tap away.
+# Builds an installable debug APK, then runs the release check on that exact file: real sign-in, a
+# logged workout, sync to a second phone, account deletion (spec/scenarios/release). A failed check
+# blocks the pull request. On main (a push, or the dispatch the auto-merge sends after merging) a
+# build that passed also becomes the "android-latest" pre-release, so the newest build is one tap away.
 on:
   pull_request:
   push:
@@ -15,7 +17,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,10 +37,61 @@ jobs:
           name: gym-tracker-debug-apk
           path: gym-tracker-debug.apk
           retention-days: 14
+
+  release-check:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      MAESTRO_VERSION: '2.14.0'   # pinned: an update is a reviewed change
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: gym-tracker-debug-apk }
+      - name: The dev Worker must answer (otherwise this is an outage, not an app bug)
+        run: |
+          URL=$(sed -n 's/^VITE_API_URL=//p' .env.production)
+          curl -fsS --retry 5 --retry-all-errors --max-time 10 "$URL/health" || { echo "::error::$URL is unreachable: an infrastructure problem, not the app"; exit 1; }
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Release check on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          ram-size: 4096M
+          cores: 4
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ./scripts/release-check/run.sh gym-tracker-debug.apk release-check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: release-check, path: release-check, retention-days: 14 }
+
+  publish:
+    needs: [apk, release-check]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: gym-tracker-debug-apk }
       - name: Publish android-latest pre-release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release delete android-latest --yes --cleanup-tag || true
           gh release create android-latest gym-tracker-debug.apk \

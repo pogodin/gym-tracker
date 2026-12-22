@@ -1,0 +1,11 @@
+# After a cold launch, wait for the first screen; restart the app once if the WebView stayed blank.
+androidWebViewHierarchy: devtools
+appId: com.gymtracker.app
+---
+- extendedWaitUntil: { visible: { id: "start-workout" }, timeout: 30000, optional: true }
+- runFlow:
+    when: { notVisible: { id: "start-workout" } }
+    commands:
+      - stopApp
+      - launchApp
+      - extendedWaitUntil: { visible: { id: "start-workout" }, timeout: 60000 }
