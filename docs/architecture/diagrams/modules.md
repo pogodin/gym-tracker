@@ -29,7 +29,7 @@ flowchart TD
   features -->|5| data
   features -->|6| data_repos
   features -->|1| domain
-  features -->|5| platform
+  features -->|6| platform
   features -->|1| sync
   features -->|8| ui_layout
   sync -->|2| data
@@ -57,7 +57,7 @@ flowchart TD
 | features | data | 5 | yes |
 | features | data/repos | 6 | yes |
 | features | domain | 1 | yes |
-| features | platform | 5 | yes |
+| features | platform | 6 | yes |
 | features | sync | 1 | yes |
 | features | ui/layout | 8 | yes |
 | sync | data | 2 | yes |
