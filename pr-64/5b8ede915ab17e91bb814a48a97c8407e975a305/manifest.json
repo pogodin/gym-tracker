@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "pr": 64,
+  "sha": "5b8ede915ab17e91bb814a48a97c8407e975a305",
+  "unchanged": 18,
+  "screens": [
+    {
+      "name": "past-workout",
+      "title": "Past workout",
+      "share": 0.00772,
+      "regions": [
+        {
+          "x": 0.0077,
+          "y": 0.0794,
+          "w": 0.8872,
+          "h": 0.2393
+        }
+      ],
+      "before": {
+        "file": "past-workout-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "past-workout-after.png",
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}
