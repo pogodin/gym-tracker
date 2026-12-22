@@ -5,21 +5,43 @@ export interface PlannedSet { setNumber: number; weightG: number | null; reps: n
 export interface PlannedExercise { exerciseId: string; sets: PlannedSet[] }
 
 /**
- * WR-1: exercises and sets come from the last completed workout of the template.
+ * WR-1: the sets to do now are the sets of the last time each exercise was done, in any workout.
  * WR-2: with no previous workout, the template's exercises with no sets. WR-3: with neither, empty.
  * The exercise list follows the template's current version (so "Update template" / "Only this time"
- * from WR-12 are honoured); for each exercise, sets are copied from the last workout. Warm-up sets
- * are not copied (they are regenerated from the working weight, WR-17).
+ * from WR-12 are honoured). An exercise missing from `previous` falls back to the template's last
+ * workout.
  */
 export function planWorkout(
   templateExerciseIds: string[] | null,
   last: { exerciseId: string; sets: WorkoutSet[] }[] | null,
+  previous: Map<string, WorkoutSet[]> = new Map(),
 ): PlannedExercise[] {
-  const copySets = (sets: WorkoutSet[]): PlannedSet[] =>
-    sets.filter((s) => !s.isWarmup).map((s) => ({ setNumber: s.setNumber, weightG: s.weightG, reps: s.reps, durationS: s.durationS }));
   const lastById = new Map((last ?? []).map((e) => [e.exerciseId, e.sets]));
   const ids = templateExerciseIds ?? (last ?? []).map((e) => e.exerciseId);
-  return ids.map((exerciseId) => ({ exerciseId, sets: copySets(lastById.get(exerciseId) ?? []) }));
+  return ids.map((exerciseId) => ({ exerciseId, sets: planSets(previous.get(exerciseId) ?? lastById.get(exerciseId) ?? []) }));
+}
+
+/**
+ * WR-1: suggested sets, one per working set of last time, done or skipped, numbered 1..n so that set n lines up with
+ * `previousForSet`. Warm-up sets are not copied (they are regenerated from the working weight, WR-17).
+ */
+export function planSets(previous: WorkoutSet[]): PlannedSet[] {
+  return previous.filter((s) => !s.isWarmup)
+    .map((s, i) => ({ setNumber: i + 1, weightG: s.weightG, reps: s.reps, durationS: s.durationS }));
+}
+
+/** WR-10: a set is done when its reps (or seconds, for timed exercises) are entered. 0 means it was not performed. */
+export function isPerformed(entered: number | null | undefined): boolean {
+  return (entered ?? 0) > 0;
+}
+
+/**
+ * WR-9: last time's set shown next to a set, if it was done. By number, so removing or skipping a set
+ * does not shift the others.
+ */
+export function previousForSet(set: Pick<WorkoutSet, 'setNumber' | 'isWarmup'>, previous: WorkoutSet[]): WorkoutSet | undefined {
+  const prev = set.isWarmup ? undefined : previous[set.setNumber - 1];
+  return prev?.done ? prev : undefined;
 }
 
 /** WR-4: weight of the exercise's last working set; an explicit weight wins. */

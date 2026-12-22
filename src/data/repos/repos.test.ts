@@ -6,7 +6,7 @@ import {
 } from './templates';
 import {
   addSet, addWorkoutExercise, applyTemplateChoice, autoFinishIfIdle, cancelWorkout, finishWorkout, getActiveWorkout,
-  loadWorkout, moveWorkoutExercise, previousSets, removeWorkoutExercise, setWarmups, startWorkout, updateSet,
+  loadWorkout, moveWorkoutExercise, previousSets, removeSet, removeWorkoutExercise, setWarmups, startWorkout, updateSet,
   workoutTemplateChanges,
 } from './workouts';
 import {
@@ -15,8 +15,9 @@ import {
 } from './history';
 import { bestWeightSeries, exerciseHistory } from './progress';
 import { getSettings, setSetting } from './settings';
-import { suggestExercises, suggestForPicker, getOrCreateExercise } from './exercises';
+import { suggestExercises, suggestForPicker, suggestWithRest, getOrCreateExercise, trainedSince } from './exercises';
 import type { DataContext } from '../context';
+import { previousForSet } from '../../domain/workoutRules';
 
 const MIN = 60_000;
 
@@ -27,12 +28,33 @@ async function pushDay(ctx: DataContext) {
 async function logOneWorkout(ctx: DataContext & { advance(ms: number): void }, templateId: string, weightG = 61235, reps = 8) {
   const w = await startWorkout(ctx, templateId);
   const setId = await addSet(ctx, w.exercises[0].id, weightG);
-  await updateSet(ctx, setId, { reps, done: true });
+  await updateSet(ctx, setId, { reps });
   ctx.advance(30 * MIN);
   await finishWorkout(ctx, w.id);
   ctx.advance(24 * 60 * MIN);
   return w.id;
 }
+
+describe('recently trained (TP-7)', () => {
+  it('counts working sets marked done in finished workouts since a moment', async () => {
+    const ctx = await testContext();
+    const start = ctx.now();
+    const w = await startWorkout(ctx, await pushDay(ctx));
+    const [bench, press] = w.exercises;
+    for (const done of [1, 1, 0]) await ctx.db.run('UPDATE workout_set SET done = ? WHERE id = ?', [done, await addSet(ctx, bench.id, 60000)]);
+    await setWarmups(ctx, bench.id, [{ weightG: 20000, reps: 10 }]);
+    await addSet(ctx, press.id, 30000);
+    expect(await trainedSince(ctx, 0)).toEqual([]); // not finished yet
+    await finishWorkout(ctx, w.id);
+    expect(await trainedSince(ctx, start)).toEqual([{ name: 'Bench Press', date: w.startedAt, sets: 2 }]);
+    expect(await trainedSince(ctx, w.startedAt + 1)).toEqual([]);
+    ctx.advance(24 * 60 * MIN);
+    expect((await suggestWithRest(ctx, 'dumbbell fly'))[0]).toMatchObject({ name: 'Dumbbell Fly', rest: { level: 'rest', reason: 'Chest: Bench Press, yesterday' } });
+    expect((await suggestWithRest(ctx, 'squat'))[0].rest).toBeUndefined();
+    await trashWorkout(ctx, w.id);
+    expect(await trainedSince(ctx, 0)).toEqual([]);
+  });
+});
 
 describe('templates (TP)', () => {
   it('TP-1/TP-5 creates a template and reuses exercises case-insensitively', async () => {
@@ -159,6 +181,101 @@ describe('workouts (WR)', () => {
     expect(prev.get(w.exercises[1].exercise.id) ?? []).toEqual([]);
   });
 
+  /** Bench Press outside the template: 3 sets with their own weight and 5, 4, 3 reps. */
+  async function benchFiveFourThree(ctx: Awaited<ReturnType<typeof testContext>>) {
+    const w = await startWorkout(ctx, null);
+    const we = await addWorkoutExercise(ctx, w.id, 'Bench Press', 'barbell');
+    for (const s of (await loadWorkout(ctx.db, w.id)).exercises[0].sets) await removeSet(ctx, s.id);
+    for (const [weightG, reps] of [[100000, 5], [100000, 4], [90000, 3]]) {
+      await updateSet(ctx, await addSet(ctx, we, weightG), { reps });
+    }
+    ctx.advance(30 * MIN);
+    await finishWorkout(ctx, w.id);
+    ctx.advance(24 * 60 * MIN);
+    return w.id;
+  }
+  const rowsOf = async (ctx: DataContext, workoutId: string, i = 0) =>
+    (await loadWorkout(ctx.db, workoutId)).exercises[i].sets.map((s) => [s.setNumber, s.weightG, s.reps, s.done]);
+  const suggested = [[1, 100000, 5, false], [2, 100000, 4, false], [3, 90000, 3, false]];
+
+  it('WR-1 an exercise added by hand arrives with the weight and reps of each set from last time', async () => {
+    const ctx = await testContext();
+    const past = await benchFiveFourThree(ctx);
+    const w = await startWorkout(ctx, null);
+    await addWorkoutExercise(ctx, w.id, 'bench press');
+    await addWorkoutExercise(ctx, w.id, 'Squat', 'barbell');
+    expect(await rowsOf(ctx, w.id)).toEqual(suggested);
+    expect(await rowsOf(ctx, w.id, 1)).toEqual([]); // never done before
+
+    // Adding an exercise while editing a finished workout suggests nothing.
+    await addWorkoutExercise(ctx, past, 'Bench Press');
+    expect(await rowsOf(ctx, past, 1)).toEqual([]);
+  });
+
+  it('WR-1 a template takes the sets from the last time the exercise was done, even in another workout', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    await logOneWorkout(ctx, id, 61235, 8);
+    await benchFiveFourThree(ctx);
+    const w = await startWorkout(ctx, id);
+    expect(await rowsOf(ctx, w.id)).toEqual(suggested);
+  });
+
+  it('WR-9 changing a suggested set leaves last time as it was', async () => {
+    const ctx = await testContext();
+    await benchFiveFourThree(ctx);
+    const w = await startWorkout(ctx, null);
+    await addWorkoutExercise(ctx, w.id, 'Bench Press');
+    const { exercise, sets } = (await loadWorkout(ctx.db, w.id)).exercises[0];
+    await updateSet(ctx, sets[0].id, { weightG: 110000, reps: 2 });
+    expect((await previousSets(ctx, [exercise.id], w.id)).get(exercise.id)?.map((s) => [s.weightG, s.reps]))
+      .toEqual([[100000, 5], [100000, 4], [90000, 3]]);
+  });
+
+  it('WR-1 a skipped set is offered again; only removing a set changes the count', async () => {
+    const ctx = await testContext();
+    const past = await benchFiveFourThree(ctx);
+    let w = await startWorkout(ctx, null);
+    await addWorkoutExercise(ctx, w.id, 'Bench Press');
+    let ex = (await loadWorkout(ctx.db, w.id)).exercises[0];
+    await updateSet(ctx, ex.sets[0].id, { reps: 6 }); // sets 2 and 3 skipped
+    await finishWorkout(ctx, w.id);
+    ctx.advance(24 * 60 * MIN);
+
+    w = await startWorkout(ctx, null);
+    await addWorkoutExercise(ctx, w.id, 'Bench Press');
+    expect(await rowsOf(ctx, w.id)).toEqual([[1, 100000, 6, false], [2, 100000, 4, false], [3, 90000, 3, false]]);
+    ex = (await loadWorkout(ctx.db, w.id)).exercises[0];
+    const previous = (await previousSets(ctx, [ex.exercise.id], w.id)).get(ex.exercise.id)!;
+    expect(ex.sets.map((s) => previousForSet(s, previous)?.reps)).toEqual([6, undefined, undefined]);
+    await removeSet(ctx, ex.sets[2].id);
+    await updateSet(ctx, ex.sets[0].id, { reps: 6 });
+    await finishWorkout(ctx, w.id);
+    ctx.advance(24 * 60 * MIN);
+
+    w = await startWorkout(ctx, null);
+    await addWorkoutExercise(ctx, w.id, 'Bench Press');
+    expect(await rowsOf(ctx, w.id)).toHaveLength(2);
+    expect(await rowsOf(ctx, past)).toHaveLength(3);
+  });
+
+  it('WR-10 entering reps marks a set done, emptying them or typing 0 clears it; a new weight alone does not', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    const s = await addSet(ctx, await addWorkoutExercise(ctx, w.id, 'Squat', 'barbell'), 100000);
+    const done = async () => (await rowsOf(ctx, w.id))[0][3];
+    await updateSet(ctx, s, { weightG: 110000 });
+    expect(await done()).toBe(false);
+    await updateSet(ctx, s, { reps: 5 });
+    expect(await done()).toBe(true);
+    await updateSet(ctx, s, { weightG: 120000 });
+    expect(await done()).toBe(true);
+    for (const reps of [0, null]) {
+      await updateSet(ctx, s, { reps });
+      expect(await done()).toBe(false);
+    }
+  });
+
   it('WR-12 detects template changes and applies each answer', async () => {
     const ctx = await testContext();
     const id = await pushDay(ctx);
@@ -183,11 +300,11 @@ describe('workouts (WR)', () => {
     const dips = await addWorkoutExercise(ctx, w.id, 'Dips', 'bodyweight');
     const plank = await addWorkoutExercise(ctx, w.id, 'Plank', 'timed');
     const plain = await addSet(ctx, dips);
-    await updateSet(ctx, plain, { reps: 12, done: true });
+    await updateSet(ctx, plain, { reps: 12 });
     const weighted = await addSet(ctx, dips, 11340);
-    await updateSet(ctx, weighted, { reps: 8, done: true });
+    await updateSet(ctx, weighted, { reps: 8 });
     const hold = await addSet(ctx, plank);
-    await updateSet(ctx, hold, { durationS: 90, done: true });
+    await updateSet(ctx, hold, { durationS: 90 });
     await finishWorkout(ctx, w.id);
 
     const saved = await loadWorkout(ctx.db, w.id);
@@ -303,7 +420,7 @@ describe('progress (PR) and settings (AC)', () => {
     const w2 = await startWorkout(ctx, id);
     const we = w2.exercises[0].id;
     await setWarmups(ctx, we, [{ weightG: 200000, reps: 1 }]);
-    await updateSet(ctx, w2.exercises[0].sets[0].id, { weightG: 63503, done: true });
+    await updateSet(ctx, w2.exercises[0].sets[0].id, { weightG: 63503, reps: 8 });
     await finishWorkout(ctx, w2.id);
     ctx.advance(24 * 60 * MIN);
     const w3 = await logOneWorkout(ctx, id, 90000);
@@ -313,15 +430,14 @@ describe('progress (PR) and settings (AC)', () => {
     expect((await exerciseHistory(ctx, exerciseId)).map((h) => h.sets.length)).toEqual([1, 1]);
   });
 
-  it('PR-1/HI-1/WR-9 only sets marked done count: pre-filled or typed sets that were never done are not results', async () => {
+  it('PR-1/HI-1/WR-9 only done sets count: a suggested set, or one with only a weight typed, is not a result', async () => {
     const ctx = await testContext();
     const id = await pushDay(ctx);
     const first = await logOneWorkout(ctx, id, 61235, 8);
-    // Second workout: the set is pre-filled from the first one and a heavier one is typed, but nothing is marked done.
+    // Second workout: the set is pre-filled from the first one and a heavier weight is typed, but no reps are entered.
     const w2 = await startWorkout(ctx, id);
     expect(w2.exercises[0].sets.map((s) => [s.weightG, s.done])).toEqual([[61235, false]]);
     const typed = await addSet(ctx, w2.exercises[0].id, 100000);
-    await updateSet(ctx, typed, { reps: 5 });
     await finishWorkout(ctx, w2.id);
     ctx.advance(24 * 60 * MIN);
     const exerciseId = w2.exercises[0].exercise.id;
@@ -337,8 +453,8 @@ describe('progress (PR) and settings (AC)', () => {
     const prev = await previousSets(ctx, [exerciseId], w3.id);
     expect(prev.get(exerciseId)?.map((s) => [s.weightG, s.reps])).toEqual([[61235, 8]]);
 
-    // Marking the typed set done afterwards (editing the past workout) makes it count.
-    await updateSet(ctx, typed, { done: true });
+    // Entering its reps afterwards (editing the past workout) makes it count.
+    await updateSet(ctx, typed, { reps: 5 });
     expect((await bestWeightSeries(ctx, exerciseId)).map((p) => p.bestG)).toEqual([61235, 100000]);
     expect((await listJournal(ctx)).find((j) => j.id === w2.id)?.setCount).toBe(1);
   });

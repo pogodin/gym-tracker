@@ -1,7 +1,7 @@
 // Logging a workout (WR-*): start/resume, exercises, sets, warm-ups, finish, cancel, auto-finish.
 import type { Db } from '../db';
 import type { ExerciseKind, FinishReason, Workout, WorkoutExercise, WorkoutSet, TrashReason } from '../../domain/model';
-import { nextWorkingSetNumber, planWorkout, templateDiff, weightForNewSet } from '../../domain/workoutRules';
+import { isPerformed, nextWorkingSetNumber, planSets, planWorkout, templateDiff, weightForNewSet } from '../../domain/workoutRules';
 import { autoFinishTime, shouldAutoFinish } from '../../domain/autoFinish';
 import { recordChange, type DataContext } from '../context';
 import { uuidv7 } from '../ids';
@@ -100,9 +100,11 @@ export async function startWorkout(ctx: DataContext, templateId: string | null):
 
     const template = templateId ? await getTemplate(ctx, templateId, tx) : null;
     const last = templateId ? await lastFinishedOfTemplate(tx, templateId) : null;
+    const exerciseIds = template ? template.exercises.map((e) => e.id) : null;
     const plan = planWorkout(
-      template ? template.exercises.map((e) => e.id) : null,
-      last ? last.exercises.map((e) => ({ exerciseId: e.exercise.id, sets: e.sets })) : null);
+      exerciseIds,
+      last ? last.exercises.map((e) => ({ exerciseId: e.exercise.id, sets: e.sets })) : null,
+      await previousSets({ ...ctx, db: tx }, exerciseIds ?? []));
 
     const workoutId = uuidv7(ctx.now());
     await tx.run(
@@ -119,12 +121,19 @@ export async function startWorkout(ctx: DataContext, templateId: string | null):
   return loadWorkout(ctx.db, id);
 }
 
+/** WR-10. In a live workout the exercise arrives with last time's sets to do again (WR-1). */
 export async function addWorkoutExercise(ctx: DataContext, workoutId: string, name: string, kind?: ExerciseKind): Promise<string> {
   return ctx.db.transaction(async (tx) => {
     const exercise = await getOrCreateExercise(ctx, tx, name, kind);
     const [{ n }] = await tx.all<{ n: number }>(
       'SELECT COUNT(*) AS n FROM workout_exercise WHERE workout_id = ? AND deleted_at IS NULL', [workoutId]);
     const id = await insertWorkoutExercise(ctx, tx, workoutId, exercise.id, n);
+    // Not when editing a past workout: suggestions there would look like something that was done.
+    const [{ finished_at }] = await tx.all<{ finished_at: number | null }>('SELECT finished_at FROM workout WHERE id = ?', [workoutId]);
+    if (finished_at === null) {
+      const previous = (await previousSets({ ...ctx, db: tx }, [exercise.id], workoutId)).get(exercise.id) ?? [];
+      for (const s of planSets(previous)) await insertSet(ctx, tx, id, { ...s, isWarmup: false, done: false });
+    }
     await touchWorkout(ctx, tx, workoutId);
     return id;
   });
@@ -193,8 +202,9 @@ export async function addSet(ctx: DataContext, workoutExerciseId: string, explic
   });
 }
 
-export type SetPatch = Partial<Pick<WorkoutSet, 'weightG' | 'reps' | 'durationS' | 'done'>>;
+export type SetPatch = Partial<Pick<WorkoutSet, 'weightG' | 'reps' | 'durationS'>>;
 
+/** WR-10: entering reps (or seconds) marks the set done; emptying them clears the mark. */
 export async function updateSet(ctx: DataContext, setId: string, patch: SetPatch) {
   await ctx.db.transaction(async (tx) => {
     const cols: string[] = [];
@@ -202,7 +212,7 @@ export async function updateSet(ctx: DataContext, setId: string, patch: SetPatch
     if ('weightG' in patch) { cols.push('weight_g = ?'); params.push(patch.weightG ?? null); }
     if ('reps' in patch) { cols.push('reps = ?'); params.push(patch.reps ?? null); }
     if ('durationS' in patch) { cols.push('duration_s = ?'); params.push(patch.durationS ?? null); }
-    if ('done' in patch) { cols.push('done = ?'); params.push(patch.done ? 1 : 0); }
+    if ('reps' in patch || 'durationS' in patch) { cols.push('done = ?'); params.push(isPerformed(patch.reps ?? patch.durationS) ? 1 : 0); }
     if (!cols.length) return;
     await tx.run(`UPDATE workout_set SET ${cols.join(', ')}, updated_at = ?, device_id = ? WHERE id = ?`,
       [...params, ctx.hlc.now(), ctx.deviceId, setId]);
@@ -299,8 +309,9 @@ export async function applyTemplateChoice(ctx: DataContext, workout: Workout, ch
 }
 
 /**
- * WR-9: for each exercise, the working sets marked done in the most recent finished (not trashed) workout
- * where it has any, other than `excludeWorkoutId`. Sets never marked done were not performed.
+ * WR-1, WR-9: for each exercise, all working sets of the most recent finished (not trashed) workout where at
+ * least one was done, other than `excludeWorkoutId`. Skipped sets are included with `done: false`, so they are
+ * planned again; `previousForSet` leaves them out of "Last time".
  */
 export async function previousSets(ctx: DataContext, exerciseIds: string[], excludeWorkoutId?: string): Promise<Map<string, WorkoutSet[]>> {
   const result = new Map<string, WorkoutSet[]>();
@@ -311,7 +322,7 @@ export async function previousSets(ctx: DataContext, exerciseIds: string[], excl
          AND EXISTS (SELECT 1 FROM workout_set s WHERE s.workout_exercise_id = we.id AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1)
        ORDER BY w.started_at DESC, we.position LIMIT 1`, [exerciseId, excludeWorkoutId ?? '']);
     if (!we) continue;
-    result.set(exerciseId, (await setsOf(ctx.db, we.id)).filter((s) => !s.isWarmup && s.done));
+    result.set(exerciseId, (await setsOf(ctx.db, we.id)).filter((s) => !s.isWarmup));
   }
   return result;
 }

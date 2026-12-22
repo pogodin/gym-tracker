@@ -1,0 +1,51 @@
+# WR-1, WR-9, WR-10: an exercise done before opens with last time's sets; only entered reps count;
+# a skipped set comes back; "Last time" stays visible next to other numbers.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Push Day" }
+# Three sets, the last one lighter; 5 and 4 reps, the third is skipped.
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "5"
+- pressKey: Enter
+- assertVisible: { id: "set-0-0-done" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-1-reps" }
+- inputText: "4"
+- pressKey: Enter
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-2-weight" }
+- inputText: "115"
+- pressKey: Enter
+- assertNotVisible: { id: "set-0-2-done" }
+- tapOn: { id: "finish-workout" }
+- assertVisible: { id: "journal-item-0" }
+# Next workout: the same three sets, none done yet.
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "template-start-Push Day" }
+- assertVisible: { id: "set-0-0-weight", text: "135" }
+- assertVisible: { id: "set-0-0-previous", text: "135 × 5" }
+- assertVisible: { id: "set-0-1-previous", text: "135 × 4" }
+- assertVisible: { id: "set-0-2-weight", text: "115" }
+- assertNotVisible: { id: "set-0-0-done" }
+# Other weight and reps than last time: last time stays beside them.
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "145"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "6"
+- pressKey: Enter
+- assertVisible: { id: "set-0-0-done" }
+- assertVisible: { id: "set-0-0-weight", text: "145" }
+- assertVisible: { id: "set-0-0-previous", text: "135 × 5" }
+- assertVisible: { id: "set-0-1-previous", text: "135 × 4" }
+# The same reps as last time: a tap fills them in, nothing to type.
+- assertNotVisible: { id: "set-0-1-done" }
+- tapOn: { id: "set-0-1-reps" }
+- pressKey: Enter
+- assertVisible: { id: "set-0-1-done" }
+- assertVisible: { id: "set-0-1-reps", text: "4" }

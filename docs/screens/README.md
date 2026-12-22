@@ -19,13 +19,13 @@ Code: `src/ui/screens/`. Default layout: `src/ui/layout/defaultLayout.ts`. Block
 | Profile | `/profile` | `Profile.tsx`, `AccountSection.tsx` | `profile.body` |
 | Trash | `/profile/trash` | `Profile.tsx` | none |
 
-Journal, Analytics and the "previous" column count only sets marked done; a past workout's page shows the other sets dimmed as "not done". Signing out (Profile → Account) saves to the account and then removes the data from the phone.
+Journal, Analytics and the "Last time" column count only done sets (reps entered); a past workout's page shows the other sets dimmed as "not done". Signing out (Profile → Account) saves to the account and then removes the data from the phone.
 
 Opening the app while a workout is unfinished goes straight to `/workout` (WR-8, `ResumeOnOpen` in `App.tsx`).
 
 Shared on the main tabs (`Shell.tsx`): bottom bar `Journal | + | Analytics` (`nav.bar`, `nav.center`) and an optional corner (`nav.corner`). The assistant sheet (`Assistant.tsx`) opens from the assistant button on Journal and Workout.
 
-The "Add exercise" sheet (`ExercisePicker.tsx`) is shared by the template editor, the workout and past workouts. While typing it suggests up to 5 exercises: the user's own first (TP-5), then the built-in catalogue (TP-6). A tap on a suggestion takes its type; for any other name the user picks the type.
+The "Add exercise" sheet (`ExercisePicker.tsx`) is shared by the template editor, the workout and past workouts. While typing it suggests up to 5 exercises: the user's own first (TP-5), then the built-in catalogue (TP-6). A tap on a suggestion takes its type; for any other name the user picks the type. In the workout, a suggestion whose main muscle was trained in the last days shows "Rest" or "Go light" with the reason (TP-7, `src/domain/muscleRest.ts`).
 
 ## What the assistant can change
 

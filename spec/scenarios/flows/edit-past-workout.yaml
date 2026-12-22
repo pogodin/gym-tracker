@@ -10,7 +10,7 @@ tags: [history]
 - inputText: "135"
 - tapOn: { id: "set-0-0-reps" }
 - inputText: "8"
-- tapOn: { id: "set-0-0-done" }
+- pressKey: Enter                                # reps entered = set done (WR-10)
 - tapOn: { id: "finish-workout" }
 - tapOn: { id: "journal-item-0" }
 - tapOn: { id: "workout-edit" }

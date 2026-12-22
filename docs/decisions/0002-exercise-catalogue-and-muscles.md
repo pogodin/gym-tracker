@@ -1,6 +1,6 @@
 # 0002. Exercise catalogue and muscle groups
 
-- Status: **proposed** (2026-12-22)
+- Status: **accepted** (2026-12-22, with pull request #48)
 - Type: architecture and data
 - Research: [exercise-catalogue.md](../research/exercise-catalogue.md)
 
@@ -10,10 +10,10 @@ Exercises are only names. The app cannot suggest an exercise the user has not ty
 
 ## Solution
 
-1. **Catalogue in the app**: the popular gym exercises (213) with equipment, main and helping muscles, and other names. Works offline. *(Step 1, this pull request.)*
+1. **Catalogue in the app**: the popular gym exercises (213) with equipment, main and helping muscles, and other names. Works offline. *(Step 1, done.)*
 2. **Similar = shares a main muscle.** Computed from the catalogue, no hand-written pairs.
-3. **Unknown names go to the server**, which finds the muscles in the background, once per name for all users. *(Step 2.)*
-4. **Rest mark in the exercise picker**: when the muscle was last trained and by what. *(Step 3.)*
+3. **Unknown names go to the server**, which finds the muscles in the background, once per name for all users. *(Step 2, next.)*
+4. **Rest mark in the exercise picker**: when the muscle was last trained and by what. *(Step 3, done before step 2: it needs only the catalogue. Rule TP-7.)* Only in a live workout, because a template is not for a particular day.
 
 ## Before
 
