@@ -40,9 +40,11 @@ jobs:
           echo "Changed protected files:"; echo "$changed"
           # Dependabot may change action versions in ci.yml: "uses:" lines and nothing else.
           if [ "$AUTHOR" = "dependabot[bot]" ] && [ "$changed" = ".github/workflows/ci.yml" ]; then
-            other=$(git diff -U0 "$BASE...$HEAD" -- .github/workflows/ci.yml | grep -E '^[+-]' | grep -vE '^(---|\+\+\+) ' | grep -vE '^[+-] *(- )?uses: [A-Za-z0-9_./-]+@[A-Za-z0-9._-]+( +#.*)?$' || true)
-            if [ -z "$other" ]; then echo "Only action versions changed: allowed"; exit 0; fi
-            echo "Other lines changed:"; echo "$other"
+            lines=$(git diff -U0 "$BASE...$HEAD" -- .github/workflows/ci.yml | grep -E '^[+-]' | grep -vE '^(---|\+\+\+) ')
+            other=$(grep -vE '^[+-] *(- )?uses: [A-Za-z0-9_./-]+@[A-Za-z0-9._-]+( +#.*)?$' <<<"$lines" || true)
+            names() { grep "^[$1]" <<<"$lines" | sed -E 's/.*uses: ([^@]+)@.*/\1/' | sort; }
+            if [ -z "$other" ] && [ "$(names -)" = "$(names +)" ]; then echo "Only action versions changed: allowed"; exit 0; fi
+            echo "More than action versions changed:"; echo "$lines"
           fi
           if [ "$HAS_GATE_SPEC" = "true" ]; then echo "gate:spec PR: allowed"; exit 0; fi
           echo "::error::spec/ and the CI definition can change only in a PR labeled gate:spec."
