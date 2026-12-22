@@ -1,0 +1,100 @@
+// The screens that every pull request is photographed on, before and after (docs/testing/ui-screenshots.md).
+// Add a screen or a state here when you build one. Each `open` starts from an empty app in a clean browser.
+// The clock is frozen, so timers and dates look the same in both versions.
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.parse('2027-03-15T18:00:00Z');
+
+const id = (page, x) => page.locator(`[id="${x}"]`).first();
+const text = (page, t) => page.getByText(t, { exact: true }).first();
+
+async function openApp(page, url, now = NOW) {
+  await page.clock.setFixedTime(now);
+  await page.goto(url);
+  await id(page, 'start-workout').waitFor({ timeout: 30000 });
+}
+
+async function createProgram(page) {
+  await id(page, 'start-workout').click();
+  await text(page, 'New template').click();
+  await id(page, 'template-name-input').fill('Push Day');
+  for (const name of ['Bench Press', 'Overhead Press']) {
+    await id(page, 'add-exercise').click();
+    await page.keyboard.type(name);
+    await text(page, 'Barbell').click();
+  }
+  await text(page, 'Save').click();
+  await id(page, 'template-start-Push Day').waitFor();
+}
+
+async function logSet(page, exercise, set, weight, reps) {
+  await id(page, `set-${exercise}-${set}-weight`).fill(String(weight));
+  await id(page, `set-${exercise}-${set}-reps`).fill(String(reps));
+  await id(page, `set-${exercise}-${set}-done`).click();
+}
+
+/** An app that has been used: one program and three finished workouts with growing weights. The last one skips a set. */
+async function usedApp(page, url) {
+  const start = NOW - 14 * DAY;
+  await openApp(page, url, start);
+  await createProgram(page);
+  for (const [i, weight] of [135, 140, 150].entries()) {
+    if (i) {
+      await page.clock.setFixedTime(start + i * 5 * DAY);
+      await id(page, 'start-workout').click();
+    }
+    await id(page, 'template-start-Push Day').click();
+    if (!i) for (const exercise of [0, 0, 1]) await id(page, `add-set-${exercise}`).click(); // later workouts repeat these sets
+    await logSet(page, 0, 0, weight, 8);
+    if (i < 2) await logSet(page, 0, 1, weight, 6);
+    await logSet(page, 1, 0, weight - 50, 10);
+    await id(page, 'finish-workout').click();
+    await id(page, 'journal-item-0').waitFor();
+  }
+  await page.clock.setFixedTime(NOW);
+}
+
+async function workout(page, url) {
+  await usedApp(page, url);
+  await id(page, 'start-workout').click();
+  await id(page, 'template-start-Push Day').click();
+  await logSet(page, 0, 0, 155, 8);
+}
+
+async function profile(page, url) {
+  await openApp(page, url);
+  await id(page, 'profile').click();
+}
+
+const dark = { context: { colorScheme: 'dark' } };
+
+export default {
+  viewport: { width: 390, height: 844 },
+  // The dev server (the production build only runs inside the phone app), signed out, with no API behind it.
+  serve: (dir, port) => ({
+    cwd: dir,
+    command: `exec npx vite --port ${port} --strictPort`,
+    env: { VITE_AUTH_MODE: 'test', VITE_AI_MODE: 'recorded', VITE_API_URL: 'http://localhost:9' },
+  }),
+  screens: [
+    { name: 'journal-empty', title: 'Journal, first start', open: (p, u) => openApp(p, u) },
+    { name: 'journal', title: 'Journal', open: usedApp },
+    { name: 'journal-calendar', title: 'Journal, calendar', open: async (p, u) => { await usedApp(p, u); await id(p, 'journal-toggle').click(); } },
+    { name: 'start', title: 'Start a workout', open: async (p, u) => { await usedApp(p, u); await id(p, 'start-workout').click(); await id(p, 'template-start-Push Day').waitFor(); } },
+    { name: 'program', title: 'Program', open: async (p, u) => { await openApp(p, u); await createProgram(p); await id(p, 'template-item-Push Day').click(); await text(p, 'Bench Press').waitFor(); } },
+    { name: 'program-edit', title: 'Edit a program', open: async (p, u) => { await openApp(p, u); await createProgram(p); await id(p, 'template-menu-Push Day').click(); await text(p, 'Edit').click(); await id(p, 'template-name-input').waitFor(); } },
+    { name: 'exercise-picker', title: 'Add an exercise', open: async (p, u) => { await openApp(p, u); await id(p, 'start-workout').click(); await text(p, 'New template').click(); await id(p, 'add-exercise').click(); await p.keyboard.type('Bench'); } },
+    { name: 'workout', title: 'Workout', open: workout },
+    { name: 'workout-finish', title: 'Finishing a changed workout', open: async (p, u) => {
+      await workout(p, u);
+      await id(p, 'add-exercise').click(); await p.keyboard.type('Curl'); await text(p, 'Dumbbell / machine').click();
+      await id(p, 'finish-workout').click(); await text(p, 'Update template?').waitFor();
+    } },
+    { name: 'past-workout', title: 'Past workout', open: async (p, u) => { await usedApp(p, u); await id(p, 'journal-item-0').click(); await id(p, 'workout-edit').waitFor(); } },
+    { name: 'analytics', title: 'Analytics', open: async (p, u) => { await usedApp(p, u); await id(p, 'nav-analytics').click(); await id(p, 'chart-card-0').waitFor(); } },
+    { name: 'exercise-history', title: 'Exercise history', open: async (p, u) => { await usedApp(p, u); await id(p, 'nav-analytics').click(); await id(p, 'chart-card-0').getByRole('link').click(); await id(p, 'chart-card-0').waitFor({ state: 'detached' }); } },
+    { name: 'profile', title: 'Profile', open: profile },
+    { name: 'assistant', title: 'Assistant', open: async (p, u) => { await openApp(p, u); await id(p, 'assistant-open').click(); await id(p, 'assistant-input').waitFor(); } },
+    { name: 'journal-dark', title: 'Journal, dark theme', open: usedApp, ...dark },
+    { name: 'workout-dark', title: 'Workout, dark theme', open: workout, ...dark },
+  ],
+};
