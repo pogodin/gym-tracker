@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "pr": 70,
+  "sha": "8222d085e4caec27cf6a50bb6bcaa864f6a6f448",
+  "unchanged": 16,
+  "screens": [
+    {
+      "name": "exercise-picker-rest",
+      "title": "Add an exercise, muscle trained lately",
+      "share": 0.16113,
+      "regions": [
+        {
+          "x": 0,
+          "y": 0.3164,
+          "w": 1,
+          "h": 0.3341
+        },
+        {
+          "x": 0.0282,
+          "y": 0.6576,
+          "w": 0.8256,
+          "h": 0.1445
+        }
+      ],
+      "before": {
+        "file": "exercise-picker-rest-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "exercise-picker-rest-after.png",
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}
