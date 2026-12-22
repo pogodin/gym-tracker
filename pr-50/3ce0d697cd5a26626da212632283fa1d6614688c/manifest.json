@@ -1,25 +1,42 @@
 {
   "version": 1,
   "pr": 50,
-  "sha": "3b9f5c492bd583b5b9a851c59efeca479326eb47",
+  "sha": "3ce0d697cd5a26626da212632283fa1d6614688c",
   "unchanged": 13,
   "screens": [
     {
-      "name": "workout-dark",
-      "title": "Workout, dark theme",
-      "share": 0.30174,
+      "name": "workout-repeated-exercise",
+      "title": "Adding an exercise done before",
+      "share": 0.07573,
       "regions": [
         {
           "x": 0.0077,
-          "y": 0.2121,
+          "y": 0.1363,
           "w": 0.9897,
-          "h": 0.4858
-        },
+          "h": 0.4479
+        }
+      ],
+      "before": {
+        "file": "workout-repeated-exercise-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "workout-repeated-exercise-after.png",
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "workout-dark",
+      "title": "Workout, dark theme",
+      "share": 0.03426,
+      "regions": [
         {
-          "x": 0.3154,
-          "y": 0.705,
-          "w": 0.3538,
-          "h": 0.0308
+          "x": 0.0692,
+          "y": 0.1363,
+          "w": 0.8872,
+          "h": 0.4194
         }
       ],
       "before": {
@@ -36,13 +53,13 @@
     {
       "name": "workout",
       "title": "Workout",
-      "share": 0.09811,
+      "share": 0.016,
       "regions": [
         {
-          "x": 0.0077,
-          "y": 0.231,
-          "w": 0.9897,
-          "h": 0.5047
+          "x": 0.0692,
+          "y": 0.1363,
+          "w": 0.8872,
+          "h": 0.4005
         }
       ],
       "before": {
@@ -57,38 +74,15 @@
       }
     },
     {
-      "name": "workout-repeated-exercise",
-      "title": "Adding an exercise done before",
-      "share": 0.05007,
-      "regions": [
-        {
-          "x": 0.0077,
-          "y": 0.1742,
-          "w": 0.9897,
-          "h": 0.3436
-        }
-      ],
-      "before": {
-        "file": "workout-repeated-exercise-before.png",
-        "width": 390,
-        "height": 844
-      },
-      "after": {
-        "file": "workout-repeated-exercise-after.png",
-        "width": 390,
-        "height": 844
-      }
-    },
-    {
       "name": "workout-finish",
       "title": "Finishing a changed workout",
-      "share": 0.03562,
+      "share": 0.01544,
       "regions": [
         {
-          "x": 0.0487,
-          "y": 0.231,
+          "x": 0.0692,
+          "y": 0.1363,
           "w": 0.8872,
-          "h": 0.4668
+          "h": 0.5616
         }
       ],
       "before": {
