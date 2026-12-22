@@ -6,8 +6,8 @@ Date: 2026-12-22. Input for [decision 0002](../decisions/0002-exercise-catalogue
 
 | Question | Answer |
 |---|---|
-| How many exercises, and which? | 50. They cover every exercise in the published "most logged" lists we found, and every muscle group we track |
-| Take an existing database? | No. Write our own 50, using a public-domain one as a cross-check |
+| How many exercises, and which? | 213: the popular strength exercises by published counts of logged sets, for every muscle group we track |
+| Take an existing database? | No. Write our own, using a public-domain one as a cross-check |
 | When are two exercises "similar"? | When they share a main muscle. No hand-written pairs |
 | How long should a muscle rest? | Mark a muscle trained today, yesterday or two days ago. Advice, never a block |
 | How do unknown exercises get muscles? | The server asks a small model once per new name, in the background, and remembers the answer for everyone |
@@ -15,27 +15,32 @@ Date: 2026-12-22. Input for [decision 0002](../decisions/0002-exercise-catalogue
 <!-- spec: covers=src/domain/exerciseCatalog.ts -->
 ## 1. Which exercises
 
-Two workout apps publish what their users really log:
+The first version had 50 exercises. The owner asked for all popular ones, so the list now follows counts of what people really log:
 
-- [StrengthLog](https://www.strengthlog.com/most-popular-exercises/), over 700,000 users, share of all sets: top 25 overall, for men and for women. Bench press 9.7%, squat 7.0%, deadlift 5.0%, lat pulldown 3.8%, overhead press 3.4%, barbell row 3.2%. The overall top 25 adds up to about 63% of all sets.
-- [Fitbod 2025](https://fitbod.me/blog/fitbod-2025-state-of-strength-report/), about 71 million workouts, top 5: dumbbell curl, lat pulldown, dumbbell bench press, hammer curl, dumbbell row.
+- [Fitbod exercise pages](https://fitbod.me/exercises): sets logged per exercise. We read the 15 muscle pages and the barbell, dumbbell and kettlebell pages. The dumbbell curl leads with 12.0 million sets.
+- [StrengthLog](https://www.strengthlog.com/most-popular-exercises/), over 700,000 users: top 25 by share of all sets, overall, for men and for women. Near-identical entries are merged under one shared name (pushdown with bar and with rope).
+- [JEFIT](https://www.jefit.com/exercise-tips/most-popular-jefit-exercise-for-major-muscle-groups): its lists of the most popular exercises per muscle group.
 
-How the 50 were chosen:
+How the list was made:
 
-1. Everything in those lists. Near-identical entries are merged as other names of one exercise: pushdown with bar and with rope; stiff-legged and Romanian deadlift.
-2. The common machine or dumbbell version of a barbell lift, because people swap them when equipment is busy (machine chest press, machine row, hack squat).
-3. Fillers so that every muscle group has at least one exercise that targets it (calves, inner thigh, abs, lower back). This step is our judgement, not data.
+1. Strength exercises with roughly 300,000 logged sets or more on Fitbod.
+2. Well-known exercises below that count, or without a count there (Pendlay row, pullover, Olympic lifts, farmer's walk, Pallof press, Nordic curl, muscle-up). This step is our judgement.
+3. Left out: stretches, foam rolling, warm-up drills, exercises for bands, TRX and balance trainers, two exercises done as one (curl to press), and small variations of an exercise already in the list (hand-release push-up, pause bench press).
 
-Result by equipment: 12 barbell, 12 dumbbell, 13 machine, 5 cable, 8 bodyweight. Both sources are apps for people who already lift, so beginners' machines may be under-represented; the list of unknown names (section 4) will show what is missing.
+Result by equipment: 40 barbell, 49 dumbbell, 37 machine, 25 cable, 7 kettlebell, 55 bodyweight.
+
+**Order of suggestions.** Each exercise carries its Fitbod count in hundreds of thousands of sets, rounded; 1 is the minimum and also stands for "no count found". When several exercises fit the typed text equally well, the more popular one comes first. The number is used for nothing else.
 
 ## 2. Existing databases
 
 | Database | Size | Licence | Verdict |
 |---|---|---|---|
 | [free-exercise-db](https://github.com/yuhonas/free-exercise-db) | 897 in the current file | Public domain (Unlicense); its images are not cleared | Used to cross-check muscles |
-| [wger](https://github.com/wger-project/wger) | not checked | not verified here | Not needed for 50 entries |
+| [wger](https://github.com/wger-project/wger) | not checked | not verified here | Not needed |
 
 Why not import it: names are not what people type ("Barbell Bench Press - Medium Grip", "Side Lateral Raise"), and it has a single "shoulders" group. With one shoulder group, bench press, lateral raise and face pull would all look alike, although they train the front, side and rear part. We therefore use 18 groups, with shoulders split in three.
+
+**Check.** 121 of our 213 exercises have a namesake in that database. For 113 of them our main muscles include one of its main muscles. The other 8 differ on purpose: flutter kick, mountain climber, hang clean, snatch, sumo deadlift, reverse curl, reverse hyperextension and side-lying leg raise.
 
 Where our muscles differ from it on purpose: rows target both `lats` and `upper_back`, squats and leg presses target `quads` and `glutes`, the deadlift adds `lower_back`, and close-grip bench press counts for `chest` too. These choices make the rest hint more careful.
 
@@ -83,6 +88,8 @@ First the phone checks the catalogue and its other names, ignoring case, word or
 
 ## Not verified
 
+- The muscles of the 92 exercises without a namesake in the public database. They follow the same rules, but nothing independent checked them.
+- Fitbod's pages for quads and abs were cut off near the end, so a popular exercise low on those pages may be missing.
 - Names in other languages: "Жим лёжа" gets no suggestions and depends on the server step.
-- Model accuracy on real gym names. Before switching it on: run the 50 catalogue names and about 50 rarer ones through the model and compare with the catalogue and free-exercise-db.
+- Model accuracy on real gym names. Before switching it on: run the catalogue names and about 50 rarer ones through the model and compare with the catalogue and free-exercise-db.
 - Whether people find the rest mark useful or annoying. That is a question for the beta.

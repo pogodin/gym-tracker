@@ -4,9 +4,9 @@ import { EXERCISE_CATALOG, MUSCLES, exerciseNameKey, findInCatalog, suggestFromC
 const names = (text: string) => suggestFromCatalog(text).map((e) => e.name);
 
 describe('exercise catalogue (TP-6)', () => {
-  it('has about 50 exercises, and each muscle is the main target of at least one', () => {
-    expect(EXERCISE_CATALOG).toHaveLength(50);
-    for (const m of MUSCLES) expect(EXERCISE_CATALOG.some((e) => e.primary.includes(m)), m).toBe(true);
+  it('covers the popular exercises, and each muscle is the main target of at least two', () => {
+    expect(EXERCISE_CATALOG).toHaveLength(213);
+    for (const m of MUSCLES) expect(EXERCISE_CATALOG.filter((e) => e.primary.includes(m)).length, m).toBeGreaterThan(1);
   });
 
   it('has a primary muscle for every exercise and never lists a muscle twice', () => {
@@ -25,8 +25,8 @@ describe('exercise catalogue (TP-6)', () => {
     }
   });
 
-  it('covers barbell, dumbbell, machine, cable and bodyweight', () => {
-    expect(new Set(EXERCISE_CATALOG.map((e) => e.equipment))).toEqual(new Set(['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight']));
+  it('covers every kind of equipment', () => {
+    expect(new Set(EXERCISE_CATALOG.map((e) => e.equipment))).toEqual(new Set(['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell']));
     expect(findInCatalog('Plank')?.kind).toBe('timed');
     expect(findInCatalog('Leg Press')?.kind).toBe('dumbbell_machine');
   });
@@ -38,13 +38,13 @@ describe('exercise catalogue (TP-6)', () => {
     expect(findInCatalog('Zercher carry')).toBeUndefined();
   });
 
-  it('suggests by the start of any word, names before aliases', () => {
-    expect(names('bench')).toEqual(['Bench Press', 'Incline Bench Press', 'Dumbbell Bench Press', 'Close-Grip Bench Press', 'Incline Dumbbell Press']);
+  it('suggests by the start of any word: names before aliases, popular exercises first', () => {
+    expect(names('bench')).toEqual(['Bench Press', 'Bench Dip', 'Dumbbell Bench Press', 'Incline Bench Press', 'Close-Grip Bench Press']);
     expect(names('inc be')[0]).toBe('Incline Bench Press');
     expect(names('ohp')).toEqual(['Overhead Press']);
-    expect(names('rdl')).toEqual(['Romanian Deadlift']);
-    for (const n of ['pushups', 'push ups']) expect(names(n), n).toEqual(['Push-Up']);
-    expect(names('sit ups')).toEqual(['Crunch']);
+    expect(names('rdl')[0]).toBe('Romanian Deadlift');
+    for (const n of ['pushups', 'push ups']) expect(names(n)[0], n).toBe('Push-Up');
+    expect(names('sit ups')[0]).toBe('Sit-Up');
     expect(names('curls')).toContain('Barbell Curl');
     expect(names('squat')[0]).toBe('Squat');
     expect(names('  ')).toEqual([]);

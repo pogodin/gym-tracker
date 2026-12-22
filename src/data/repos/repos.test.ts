@@ -84,12 +84,14 @@ describe('templates (TP)', () => {
   });
   it('TP-6 suggests the user\'s exercises first, then the catalogue, without offering one exercise twice', async () => {
     const ctx = await testContext();
-    expect(await suggestForPicker(ctx, 'leg pr')).toEqual([{ name: 'Leg Press', kind: 'dumbbell_machine', label: 'Machine', own: false }]);
+    expect((await suggestForPicker(ctx, 'leg press'))[0]).toEqual({ name: 'Leg Press', kind: 'dumbbell_machine', label: 'Machine', own: false });
     await ctx.db.transaction((tx) => getOrCreateExercise(ctx, tx, 'bench press'));
     await ctx.db.transaction((tx) => getOrCreateExercise(ctx, tx, 'OHP'));
     const bench = await suggestForPicker(ctx, 'bench');
-    expect(bench.map((s) => [s.name, s.own])).toEqual([['bench press', true], ['Incline Bench Press', false], ['Dumbbell Bench Press', false], ['Close-Grip Bench Press', false], ['Incline Dumbbell Press', false]]);
-    expect((await suggestForPicker(ctx, 'overhead pr')).map((s) => [s.name, s.own])).toEqual([['OHP', true]]);
+    expect(bench.map((s) => [s.name, s.own])).toEqual([['bench press', true], ['Bench Dip', false], ['Dumbbell Bench Press', false], ['Incline Bench Press', false], ['Close-Grip Bench Press', false]]);
+    const overhead = (await suggestForPicker(ctx, 'overhead press')).map((s) => s.name);
+    expect(overhead[0]).toBe('OHP');
+    expect(overhead).not.toContain('Overhead Press');
   });
 });
 

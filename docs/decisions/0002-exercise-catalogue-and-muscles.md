@@ -10,7 +10,7 @@ Exercises are only names. The app cannot suggest an exercise the user has not ty
 
 ## Solution
 
-1. **Catalogue in the app**: 50 common exercises with equipment, main and helping muscles, and other names. Works offline. *(Step 1, this pull request.)*
+1. **Catalogue in the app**: the popular gym exercises (213) with equipment, main and helping muscles, and other names. Works offline. *(Step 1, this pull request.)*
 2. **Similar = shares a main muscle.** Computed from the catalogue, no hand-written pairs.
 3. **Unknown names go to the server**, which finds the muscles in the background, once per name for all users. *(Step 2.)*
 4. **Rest mark in the exercise picker**: when the muscle was last trained and by what. *(Step 3.)*
@@ -36,7 +36,7 @@ Green is new. Step 1 is the catalogue; the server part is step 2.
 flowchart BT
   subgraph PHONE["Phone"]
     PK["Add exercise<br/>suggestions, rest mark"] --> OWN[("User's own<br/>exercise names")]
-    PK --> CAT["Catalogue<br/>50 exercises, muscles"]
+    PK --> CAT["Catalogue<br/>213 exercises, muscles"]
     PK --> KNOWN[("Muscles of<br/>other names")]
   end
   subgraph CLOUD["Cloudflare"]
@@ -88,6 +88,7 @@ Nothing is rewritten. Muscles are looked up by name when needed, so old workouts
 ## Trade-offs
 
 - A new catalogue exercise needs an app release. Acceptable: the server covers the gap meanwhile.
+- With 213 exercises, 5 suggestions show only part of the matches for a short text such as "press". They are ordered by popularity, and one more word narrows them down.
 - Exercise names that are not in the catalogue go to our server, and new ones to Anthropic. They carry no workout data and are stored without a user id, but a person can type anything into a name, and deleting an account cannot remove a name nobody is linked to. The privacy note must say this.
 - The model can be wrong. The mark is advice, shows its reason, and the user will be able to correct the muscles.
 - Matching by name has limits: a user's "Press" stays unknown, and a typo is treated as a new exercise.
@@ -96,7 +97,8 @@ Nothing is rewritten. Muscles are looked up by name when needed, so old workouts
 
 | # | Option | Why not |
 |---|---|---|
-| 1 | Import a database of 800+ exercises | Long, noisy suggestions; names nobody types; only one shoulder group |
+| 1 | Import a database of 800+ exercises | Names nobody types, many exercises almost nobody does, only one shoulder group |
+| 1a | Only the 50 most common exercises (first version of this proposal) | The owner asked for all popular ones, so that few names need the server step |
 | 2 | Keep the catalogue on the server | No suggestions without a connection, which is common in gyms |
 | 3 | Ask the user for muscles, as Hevy does | Extra questions in the middle of a workout |
 | 4 | Cloudflare Queues for the background work | One more service for a few names a day; easy to switch to later |
