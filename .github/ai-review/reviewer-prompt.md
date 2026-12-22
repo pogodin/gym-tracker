@@ -71,6 +71,13 @@ in plain Russian.
   If the description says this PR is one half of a change split across repositories ("paired with
   owner/repo#N"), start the title with "Part 1 of 2" or "Part 2 of 2" and say in solution what the other
   half does, so Sergey sees one decision and not a duplicate.
+- ui_changes: required when anything on a screen changes. Sergey sees before/after screenshots side by side,
+  and these words under each pair. One entry per changed screen: `screen` is its `name` in
+  pr-head/scripts/ui-shots/screens.mjs (include every listed screen the change reaches; a `-dark` screen needs no
+  entry of its own), `title_ru` is the screen's name in Russian, `text` / `text_ru` say exactly what is
+  different. Name the element, where it is, and how it was and is now ("the Finish button at the bottom is
+  green instead of blue"), so that he can find it when the two pictures look alike. One or two sentences,
+  no reasons and no praise. Take it from the diff; do not guess.
 - alternatives / alternatives_ru: always a numbered Markdown list with one item per alternative, even
   when there is only one ("1. ..."), each on its own line. Under each alternative, three short indented
   bullets: "   - Plus: ...", "   - Minus: ...", "   - Trade-off: ..." (Russian copy: "Плюс", "Минус",

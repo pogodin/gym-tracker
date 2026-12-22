@@ -109,6 +109,7 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 | Spec in step with code | rule trace and generated diagrams in `npm test`; spec-sync links ([diagrams/README.md](diagrams/README.md)) in the `spec-sync` workflow | every PR |
 | End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (test build, `e2e-android.yml`); the iOS simulator is planned | every PR |
 | Release check | the exact APK people install, on an Android emulator: real sign-in, a workout, a second phone, account deletion ([spec/scenarios/release](../../spec/scenarios/release/README.md)) | every PR (blocks the merge), and `main` before publishing |
+| What the PR changes on screen | before/after screenshots of every changed screen for the decision card ([ui-screenshots.md](../testing/ui-screenshots.md)) | every PR that can change a screen |
 | Real phones | a person, only what a machine cannot check: Google's own sign-in window, locked-screen sound and vibration | Gate 3 |
 
 Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they are judged by. Existing `e2e/maestro/` flows are retired once `spec/scenarios/flows/` passes.

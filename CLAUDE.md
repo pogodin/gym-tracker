@@ -6,6 +6,7 @@
 
 ## Talking to Sergey
 - Open every message to him with one of three labels: **К сведению** (nothing needed from him), **Нужно решение** (a card, work waits; architecture with a before/after diagram), **Важно, прочитать** (rare, at most one a day; ends with 1 or 2 check questions). One message, one label. Routine progress goes to the factory digest, not to chat.
+- An interface change is shown, not described: before and after screenshots side by side, plus one or two sentences naming exactly what changed. The `ui-shots` workflow takes them; a new screen or state goes into `scripts/ui-shots/screens.mjs` in the same PR (docs/testing/ui-screenshots.md).
 - Full rules: https://github.com/pogodin/dim-forge/blob/main/factory/attention.md
 
 ## Merging (dim-forge factory)
