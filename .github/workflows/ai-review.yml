@@ -6,7 +6,8 @@ name: ai-review
 #   approve  -> wait for the other checks, then squash-merge. No human involved.
 #   changes  -> comment with findings; the author agent fixes and pushes; review runs again.
 #   escalate -> the change needs Sergey (architecture, UI, spec, cost, factory rules).
-#               A plain-language "before / after" goes on the PR and the dashboard.
+#               Once the other checks are green, a plain-language "before / after" goes on the PR
+#               and the dashboard.
 #               Sergey approves -> label decision:approved -> this workflow merges.
 #
 # pull_request_target runs THIS FILE FROM main, never the PR's copy, so a PR cannot
@@ -60,15 +61,19 @@ jobs:
       REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
       PR_AUTHOR: ${{ github.event.pull_request.user.login }}
     steps:
       - name: Mark review pending
         run: |
           gh api -X POST repos/$REPO/statuses/$HEAD_SHA -f state=pending -f context=ai-review \
             -f description="AI review in progress" >/dev/null
-          # A new push invalidates an earlier human approval.
+          # After a new push the old card is out of date. act.sh brings it back, or keeps the approval
+          # when only the base branch moved.
           if [ "${{ github.event.action }}" = "synchronize" ]; then
-            gh api -X DELETE "repos/$REPO/issues/$PR/labels/decision:approved" >/dev/null 2>&1 || true
+            for label in decision:approved needs-decision; do
+              gh api -X DELETE "repos/$REPO/issues/$PR/labels/$label" >/dev/null 2>&1 || true
+            done
           fi
 
       - name: Check out main (trusted)
@@ -166,6 +171,7 @@ jobs:
       REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
       MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN || github.token }}
       DECISION_SIGNING_KEY: ${{ secrets.DECISION_SIGNING_KEY }}
     steps:
