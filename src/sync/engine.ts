@@ -5,7 +5,7 @@ import { renumberVersions, VERSION_SCOPE } from '../data/versions';
 
 export interface Change { entity: SyncedEntity; id: string; updatedAt: string; deleted: boolean; row: Record<string, unknown> | null }
 export interface SyncResponse { accepted: string[]; cursor: number; changes: Change[]; more: boolean }
-export type Transport = (body: { deviceId: string; cursor: number; changes: Change[] }) => Promise<SyncResponse>;
+export type Transport = (body: { deviceId: string; cursor: number; changes: Change[]; full?: boolean }) => Promise<SyncResponse>;
 
 /** Parents before children, so foreign keys hold when a fresh device pulls everything. */
 const ORDER: SyncedEntity[] = ['exercise', 'template', 'template_version', 'workout', 'workout_exercise', 'workout_set',
@@ -23,8 +23,35 @@ async function getCursor(ctx: DataContext): Promise<number> {
   return row ? Number(row.value) : 0;
 }
 
+/** Columns of every synced table, as this app version knows them. */
+async function readSchema(ctx: DataContext): Promise<Record<string, string[]>> {
+  const out: Record<string, string[]> = {};
+  for (const e of ORDER) out[e] = (await ctx.db.all<{ name: string }>(`PRAGMA table_info(${e})`)).map((r) => r.name);
+  return out;
+}
+
+/**
+ * After an update the app may know fields and tables it skipped before, and its cursor is already past them.
+ * So when the synced schema changed since the last sync, read everything once more. This runs before the push:
+ * a row waiting in the outbox has the new field empty, and pushing it first would erase the server's value.
+ */
+async function catchUpAfterUpdate(ctx: DataContext, send: Transport): Promise<void> {
+  const schema = await readSchema(ctx);
+  const text = JSON.stringify(schema);
+  const [saved] = await ctx.db.all<{ value: string }>("SELECT value FROM sync_state WHERE key = 'schema'");
+  if (saved?.value === text) return;
+  if (saved) {
+    const before = JSON.parse(saved.value) as Record<string, string[]>;
+    const added: Record<string, string[]> = {};
+    for (const e of ORDER) added[e] = schema[e].filter((c) => !(before[e] ?? []).includes(c));
+    if (Object.values(added).some((c) => c.length)) await pull(ctx, send, 0, [], added);
+  }
+  await ctx.db.run("INSERT INTO sync_state (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [text]);
+}
+
 /** One push + pull round. Returns how many local and remote changes moved, and whether more local changes wait. */
 export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pushed: number; pulled: number; more: boolean }> {
+  await catchUpAfterUpdate(ctx, send);
   const outbox = await ctx.db.all<{ seq: number; entity: SyncedEntity; row_id: string }>(
     'SELECT seq, entity, row_id FROM sync_outbox ORDER BY seq LIMIT ?', [BATCH]);
   const seen = new Set<string>();
@@ -44,22 +71,31 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
     size += JSON.stringify(change).length;
   }
 
-  let cursor = await getCursor(ctx);
+  const more = outbox.length === BATCH || lastSeq < (outbox[outbox.length - 1]?.seq ?? 0);
+  const pulled = await pull(ctx, send, await getCursor(ctx), changes, undefined, lastSeq);
+  return { pushed: changes.length, pulled, more };
+}
+
+/**
+ * Sends `changes`, reads everything after `cursor` and applies it in one transaction.
+ * `added` = columns this app version has just learned; it makes the pull a full one (see catchUpAfterUpdate).
+ */
+async function pull(ctx: DataContext, send: Transport, cursor: number, changes: Change[], added?: Record<string, string[]>, lastSeq = 0): Promise<number> {
   const pulled: Change[] = [];
   let first = true;
   for (;;) {
-    const res = await send({ deviceId: ctx.deviceId, cursor, changes: first ? changes : [] });
+    const res = await send({ deviceId: ctx.deviceId, cursor, changes: first ? changes : [], ...(added ? { full: true } : {}) });
     first = false;
-    pulled.push(...res.changes);
+    // A newer app may sync tables this one does not have. Skip them; catchUpAfterUpdate reads them after an update.
+    pulled.push(...res.changes.filter((c) => ORDER.includes(c.entity)));
     cursor = res.cursor;
     if (!res.more) break;
   }
 
-  const more = outbox.length === BATCH || lastSeq < (outbox[outbox.length - 1]?.seq ?? 0);
   await ctx.db.transaction(async (tx) => {
     await tx.exec('PRAGMA defer_foreign_keys = ON');
     const sorted = [...pulled].sort((a, b) => ORDER.indexOf(a.entity) - ORDER.indexOf(b.entity));
-    for (const c of sorted) await applyChange(ctx, tx, c);
+    for (const c of sorted) await applyChange(ctx, tx, c, added?.[c.entity]);
     if (pulled.some((c) => c.entity === 'exercise' || c.entity === 'workout_exercise' || c.entity === 'template_version')) await repointMergedExercises(ctx, tx);
     // Version numbers are local display order. Renumber every scope that gained a version on
     // either side, so both devices end with the same numbers whatever order they synced in.
@@ -71,10 +107,10 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
       scopes.set(`${c.entity}:${scope}`, { entity: c.entity, scope });
     }
     for (const { entity, scope } of scopes.values()) await renumberVersions(tx, entity, scope);
-    if (outbox.length) await tx.run('DELETE FROM sync_outbox WHERE seq <= ?', [lastSeq]);
+    if (lastSeq) await tx.run('DELETE FROM sync_outbox WHERE seq <= ?', [lastSeq]);
     await tx.run("INSERT INTO sync_state (key, value) VALUES ('cursor', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [String(cursor)]);
   });
-  return { pushed: changes.length, pulled: pulled.length, more };
+  return pulled.length;
 }
 
 /**
@@ -117,10 +153,16 @@ async function repointMergedExercises(ctx: DataContext, tx: DataContext['db']) {
   }
 }
 
-async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change) {
+async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, added: string[] = []) {
   ctx.hlc.observe(c.updatedAt);
   const key = keyOf(c.entity);
   const [local] = await tx.all<Record<string, unknown>>(`SELECT * FROM ${c.entity} WHERE ${key} = ?`, [c.id]);
+  // The local row stays when it is newer or append-only, but a column it has only just got takes the server's value.
+  if (local && c.row) {
+    for (const col of added) {
+      if (local[col] == null && c.row[col] != null) await tx.run(`UPDATE ${c.entity} SET ${col} = ? WHERE ${key} = ?`, [c.row[col] as SqlValue, c.id]);
+    }
+  }
   if (HAS_UPDATED_AT.has(c.entity) && local && String(local.updated_at) > c.updatedAt) return; // local is newer
   if (c.deleted) {
     if (c.entity === 'template') await tx.run('UPDATE template SET current_version_id = NULL WHERE id = ?', [c.id]);
