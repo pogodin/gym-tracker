@@ -25,7 +25,7 @@ flowchart TD
   app -->|9| ui_screens
   data -->|1| domain
   data_repos -->|22| data
-  data_repos -->|12| domain
+  data_repos -->|13| domain
   features -->|5| data
   features -->|6| data_repos
   features -->|1| domain
@@ -53,7 +53,7 @@ flowchart TD
 | app | ui/screens | 9 | yes |
 | data | domain | 1 | yes |
 | data/repos | data | 22 | yes |
-| data/repos | domain | 12 | yes |
+| data/repos | domain | 13 | yes |
 | features | data | 5 | yes |
 | features | data/repos | 6 | yes |
 | features | domain | 1 | yes |

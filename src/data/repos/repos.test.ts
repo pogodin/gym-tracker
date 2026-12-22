@@ -15,7 +15,7 @@ import {
 } from './history';
 import { bestWeightSeries, exerciseHistory } from './progress';
 import { getSettings, setSetting } from './settings';
-import { suggestExercises } from './exercises';
+import { suggestExercises, suggestForPicker, getOrCreateExercise } from './exercises';
 import type { DataContext } from '../context';
 
 const MIN = 60_000;
@@ -81,6 +81,17 @@ describe('templates (TP)', () => {
     expect(journal).toHaveLength(1);
     expect(journal[0].templateName).toBe('Push Day');
     expect((await listTrash(ctx)).map((t) => [t.kind, t.title])).toEqual([['template', 'Push Day']]);
+  });
+  it('TP-6 suggests the user\'s exercises first, then the catalogue, without offering one exercise twice', async () => {
+    const ctx = await testContext();
+    expect((await suggestForPicker(ctx, 'leg press'))[0]).toEqual({ name: 'Leg Press', kind: 'dumbbell_machine', label: 'Machine', own: false });
+    await ctx.db.transaction((tx) => getOrCreateExercise(ctx, tx, 'bench press'));
+    await ctx.db.transaction((tx) => getOrCreateExercise(ctx, tx, 'OHP'));
+    const bench = await suggestForPicker(ctx, 'bench');
+    expect(bench.map((s) => [s.name, s.own])).toEqual([['bench press', true], ['Bench Dip', false], ['Dumbbell Bench Press', false], ['Incline Bench Press', false], ['Close-Grip Bench Press', false]]);
+    const overhead = (await suggestForPicker(ctx, 'overhead press')).map((s) => s.name);
+    expect(overhead[0]).toBe('OHP');
+    expect(overhead).not.toContain('Overhead Press');
   });
 });
 
