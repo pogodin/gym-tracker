@@ -33,10 +33,10 @@ Spec sync (the spec must stay true to the code; contract in https://github.com/p
 Escalate (verdict "escalate") when the PR, even if well made:
 - changes architecture: a new library with real weight, backend, storage, sync, analytics, AI
   provider or paid service; a change to the data model or how data flows;
-- changes what the user sees or does in a way the spec or screen specs do not already describe
-  (new screen, layout, navigation, wording of main actions). Implementing a screen exactly as an
-  accepted screen spec describes is NOT an escalation;
+- changes what the user can do in a way the spec or screen specs do not already describe;
 - changes `spec/`, CI, permissions, privacy, cost;
+- changes how any screen looks, down to wording or colour (there are pictures in ./ui-pictures): nobody but Sergey
+  can approve an interface change, and only with its before/after pictures in front of him;
 - carries a gate:* label, or the deterministic checks forced escalation.
 Do not escalate: bug fixes, refactors, tests, implementation that follows the spec, dependency patch
 bumps, docs that decide nothing.
@@ -71,13 +71,20 @@ in plain Russian.
   If the description says this PR is one half of a change split across repositories ("paired with
   owner/repo#N"), start the title with "Part 1 of 2" or "Part 2 of 2" and say in solution what the other
   half does, so Sergey sees one decision and not a duplicate.
-- ui_changes: required when anything on a screen changes. Sergey sees before/after screenshots side by side,
-  and these words under each pair. One entry per changed screen: `screen` is its `name` in
-  pr-head/scripts/ui-shots/screens.mjs (include every listed screen the change reaches; a `-dark` screen needs no
-  entry of its own), `title_ru` is the screen's name in Russian, `text` / `text_ru` say exactly what is
-  different. Name the element, where it is, and how it was and is now ("the Finish button at the bottom is
-  green instead of blue"), so that he can find it when the two pictures look alike. One or two sentences,
-  no reasons and no praise. Take it from the diff; do not guess.
+- ui_changes: required when ./ui-pictures/manifest.json lists screens. Sergey sees before/after screenshots
+  side by side, and these words under each pair. First Read every ./ui-pictures/*-pair.png (left is before,
+  right is after, the frames mark what differs). Then write one entry for every name in `screens` of the
+  manifest (a `-dark` screen needs none if its light twin has one): `screen` is that name, `title_ru` is the
+  screen's name in Russian, `text` / `text_ru` say exactly what is different **in these two pictures**. Name
+  the element, where it is, and how it was and is now ("the Finish button at the bottom is green instead of
+  blue"), so that he can find it when the pictures look alike. The diff explains what you see, but do not
+  describe what the pictures do not show. One or two sentences, no reasons and no praise. If a picture shows
+  something broken or something the description does not mention, that is also a finding.
+  Without ./ui-pictures, leave ui_changes out.
+- missing_pictures: true when the diff visibly changes a screen, dialog or state that is not on any picture in
+  ./ui-pictures, also when the description says "No visible change". Name the missing screen in a "major"
+  finding: the author adds it to the screens config. Such a change goes no further, whatever the verdict.
+  False when every visible change is on a picture, or nothing visible changes.
 - alternatives / alternatives_ru: always a numbered Markdown list with one item per alternative, even
   when there is only one ("1. ..."), each on its own line. Under each alternative, three short indented
   bullets: "   - Plus: ...", "   - Minus: ...", "   - Trade-off: ..." (Russian copy: "Плюс", "Минус",

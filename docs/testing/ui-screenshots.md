@@ -1,4 +1,4 @@
-<!-- spec: covers=scripts/ui-shots/**,.github/workflows/ui-shots.yml -->
+<!-- spec: covers=scripts/ui-shots/**,.github/workflows/ui-shots.yml,.github/ai-review/get-shots.sh -->
 # Before/after screenshots
 
 Every pull request that can change a screen is photographed before and after. The owner sees the changed screens side by side on the decision card, with the changes framed and described. Rules and design: [dim-forge factory/ui-shots.md](https://github.com/pogodin/dim-forge/blob/main/factory/ui-shots.md).
@@ -6,10 +6,11 @@ Every pull request that can change a screen is photographed before and after. Th
 - `scripts/ui-shots/screens.mjs` lists the screens and how to reach each one. **When you build a new screen, dialog or state, add it there in the same pull request.** Demo data is made through the interface: one program and three workouts, the last with a set not done.
 - `scripts/ui-shots/ui-shots.mjs` takes and compares the pictures. It is a copy from dim-forge; change it there.
 - `.github/workflows/ui-shots.yml` runs it and puts the pictures on the `ui-shots` branch.
+- `.github/ai-review/get-shots.sh` gives those pictures to the AI reviewer, which writes the words under each pair from what it sees. **No pictures, no review:** when the check fails or gives no result, the change does not go forward. With pictures, every changed screen goes to the owner, who looks at both and approves. It is a copy from dim-forge.
 
-The check fails when a listed screen can't be opened, or when interface files changed and no screen looks different. If nothing visible changed, say so in the description, `No visible change: <reason>`, and re-run the failed job.
+The check fails when a listed screen can't be opened, or when interface files changed and no screen looks different. If nothing visible changed, say so in the description, `No visible change: <reason>`, and re-run the failed job, then the `review` job.
 
-Not covered: sign-in and the account section, which only the Android build shows; anything below the first screen height.
+Not covered: sign-in and the account section, which only the Android build shows; anything below the first screen height. A change there can't go forward until `screens.mjs` can show it.
 
 Run it locally:
 

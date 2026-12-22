@@ -112,6 +112,13 @@ if [ "$mode" = approved ]; then
 fi
 
 # ---- mode: review ----
+# Sergey, 2026-12-22: an interface change without its before/after pictures does not go forward.
+if [ -n "${NO_PICTURES:-}" ]; then
+  label_rm "needs-decision"; label_add "status:changes-requested"
+  status failure "No before/after pictures, not reviewed"
+  printf '🖼️ **Not reviewed: no before/after pictures.** Reason: %s.\n\nAn interface change does not go forward without them. Author agent: fix the `ui-shots` check and push. If the check only needed another run, re-run it and then this `review` job.%s' "$NO_PICTURES" "$footer" | comment
+  echo "::error::Not reviewed: $NO_PICTURES"; exit 1
+fi
 if [ -z "${RESULT:-}" ]; then
   status error "AI reviewer returned no verdict"
   echo "::error::No structured output from the reviewer (secret missing or run failed)."; exit 1
@@ -121,11 +128,15 @@ summary=$(jq -r .summary <<<"$RESULT")
 findings=$(jq -r '.findings[]? | "- **\(.severity)** \(if .file then "`\(.file)\(if .line then ":\(.line)" else "" end)` " else "" end)\(.text)"' <<<"$RESULT")
 
 # Deterministic rules beat the model.
+# An interface change goes in only after Sergey has looked at the pictures and approved it (Sergey, 2026-12-22).
+if [ "${SCREENS_CHANGED:-0}" != 0 ]; then FORCE_REASON="${FORCE_REASON:+$FORCE_REASON; }Screens that look different: $SCREENS_CHANGED"; fi
 if [ -n "${FORCE_REASON:-}" ] && [ "$verdict" = approve ]; then verdict=escalate; fi
 if [ "$verdict" = changes ] && [ "${ROUNDS:-0}" -ge "${MAX_REVIEW_ROUNDS:-3}" ]; then
   verdict=escalate
   RESULT=$(jq '.decision = (.decision // {}) + {kind:"dispute", title:"The author and the reviewer did not agree after several review rounds", title_ru:"Агенты не сошлись после нескольких кругов ревью"}' <<<"$RESULT")
 fi
+# Last, so that neither a forced escalation nor the round limit puts a card without pictures before Sergey.
+if [ "$(jq -r '.missing_pictures // false' <<<"$RESULT")" = true ]; then verdict=changes; label_rm "needs-decision"; fi
 echo "Verdict: $verdict"
 
 case "$verdict" in
