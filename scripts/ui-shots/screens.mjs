@@ -93,8 +93,8 @@ async function profile(page, url) {
   await id(page, 'profile').click();
 }
 
-/** TP-7: bench press two days ago; picking an exercise for an empty workout today. */
-async function restMarks(page, url) {
+/** TP-7: two sets of an exercise two days ago; picking another one for an empty workout today. */
+async function restMarks(page, url, done = 'Bench Press', typed = 'incline', expected = 'Incline Bench Press · Barbell') {
   const addTyped = async (typed) => {
     await id(page, 'start-workout').click();
     await id(page, 'start-empty').click();
@@ -102,7 +102,7 @@ async function restMarks(page, url) {
     await page.keyboard.type(typed);
   };
   await openApp(page, url, NOW - 2 * DAY);
-  await addTyped('Bench Press');
+  await addTyped(done);
   await text(page, 'Barbell').click();
   for (const set of [0, 1]) {
     await id(page, 'add-set-0').click();
@@ -111,8 +111,17 @@ async function restMarks(page, url) {
   await id(page, 'finish-workout').click();
   await id(page, 'journal-item-0').waitFor();
   await page.clock.setFixedTime(NOW);
-  await addTyped('incline');
-  await text(page, 'Incline Bench Press · Barbell').waitFor();
+  await addTyped(typed);
+  await text(page, expected).waitFor();
+}
+
+/** TP-8: the same after an exercise outside the catalogue. The server is played by the test. */
+async function restMarksFromServer(page, url) {
+  await page.route('**/exercises/muscles', (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+    json: { answers: [{ name: 'Zercher Lunge', status: 'done', primary: ['quads', 'glutes'], secondary: [] }] },
+  }));
+  await restMarks(page, url, 'Zercher Lunge', 'leg press', 'Leg Press · Machine');
 }
 
 const dark = { context: { colorScheme: 'dark' } };
@@ -140,7 +149,8 @@ export default {
       await id(p, 'add-exercise').click(); await p.keyboard.type('Curl'); await text(p, 'Dumbbell / machine').click();
       await id(p, 'finish-workout').click(); await text(p, 'Update template?').waitFor();
     } },
-    { name: 'exercise-picker-rest', title: 'Add an exercise, muscle trained lately', open: restMarks },
+    { name: 'exercise-picker-rest', title: 'Add an exercise, muscle trained lately', open: (p, u) => restMarks(p, u) },
+    { name: 'exercise-picker-rest-server', title: 'Add an exercise after one the app did not know', open: restMarksFromServer },
     { name: 'past-workout', title: 'Past workout', open: async (p, u) => { await usedApp(p, u); await id(p, 'journal-item-0').click(); await id(p, 'workout-edit').waitFor(); } },
     { name: 'analytics', title: 'Analytics', open: async (p, u) => { await usedApp(p, u); await id(p, 'nav-analytics').click(); await id(p, 'chart-card-0').waitFor(); } },
     { name: 'exercise-history', title: 'Exercise history', open: async (p, u) => { await usedApp(p, u); await id(p, 'nav-analytics').click(); await id(p, 'chart-card-0').getByRole('link').click(); await id(p, 'chart-card-0').waitFor({ state: 'detached' }); } },

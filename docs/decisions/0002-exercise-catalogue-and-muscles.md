@@ -12,7 +12,7 @@ Exercises are only names. The app cannot suggest an exercise the user has not ty
 
 1. **Catalogue in the app**: the popular gym exercises (213) with equipment, main and helping muscles, and other names. Works offline. *(Step 1, done.)*
 2. **Similar = shares a main muscle.** Computed from the catalogue, no hand-written pairs.
-3. **Unknown names go to the server**, which finds the muscles in the background, once per name for all users. *(Step 2, next.)*
+3. **Unknown names go to the server**, which finds the muscles in the background, once per name for all users. *(Step 2, done. Rule TP-8.)*
 4. **Rest mark in the exercise picker**: when the muscle was last trained and by what. *(Step 3, done before step 2: it needs only the catalogue. Rule TP-7.)* Only in a live workout, because a template is not for a particular day.
 
 ## Before
@@ -72,25 +72,25 @@ sequenceDiagram
 
 - **Signed-out phones can only read answers that already exist.** A new name is classified only for a signed-in user: throwaway anonymous accounts would make the per-person limit meaningless.
 - The phone asks when it is online, on app open and after a finished workout. Logging a workout never waits for it.
-- One model call covers all new names of a request. The Worker claims the pending rows first, so two requests never pay for the same name.
+- `worker/src/muscles.ts` answers, `src/features/muscles.ts` asks. One model call covers all new names of a request. The Worker claims the pending rows first, so two requests never pay for the same name.
 - A name still pending after a minute is tried again on the next request. After 3 failed tries it waits a week. Each answer keeps the model version, so wrong or unclear ones can be asked again later.
 - The answer must fit a fixed schema (our 18 muscles or "unclear"); anything else counts as a failed try.
 - Limits: 60 characters per name, 20 names per request, 30 new names per person per day, 500 new names per day in total, counted apart from the assistant's limits. Names over a limit stay unknown until the next day.
 - The server stores the name, the answer and how many times it was asked for. It does not store who asked. Names typed by several people are candidates for the catalogue.
 - The shared table is keyed by a normalised name (case, word order, punctuation and plural ignored) and also keeps the original name and the version of that rule, so the rule can change later.
-- The user's own correction is stored on their exercise, which already syncs, so all their devices agree.
-- The order of trust is: the user's own correction, then the catalogue, then the server's answer.
+- The order of trust is: the catalogue, then the server's answer.
+- Later, not built: correcting the muscles by hand. The correction will be stored on the user's exercise, which already syncs, and will win over both. It comes with its own screen and column.
 
 ## What happens to existing data
 
-Nothing is rewritten. Muscles are looked up by name when needed, so old workouts benefit at once. No migration in step 1. Step 2 adds a cache table and a column on `exercise` on the phone, and one table in D1.
+Nothing is rewritten. Muscles are looked up by name when needed, so old workouts benefit at once. No migration in step 1. Step 2 adds a cache table on the phone and one table in D1.
 
 ## Trade-offs
 
 - A new catalogue exercise needs an app release. Acceptable: the server covers the gap meanwhile.
 - With 213 exercises, 5 suggestions show only part of the matches for a short text such as "press". Equally good matches are ordered by popularity, and one more word narrows them down.
 - Exercise names that are not in the catalogue go to our server, and new ones to Anthropic. They carry no workout data and are stored without a user id, but a person can type anything into a name, and deleting an account cannot remove a name nobody is linked to. The privacy note must say this.
-- The model can be wrong. The mark is advice, shows its reason, and the user will be able to correct the muscles.
+- The model can be wrong. The mark is advice and shows its reason. `npm run eval:muscles` measures the model against the catalogue and a list of rarer names; the `muscles-eval` workflow runs it whenever the prompt or the catalogue changes.
 - Matching by name has limits: a user's "Press" stays unknown, and a typo is treated as a new exercise.
 
 ## Alternatives

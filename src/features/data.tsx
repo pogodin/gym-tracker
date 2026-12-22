@@ -13,6 +13,7 @@ import type { LayoutConfig } from '../ui/layout/schema';
 import { DEFAULT_LAYOUT } from '../ui/layout/defaultLayout';
 import { onResume } from '../platform/lifecycle';
 import { initIdentity, requestSync } from './identity';
+import { requestMuscles } from './muscles';
 
 const Ctx = createContext<DataContext | null>(null);
 
@@ -26,6 +27,11 @@ async function housekeeping(ctx: DataContext) {
   return !!finished;
 }
 
+/** TP-8: muscles of unknown exercises, in the background. */
+async function refreshMuscles(ctx: DataContext) {
+  if (await requestMuscles(ctx)) void queryClient.invalidateQueries();
+}
+
 // One boot per app run (React StrictMode mounts effects twice; two migrations must never race).
 let booting: Promise<DataContext> | null = null;
 function boot(open: typeof openCapacitorDb): Promise<DataContext> {
@@ -33,7 +39,7 @@ function boot(open: typeof openCapacitorDb): Promise<DataContext> {
     const db = await open();
     await migrate(db);
     const c = await createDataContext(db);
-    initIdentity(c, () => { void queryClient.invalidateQueries(); });
+    initIdentity(c, () => { void queryClient.invalidateQueries(); }, () => { void refreshMuscles(c); });
     await housekeeping(c);
     return c;
   })();
@@ -54,7 +60,7 @@ export function DataProvider({ children, open = openCapacitorDb }: { children: R
     if (!ctx) return;
     const tick = () => { void housekeeping(ctx).then((changed) => { if (changed) void queryClient.invalidateQueries(); }); };
     // AC-1: sync on resume and every 5 minutes while open (also on start and after a workout, see identity.ts).
-    const stop = onResume(() => { tick(); void requestSync(); });
+    const stop = onResume(() => { tick(); void requestSync(); void refreshMuscles(ctx); });
     const timer = setInterval(tick, 60_000);
     const syncTimer = setInterval(() => { void requestSync(); }, 5 * 60_000);
     return () => { stop(); clearInterval(timer); clearInterval(syncTimer); };

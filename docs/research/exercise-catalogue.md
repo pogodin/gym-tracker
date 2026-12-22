@@ -90,6 +90,6 @@ First the phone checks the catalogue and its other names, ignoring case, word or
 
 - The muscles of the 92 exercises without a namesake in the public database. They follow the same rules, but nothing independent checked them.
 - Fitbod's pages for quads and abs were cut off near the end, so a popular exercise low on those pages may be missing.
-- Names in other languages: "Жим лёжа" gets no suggestions and depends on the server step.
-- Model accuracy on real gym names. Before switching it on: run the catalogue names and about 50 rarer ones through the model and compare with the catalogue and free-exercise-db.
+- Names in other languages: "Жим лёжа" gets no suggestions; its muscles come from the server.
+- Model accuracy beyond the names in `scripts/muscles-eval.ts` (the catalogue and about 50 rarer names, some in other languages). The `muscles-eval` workflow shows the latest result.
 - Whether people find the rest mark useful or annoying. That is a question for the beta.

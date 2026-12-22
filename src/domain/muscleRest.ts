@@ -5,6 +5,9 @@ import { findInCatalog, type Muscle } from './exerciseCatalog';
 /** One exercise of a finished workout: working sets marked done. */
 export interface TrainedExercise { name: string; date: number; sets: number }
 
+/** Muscles of an exercise by its name; undefined when unknown. */
+export type MuscleLookup = (name: string) => { primary: Muscle[]; secondary: Muscle[] } | undefined;
+
 export interface RestMark {
   /** 'rest': it was a main muscle of that exercise. 'light': it only helped. */
   level: 'rest' | 'light';
@@ -32,10 +35,10 @@ const daysBetween = (from: number, to: number) => Math.round((startOfDay(to) - s
 export interface MuscleLoad extends RestMark { sets: number }
 
 /** Every muscle that still needs rest, with the exercise that did most of its sets that day. */
-export function recentLoads(trained: TrainedExercise[], now: number): MuscleLoad[] {
+export function recentLoads(trained: TrainedExercise[], now: number, musclesOf: MuscleLookup = findInCatalog): MuscleLoad[] {
   const loads = new Map<string, MuscleLoad & { best: number }>();
   for (const t of trained) {
-    const known = findInCatalog(t.name);
+    const known = musclesOf(t.name);
     const daysAgo = daysBetween(t.date, now);
     if (!known || daysAgo < 0) continue;
     const add = (level: RestMark['level'], muscle: Muscle) => {
@@ -54,8 +57,8 @@ export function recentLoads(trained: TrainedExercise[], now: number): MuscleLoad
 }
 
 /** The mark for an exercise: its main muscles only; "rest" before "light", then the most recent. */
-export function restMark(name: string, loads: MuscleLoad[]): RestMark | undefined {
-  const main = findInCatalog(name)?.primary ?? [];
+export function restMark(name: string, loads: MuscleLoad[], musclesOf: MuscleLookup = findInCatalog): RestMark | undefined {
+  const main = musclesOf(name)?.primary ?? [];
   const [top] = loads.filter((l) => main.includes(l.muscle))
     .sort((a, b) => Number(b.level === 'rest') - Number(a.level === 'rest') || a.daysAgo - b.daysAgo || b.sets - a.sets);
   return top && { level: top.level, muscle: top.muscle, exercise: top.exercise, daysAgo: top.daysAgo };

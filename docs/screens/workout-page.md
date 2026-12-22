@@ -9,7 +9,7 @@ The active workout: the user logs weight and reps for each set (entering reps ma
 
 `/workout` (the active workout; no id in the URL). Code: `src/ui/screens/Workout.tsx`, `src/ui/screens/ExerciseCard.tsx`.
 
-The add-exercise sheet is `ExercisePicker.tsx`. Opened from here, suggestions whose main muscle was trained in the last days carry a rest mark (TP-7).
+The add-exercise sheet is `ExercisePicker.tsx`. Opened from here, suggestions whose main muscle was trained in the last days carry a rest mark (TP-7). Finishing a workout also asks the server, in the background, for the muscles of exercises it does not know (TP-8).
 
 ## Layout (default)
 

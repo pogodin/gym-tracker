@@ -8,6 +8,7 @@ import { verifyRequest } from './auth';
 import { deleteAccountData, MAX_ROW_CHARS, MAX_SYNC_BYTES, sync, syncRequest } from './sync';
 import { aiRequest, answerRequest, addUsage, honestSummary, layoutTooLarge, MAX_AI_BYTES, quotaDay, retryAt, takeGlobalQuota, takeQuota } from './ai';
 import { fileUnmetRequest } from './issues';
+import { classifyMuscles, lookUpMuscles, MAX_MUSCLES_BYTES, musclesRequest } from './muscles';
 
 export const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 
@@ -26,11 +27,20 @@ const auth = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next
 
 app.use('/sync', auth);
 app.use('/ai/*', auth);
+app.use('/exercises/*', auth);
 app.use('/account', auth);
 
 const tooLarge = (c: Context) => c.json({ error: 'too large' }, 413);
 app.use('/sync', bodyLimit({ maxSize: MAX_SYNC_BYTES, onError: tooLarge }));
 app.use('/ai/*', bodyLimit({ maxSize: MAX_AI_BYTES, onError: tooLarge }));
+app.use('/exercises/*', bodyLimit({ maxSize: MAX_MUSCLES_BYTES, onError: tooLarge }));
+
+/** Keeps the Worker alive until the work is done. On Node (tests, local runs) there is nothing to keep alive. */
+function afterResponse(c: Context, work: Promise<unknown>) {
+  let ctx: { waitUntil(p: Promise<unknown>): void } | undefined;
+  try { ctx = c.executionCtx; } catch { /* Hono throws when there is none */ }
+  ctx?.waitUntil(work);
+}
 
 app.post('/sync', async (c) => {
   // The app syncs only after the user signs in. Anonymous logins are free to create, so they get no storage.
@@ -76,6 +86,20 @@ app.post('/ai/layout', async (c) => {
     return c.json({ kind: 'cannot', partialOps: answer.partialOps ?? [], summary: honestSummary(answer.summary, sent), requestId: filed.id, sent });
   }
   return c.json({ kind: 'apply', ops: answer.ops, summary: answer.summary });
+});
+
+app.post('/exercises/muscles', async (c) => {
+  const parsed = musclesRequest.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'bad request' }, 400);
+  // Anonymous logins are free to create, so they only read answers that exist: a limit per person would mean
+  // nothing. Acceptance runs against a live Worker only read too, so test names never reach the shared table.
+  const testRun = c.env.AI_MODE !== 'recorded' && c.req.header('x-ai-mode') === 'recorded';
+  const { answers, claimed } = await lookUpMuscles(c.env.DB, parsed.data.names, c.get('uid'), !c.get('anonymous') && !testRun);
+  if (claimed.length) {
+    const work = classifyMuscles(c.env, claimed).catch((e: unknown) => console.error('muscles:', e instanceof Error ? e.message : e));
+    afterResponse(c, work);
+  }
+  return c.json({ answers });
 });
 
 app.delete('/account', async (c) => {

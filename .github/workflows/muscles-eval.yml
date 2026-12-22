@@ -1,0 +1,30 @@
+name: muscles-eval
+# Asks the real model for the muscles of known exercises when the prompt or the catalogue changes
+# (TP-8, scripts/muscles-eval.ts). About 2 cents a run.
+on:
+  pull_request:
+    branches: [main]
+    paths: ['worker/src/muscles.ts', 'src/domain/exerciseCatalog.ts', 'scripts/muscles-eval.ts', '.github/workflows/muscles-eval.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: muscles-eval-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    # Pull requests from forks and from Dependabot get no key.
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsx scripts/muscles-eval.ts
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

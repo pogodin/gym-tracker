@@ -8,7 +8,9 @@ const LOCKED: Record<string, string> = {
   'phone/001_legacy.ts': 'e6fb72097bd5defb',
   'phone/002_v2.ts': '21161afc2382737a',
   'phone/003_enqueue_all.ts': '9f635ace7099fa7b',
+  'phone/004_exercise_muscles.ts': '0adccf8de2ad69f2',
   'server/0001_init.sql': 'b081aa642cb1aed4',
+  'server/0002_exercise_muscles.sql': 'd5c666b66731ba54',
 };
 
 const dirs = { phone: new URL('./migrations/', import.meta.url), server: new URL('../../worker/migrations/', import.meta.url) };
