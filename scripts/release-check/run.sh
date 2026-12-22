@@ -12,6 +12,11 @@ adb install -r "$APK" || exit 1
 adb shell settings put global hide_error_dialogs 1
 adb shell am force-stop com.google.android.apps.nexuslauncher || true
 sleep 15
+# The first launch after a cold boot is slow enough to lose the first tap of the first flow. Take that launch
+# here, outside any flow; every flow starts the app again from an empty state.
+adb shell am start -W -n com.gymtracker.app/.MainActivity
+sleep 20
+adb shell am force-stop com.gymtracker.app
 
 flow() { # flow <name> <attempt>
   maestro test -e EMAIL="$EMAIL" -e PASSWORD="$PASSWORD" --debug-output "$OUT/$1-$2" --flatten-debug-output "$FLOWS/$1.yaml"
