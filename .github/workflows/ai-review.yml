@@ -51,7 +51,8 @@ jobs:
       github.event.action != 'labeled' &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.pull_request.user.login == 'pogodin' || github.event.pull_request.user.login == 'dependabot[bot]')
+      (github.event.pull_request.user.login == 'pogodin' || github.event.pull_request.user.login == 'dependabot[bot]') &&
+      vars.FACTORY_AGENTS != 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -101,6 +102,7 @@ jobs:
           # Use the workflow token for GitHub; without it the action tries an OIDC exchange for the
           # Claude GitHub App, which fails with "Invalid OIDC token" here.
           github_token: ${{ github.token }}
+          allowed_bots: 'dependabot[bot]'   # otherwise the action refuses Dependabot PRs
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
