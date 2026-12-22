@@ -74,7 +74,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 ## 4. Data safety (fixes from the code review)
 
 - **No cascade deletes of history.** Deleting a template or workout sets `deleted_at` (trash). Workouts keep `template_name` copied in, so history shows the name even if the template is gone (TP-4).
-- **Migrations**: numbered SQL files, `PRAGMA user_version`, each in a transaction. A copy of the DB file before migrating is planned, not built. CI opens a fixture DB from every past version and migrates it forward.
+- **Migrations**: numbered SQL files, `PRAGMA user_version`, each in a transaction. A copy of the DB file before migrating is planned, not built. CI migrates a fixture DB from the old app forward. A database written by a newer app is refused with a message to update, and nothing is written to it. Rules for changing a schema: [data-model.md](data-model.md#changing-a-schema).
 - **Transactions**: every multi-row write (finish workout, save template version, restore, import) goes through one `withTransaction()` helper; partial writes roll back.
 - **Versioning**: templates and finished workouts get immutable snapshots on each save (TP-3, HI-3). Restore = new version. Details in [data-model.md](data-model.md).
 - **AI can't touch data**: the assistant's only write path is the layout config (AI-7).
@@ -87,6 +87,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 - Every synced row has a UUID, `updated_at` (hybrid logical clock) and `deleted_at`. Local writes also append to an **outbox**.
 - `/sync` push: outbox rows → D1 (stored per user as JSON, keyed by entity + id), each gets a server sequence number. Pull: rows with sequence > the device's cursor.
 - **Conflicts**: last writer wins per row by clock. Version snapshots are append-only, so an older edit is never lost, only superseded and still visible in version history.
+- **App versions differ between phones**: the server keeps stored fields that an older app does not send, an older app skips tables it does not have, and an app that was updated reads everything once more to pick up what it skipped.
 - New device / reinstall: full pull, then normal sync.
 - **Sign-out** (decided 2026-12-22): sync first, then sign out and remove all user data and the sync position from the phone (`signOutAccount` in `src/features/account.ts`); the data stays in the account. If changes could not be saved (offline), the user is asked before they are lost. So one phone holds one account's data at a time, and the next account pulls from the beginning.
 - Account delete (AC-6), in this order: Worker deletes all D1 rows for the uid, the app deletes the local data, then the Firebase user. If the first step fails nothing is deleted; if only the last one fails (Firebase asks for a recent sign-in) the user is told the data is gone and how to remove the sign-in itself (`src/features/account.ts`).

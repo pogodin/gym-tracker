@@ -3,6 +3,6 @@
     "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "strict": true, "skipLibCheck": true,
     "noEmit": true, "lib": ["ES2022", "DOM"], "types": ["@cloudflare/workers-types"], "isolatedModules": true
   },
-  "include": ["src", "test", "../src/ui/layout/*.ts", "../src/sync/engine.test.ts"],
+  "include": ["src", "test", "../src/ui/layout/*.ts", "../src/sync/engine.test.ts", "../src/sync/versions.test.ts"],
   "exclude": ["../src/ui/layout/*.test.ts"]
 }

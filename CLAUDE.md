@@ -16,5 +16,10 @@
 - Docs follow the code: a section or diagram marked `<!-- spec: covers=... -->` must change in the same PR as the code it names, or the PR description needs a line `No spec impact: <reason>`. Check locally: `npm run spec:sync -- origin/main`. Rules: docs/architecture/diagrams/README.md.
 - Write honest, specific PR descriptions: the reviewer and Sergey's decision card are built from them.
 
+## Working with code
+- Before the first commit read the factory's rules: https://github.com/pogodin/dim-forge/blob/main/.claude/skills/working-with-code/SKILL.md
+- Changing the database or synced data: `docs/architecture/data-model.md`, section "Changing a schema".
+- Learned something here that would help other products? Open an issue labelled `lesson`: https://github.com/pogodin/dim-forge/blob/main/factory/memory.md. Sergey decides which lessons become factory rules.
+
 ## Where things are
 See README.md.
