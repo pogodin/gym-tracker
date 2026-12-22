@@ -1,5 +1,5 @@
 # WR-16, AI-2, AI-8: ask the assistant to remove the rest timer; it applies at once; undo and reset bring it back.
-# Runs with AI_MODE=recorded on the dev Worker.
+# Runs with AI_MODE=recorded on the Worker.
 appId: com.gymtracker.app
 tags: [ai]
 ---

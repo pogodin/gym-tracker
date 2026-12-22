@@ -9,11 +9,12 @@ The fixed set of views of gym-tracker. Format: Mermaid in Markdown (decided 2026
 | 3 | Data model | Tables and relations | [data-model.md](data-model.md) | **generated** from migrations |
 | 4 | Key flows | Sync, assistant request, workout lifecycle | [flows.md](flows.md) | by hand, with the code change |
 | 5 | Screen map | Screens, slots and blocks | planned | to be generated from the block catalog |
-| 6 | Spec map | Rules and their checks | [spec-trace.md](../../spec-trace.md) | **generated** from spec and tests |
+| 6 | Spec map | Rules and their checks | `docs/spec-trace.md`, written by `npm run spec:trace` | **generated** from spec and tests on demand, not committed |
 
 ## Rules
 
-- **Generated views** are rebuilt with `npm run diagrams` (views 2, 3) and `npm run spec:trace` (view 6). `npm test` fails if a committed file differs from what the code produces, so they cannot go stale.
+- **Generated views** are rebuilt with `npm run diagrams` (views 2, 3). `npm test` fails if a committed file differs from what the code produces, so they cannot go stale.
+- **The spec map (view 6) is not committed.** Every pull request that added a test or a rule changed it, so open pull requests conflicted in it and lost their approval. `npm run spec:trace` writes it locally; `npm test` runs the check behind it (every Must rule has a check or a waiver) without the file.
 - **Hand-written views** change in the same pull request as the code they describe. Each one carries a marker naming that code:
 
   ```
