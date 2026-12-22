@@ -98,7 +98,7 @@ function LiveWorkout({ workout }: { workout: WorkoutModel }) {
         <Slot layout={layout} screen="workout" slot="footer" className="gap-3 px-3 pt-2" render={renderers} />
       </main>
 
-      <ExercisePicker open={picker} onClose={() => setPicker(false)}
+      <ExercisePicker showRest open={picker} onClose={() => setPicker(false)}
         onPick={(name, kind) => { setPicker(false); void run((ctx) => addWorkoutExercise(ctx, workout.id, name, kind)); }} />
 
       <Confirm open={confirmCancel} title="Cancel workout?" message="It moves to the trash, where you can restore it for 30 days."

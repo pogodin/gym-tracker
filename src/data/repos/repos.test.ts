@@ -13,7 +13,7 @@ import {
   beginEdit, changeWorkoutDate, deleteWorkoutForever, endEdit, listJournal, listTrash, listWorkoutVersions, purgeTrash,
   restoreWorkout, restoreWorkoutVersion, trashWorkout,
 } from './history';
-import { bestWeightSeries, exerciseHistory } from './progress';
+import { bestWeightSeries, exerciseHistory, trainedSince } from './progress';
 import { getSettings, setSetting } from './settings';
 import { suggestExercises, suggestForPicker, getOrCreateExercise } from './exercises';
 import type { DataContext } from '../context';
@@ -33,6 +33,24 @@ async function logOneWorkout(ctx: DataContext & { advance(ms: number): void }, t
   ctx.advance(24 * 60 * MIN);
   return w.id;
 }
+
+describe('recently trained (TP-7)', () => {
+  it('counts working sets marked done in finished workouts since a moment', async () => {
+    const ctx = await testContext();
+    const start = ctx.now();
+    const w = await startWorkout(ctx, await pushDay(ctx));
+    const [bench, press] = w.exercises;
+    for (const done of [true, true, false]) await updateSet(ctx, await addSet(ctx, bench.id, 60000), { reps: 8, done });
+    await setWarmups(ctx, bench.id, [{ weightG: 20000, reps: 10 }]);
+    await updateSet(ctx, await addSet(ctx, press.id, 30000), { reps: 8 });
+    expect(await trainedSince(ctx, 0)).toEqual([]); // not finished yet
+    await finishWorkout(ctx, w.id);
+    expect(await trainedSince(ctx, start)).toEqual([{ name: 'Bench Press', date: w.startedAt, sets: 2 }]);
+    expect(await trainedSince(ctx, w.startedAt + 1)).toEqual([]);
+    await trashWorkout(ctx, w.id);
+    expect(await trainedSince(ctx, 0)).toEqual([]);
+  });
+});
 
 describe('templates (TP)', () => {
   it('TP-1/TP-5 creates a template and reuses exercises case-insensitively', async () => {

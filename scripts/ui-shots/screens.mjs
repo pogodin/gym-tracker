@@ -60,6 +60,28 @@ async function workout(page, url) {
   await logSet(page, 0, 0, 155, 8);
 }
 
+/** TP-7: bench press two days ago; picking an exercise for an empty workout today. */
+async function restMarks(page, url) {
+  const addTyped = async (typed) => {
+    await id(page, 'start-workout').click();
+    await id(page, 'start-empty').click();
+    await id(page, 'add-exercise').click();
+    await page.keyboard.type(typed);
+  };
+  await openApp(page, url, NOW - 2 * DAY);
+  await addTyped('Bench Press');
+  await text(page, 'Barbell').click();
+  for (const set of [0, 1]) {
+    await id(page, 'add-set-0').click();
+    await logSet(page, 0, set, 135, 8);
+  }
+  await id(page, 'finish-workout').click();
+  await id(page, 'journal-item-0').waitFor();
+  await page.clock.setFixedTime(NOW);
+  await addTyped('incline');
+  await text(page, 'Incline Bench Press · Barbell').waitFor();
+}
+
 async function profile(page, url) {
   await openApp(page, url);
   await id(page, 'profile').click();
@@ -83,6 +105,7 @@ export default {
     { name: 'program', title: 'Program', open: async (p, u) => { await openApp(p, u); await createProgram(p); await id(p, 'template-item-Push Day').click(); await text(p, 'Bench Press').waitFor(); } },
     { name: 'program-edit', title: 'Edit a program', open: async (p, u) => { await openApp(p, u); await createProgram(p); await id(p, 'template-menu-Push Day').click(); await text(p, 'Edit').click(); await id(p, 'template-name-input').waitFor(); } },
     { name: 'exercise-picker', title: 'Add an exercise', open: async (p, u) => { await openApp(p, u); await id(p, 'start-workout').click(); await text(p, 'New template').click(); await id(p, 'add-exercise').click(); await p.keyboard.type('Bench'); } },
+    { name: 'exercise-picker-rest', title: 'Add an exercise, muscle trained lately', open: restMarks },
     { name: 'workout', title: 'Workout', open: workout },
     { name: 'workout-finish', title: 'Finishing a changed workout', open: async (p, u) => {
       await workout(p, u);

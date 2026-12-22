@@ -2,6 +2,7 @@
 // Only sets marked done count: a set that was pre-filled or typed but never done was not performed.
 import type { DataContext } from '../context';
 import type { WorkoutSet } from '../../domain/model';
+import type { TrainedExercise } from '../../domain/muscleRest';
 import { toSet, type SetRow } from './rows';
 
 export interface ProgressPoint { workoutId: string; date: number; bestG: number }
@@ -25,6 +26,17 @@ export async function exercisesWithHistory(ctx: DataContext): Promise<{ id: stri
      WHERE w.finished_at IS NOT NULL AND w.deleted_at IS NULL AND we.deleted_at IS NULL
        AND EXISTS (SELECT 1 FROM workout_set s WHERE s.workout_exercise_id = we.id AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1)
      GROUP BY e.id ORDER BY lastDate DESC`);
+}
+
+/** TP-7: working sets marked done per exercise in finished workouts that started at or after `since` (ms). */
+export async function trainedSince(ctx: DataContext, since: number): Promise<TrainedExercise[]> {
+  return ctx.db.all<TrainedExercise & Record<string, string | number>>(
+    `SELECT e.name, w.started_at AS date, COUNT(*) AS sets
+     FROM workout w JOIN workout_exercise we ON we.workout_id = w.id JOIN exercise e ON e.id = we.exercise_id
+       JOIN workout_set s ON s.workout_exercise_id = we.id
+     WHERE w.finished_at IS NOT NULL AND w.deleted_at IS NULL AND we.deleted_at IS NULL
+       AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1 AND w.started_at >= ?
+     GROUP BY we.id ORDER BY w.started_at DESC`, [since]);
 }
 
 export interface ExerciseHistoryEntry { workoutId: string; date: number; sets: WorkoutSet[] }
