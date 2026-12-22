@@ -58,7 +58,7 @@ The add-exercise sheet is `ExercisePicker.tsx`. Opened from here, suggestions wh
 - Only done sets count in the journal, in progress and as "Last time". A set without reps is kept as planned but is not a result.
 - Empty workout: only the footer is shown until an exercise is added.
 - Warm-up is disabled until the first working set has a weight. A weight still being typed counts, so tapping Warm-up with the keyboard open works. Number fields select their whole value on focus, so typing replaces it.
-- Leaving the app keeps the workout; it resumes on the next start.
+- Leaving the app keeps the workout; it resumes on the next start. Weight and reps are stored on every keystroke, so a number still being typed when the phone closes the app is there too (WR-22). The check mark and the rest timer wait until the field is left.
 
 ## Related
 

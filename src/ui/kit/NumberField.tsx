@@ -2,19 +2,27 @@ import { useEffect, useRef, useState } from 'react';
 import { tid } from './tid';
 
 /**
- * Numeric input that commits on blur/Enter. WR-9: when empty, shows `placeholder` in grey and
- * tapping fills it with that value (selected, so typing replaces it).
+ * Numeric input. WR-22: `onDraft` gets every value the moment it is in the field, so that the caller can
+ * store it; the phone may close the app before the field is left. `onCommit` follows on blur/Enter.
+ * WR-9: when empty, shows `placeholder` in grey and tapping fills it with that value (selected, so
+ * typing replaces it).
  */
 export function NumberField({ value, placeholder, onCommit, onDraft, testId, label, className = '', decimals = true, readOnly }: {
-  value: number | null; placeholder?: number | null; onCommit: (v: number | null) => void;
-  /** Called on every keystroke with the parsed value, before the field commits on blur. */
-  onDraft?: (v: number | null) => void; testId?: string;
+  value: number | null; placeholder?: number | null;
+  /** The user left the field after changing it. `before` is the value it had when they entered it. */
+  onCommit: (v: number | null, before: number | null) => void;
+  /** Called on every keystroke, and when a tap fills in the placeholder. */
+  onDraft: (v: number | null) => void; testId?: string;
   label: string; className?: string; decimals?: boolean; readOnly?: boolean;
 }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   const ref = useRef<HTMLInputElement>(null);
   const focused = useRef(false);
   const selectPending = useRef(false);
+  // `value` may already be the draft when the field is left (a sync re-reads the data), so whether
+  // there is something to commit is remembered here.
+  const before = useRef<number | null>(null);
+  const draft = useRef<{ value: number | null } | null>(null);
 
   useEffect(() => {
     if (!focused.current) setText(value === null ? '' : String(value));
@@ -26,12 +34,26 @@ export function NumberField({ value, placeholder, onCommit, onDraft, testId, lab
     return n === null || Number.isNaN(n) ? null : Math.max(0, decimals ? n : Math.round(n));
   };
 
+  const change = (raw: string) => {
+    setText(raw);
+    const next = parse(raw);
+    draft.current = { value: next };
+    onDraft(next);
+  };
+
   const commit = () => {
     focused.current = false;
-    const next = parse(text);
-    if (next !== value) onCommit(next);
-    else setText(value === null ? '' : String(value));
+    const changed = draft.current;
+    draft.current = null;
+    if (changed) onCommit(changed.value, before.current);
+    const shown = changed ? changed.value : value;
+    setText(shown === null ? '' : String(shown));
   };
+
+  // Android's back button leaves the screen without a blur event.
+  const commitRef = useRef(commit);
+  useEffect(() => { commitRef.current = commit; });
+  useEffect(() => () => { if (draft.current) commitRef.current(); }, []);
 
   return (
     <input
@@ -46,12 +68,13 @@ export function NumberField({ value, placeholder, onCommit, onDraft, testId, lab
       value={text}
       onFocus={(e) => {
         focused.current = true;
+        before.current = value;
         // Select the whole value, so typing replaces it instead of being inserted at the tap point.
         // The tap that focused the field may move the caret afterwards, so select again on its
         // pointer-up and on the next frame, unless the user has already typed.
         selectPending.current = true;
         const input = e.target;
-        if (text === '' && placeholder !== null && placeholder !== undefined) setText(String(placeholder));
+        if (text === '' && placeholder !== null && placeholder !== undefined) change(String(placeholder));
         else input.select();
         requestAnimationFrame(() => { if (selectPending.current && document.activeElement === input) input.select(); });
       }}
@@ -61,7 +84,7 @@ export function NumberField({ value, placeholder, onCommit, onDraft, testId, lab
         e.currentTarget.select();
       }}
       onKeyDownCapture={() => { selectPending.current = false; }}
-      onChange={(e) => { selectPending.current = false; setText(e.target.value); onDraft?.(parse(e.target.value)); }}
+      onChange={(e) => { selectPending.current = false; change(e.target.value); }}
       onBlur={commit}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
     />
