@@ -187,12 +187,33 @@ async function main() {
     for (const s of retry) if (!names.has(s.name) && before.shots[s.name]) screens.push(s);
   }
 
+  // A second look at every screen that differs. A real change is there both times; one that is gone the second time
+  // was chance, for example a screen photographed before its data was ready (gym-tracker#88).
   const page = await browser.newPage({ viewport: { width: 2800, height: 1000 }, deviceScaleFactor: 1.5 });
+  const compare = (a, b) => page.evaluate(diffInPage, [a.toString('base64'), b.toString('base64')]);
+  const suspects = [];
+  for (const s of screens) if (before.shots[s.name] && after.shots[s.name] && (await compare(before.shots[s.name], after.shots[s.name])).changed) suspects.push(s);
+  const baseConfig = existsSync(baseConfigPath) ? await load(baseConfigPath) : config;
+  const usedOld = suspects.filter((s) => before.errors[s.name]);   // the base needed its own way to this screen
+  const again = {
+    after: (await capture(browser, headUrl, config, suspects)).shots,
+    before: {
+      ...(await capture(browser, baseUrl, config, suspects.filter((s) => !usedOld.includes(s)))).shots,
+      ...(await capture(browser, baseUrl, baseConfig, baseConfig.screens.filter((s) => usedOld.some((u) => u.name === s.name)))).shots,
+    },
+  };
+  for (const { name } of suspects) {
+    const a = again.before[name], b = again.after[name];
+    if (!a || !b || (await compare(a, b)).changed) continue;
+    console.log(`::warning::Screen "${name}" looked different the first time and the same the second time: not counted as a change. Its \`open\` in the screens config probably does not wait for the right content.`);
+    before.shots[name] = a; after.shots[name] = b;
+  }
+
   const changed = [];
   let unchanged = 0;
   for (const { name, title } of screens) {
     const a = before.shots[name], b = after.shots[name];
-    const d = a && b ? await page.evaluate(diffInPage, [a.toString('base64'), b.toString('base64')]) : { share: 1, changed: true, regions: [] };
+    const d = a && b ? await compare(a, b) : { share: 1, changed: true, regions: [] };
     if (!d.changed) { unchanged++; continue; }
     if (a) writeFileSync(join(out, `${name}-before.png`), a);
     if (b) writeFileSync(join(out, `${name}-after.png`), b);
