@@ -1,5 +1,5 @@
 // PR-1..PR-5: per-exercise progress, excluding warm-ups and trashed workouts (PR-4).
-// Only sets marked done count: a set that was pre-filled or typed but never done was not performed.
+// Only done sets count, that is sets with reps or seconds entered (WR-10): a set that was only suggested was not performed.
 import type { DataContext } from '../context';
 import type { WorkoutSet } from '../../domain/model';
 import { toSet, type SetRow } from './rows';

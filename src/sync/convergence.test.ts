@@ -71,7 +71,7 @@ async function randomAction(r: ReturnType<typeof rng>, ctx: Device, log: string[
     const w = await startWorkout(ctx, r.pick(templates).id);
     for (const we of w.exercises) {
       const s = await addSet(ctx, we.id, 20000 + r.int(80) * 1000);
-      await updateSet(ctx, s, { reps: 1 + r.int(12), done: true });
+      await updateSet(ctx, s, { reps: 1 + r.int(12) });
     }
     ctx.advance(60_000 * (5 + r.int(40)));
     await finishWorkout(ctx, w.id);

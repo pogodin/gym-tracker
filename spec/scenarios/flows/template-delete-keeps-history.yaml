@@ -6,7 +6,9 @@ tags: [templates, history]
 - runFlow: { file: _setup-template.yaml, env: { NAME: "Arms", EX1: "Curl", EX2: "Dips" } }
 - tapOn: { id: "template-start-Arms" }
 - tapOn: { id: "add-set-0" }
-- tapOn: { id: "set-0-0-done" }
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter                                # reps entered = set done (WR-10)
 - tapOn: { id: "finish-workout" }
 - tapOn: { id: "start-workout" }
 - tapOn: { id: "template-menu-Arms" }

@@ -38,6 +38,7 @@ export function NumberField({ value, placeholder, onCommit, onDraft, testId, lab
       ref={ref}
       {...(testId ? tid(testId) : {})}
       aria-label={label}
+      enterKeyHint="done"
       inputMode={decimals ? 'decimal' : 'numeric'}
       readOnly={readOnly}
       className={`w-full min-w-0 rounded-lg bg-gray-100 px-2 py-2 text-center text-base tabular-nums placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-accent-500 dark:bg-gray-800 ${className}`}
