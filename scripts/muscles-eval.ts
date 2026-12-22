@@ -1,10 +1,12 @@
 // How well the model names muscles (TP-8): the prompt in worker/src/muscles.ts against the catalogue and a
-// list of rarer names. Real model calls, about 2 cents a run. Needs ANTHROPIC_API_KEY.
-// Usage: npx tsx scripts/muscles-eval.ts
+// list of rarer names. Real model calls through Claude Code on the subscription (CLAUDE_CODE_OAUTH_TOKEN):
+// the API key pays only for the app itself (Sergey, 2026-12-22). Same prompt, schema and model as the Worker;
+// only the transport differs.
+// Usage: npx tsx scripts/muscles-eval.ts   (needs the `claude` CLI, signed in or with CLAUDE_CODE_OAUTH_TOKEN)
+import { execFile } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { EXERCISE_CATALOG, type Muscle } from '../src/domain/exerciseCatalog';
-import { askMuscles, MAX_NAMES } from '../worker/src/muscles';
-import type { Env } from '../worker/src/env';
+import { ANSWER_SCHEMA, MAX_NAMES, modelAnswer, PROMPT, type ModelMuscles } from '../worker/src/muscles';
 
 /** Rarer names, slang, typos, other languages: at least one of these muscles must be a main one. */
 const RARE: [string, ...Muscle[]][] = [
@@ -27,8 +29,25 @@ const EMPTY = ['asdf qwer', 'Press', 'Exercise 1', 'Monday', 'Running', 'Hip fle
 
 const LIMITS = { catalogue: 0.95, rare: 0.9, empty: 0.8 };
 
-const env = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, AI_MODEL: process.env.AI_MODEL } as Env;
-if (!env.ANTHROPIC_API_KEY) { console.error('ANTHROPIC_API_KEY is not set'); process.exit(2); }
+const MODEL = process.env.AI_MODEL ?? 'claude-haiku-5-5';
+
+/** One call through Claude Code, no tools: the Worker's prompt as the system prompt, its schema as the output form. */
+function askMuscles(names: string[]): Promise<{ answers: ModelMuscles[]; model: string; usage: { input: number; output: number } }> {
+  const args = ['-p', '--model', MODEL, '--system-prompt', PROMPT, '--tools', '', '--output-format', 'json',
+    '--json-schema', JSON.stringify(ANSWER_SCHEMA), '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands'];
+  return new Promise((resolve, reject) => {
+    const child = execFile('claude', args, { maxBuffer: 16 << 20, timeout: 5 * 60_000 }, (err, stdout) => {
+      if (err) return reject(new Error(`claude failed: ${err.message} ${stdout.slice(0, 300)}`));
+      try {
+        const out = JSON.parse(stdout) as { is_error?: boolean; result?: string; structured_output?: unknown; usage?: { input_tokens?: number; output_tokens?: number } };
+        if (out.is_error) return reject(new Error(`claude error: ${out.result ?? ''}`));
+        const { answers } = modelAnswer.parse(out.structured_output ?? JSON.parse(out.result ?? ''));
+        resolve({ answers, model: MODEL, usage: { input: out.usage?.input_tokens ?? 0, output: out.usage?.output_tokens ?? 0 } });
+      } catch (e) { reject(e); }
+    });
+    child.stdin?.end(JSON.stringify(names.map((name, n) => ({ n, name }))));
+  });
+}
 
 const groups: Record<keyof typeof LIMITS, { name: string; ok: (primary: Muscle[]) => boolean; expected: string }[]> = {
   catalogue: EXERCISE_CATALOG.map((e) => ({ name: e.name, ok: (p) => p.some((m) => e.primary.includes(m)), expected: e.primary.join(', ') })),
@@ -41,7 +60,7 @@ const got = new Map<string, Muscle[]>();
 const batches = Array.from({ length: Math.ceil(items.length / MAX_NAMES) }, (_, i) => items.slice(i * MAX_NAMES, (i + 1) * MAX_NAMES));
 let model = '';
 await Promise.all(batches.map(async (batch) => {
-  const res = await askMuscles(env, batch.map((x) => x.name));
+  const res = await askMuscles(batch.map((x) => x.name));
   model = res.model;
   usage.input += res.usage.input;
   usage.output += res.usage.output;

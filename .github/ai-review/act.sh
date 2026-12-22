@@ -212,9 +212,22 @@ if [ -n "${NO_PICTURES:-}" ]; then
   echo "::error::Not reviewed: $NO_PICTURES"; exit 1
 fi
 if [ -z "${RESULT:-}" ]; then
-  label_add "status:changes-requested"   # a new push took the card off, so the author agent must see this
-  status error "AI reviewer returned no verdict"
-  echo "::error::No structured output from the reviewer (secret missing or run failed)."; exit 1
+  # Say why. Only the final result text of the run is read (an error message such as a usage limit or
+  # a rejected token), never the transcript, which can hold tool output.
+  why=""
+  if [ -n "${AI_EXECUTION_FILE:-}" ] && [ -f "$AI_EXECUTION_FILE" ]; then
+    why=$(jq -r '[.[]? | select(.type=="result")] | last | .result // empty' "$AI_EXECUTION_FILE" 2>/dev/null \
+      | tr '\n' ' ' | cut -c1-200 || true)
+  fi
+  echo "::error::No structured output from the reviewer. Claude Code said: ${why:-nothing (secret missing or run failed)}"
+  if grep -qiE 'usage limit|rate.?limit|quota|overloaded|credit balance|authenticat|unauthori[sz]ed|invalid (api key|.*token)|oauth|\b(401|403|429|529)\b' <<<"$why"; then
+    # The service, not the PR: don't send the author agent to fix its code. Re-run the review job later.
+    status error "Reviewer unavailable: $(cut -c1-90 <<<"$why")"
+  else
+    label_add "status:changes-requested"   # a new push took the card off, so the author agent must see this
+    status error "AI reviewer returned no verdict"   # exact text: factory/drills/live.py reads it; the reason is in the log
+  fi
+  exit 1
 fi
 verdict=$(jq -r .verdict <<<"$RESULT")
 summary=$(jq -r .summary <<<"$RESULT")
