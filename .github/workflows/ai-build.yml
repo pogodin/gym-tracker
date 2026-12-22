@@ -68,7 +68,7 @@ jobs:
       decision: ${{ steps.check.outputs.decision }}
       spec: ${{ steps.check.outputs.spec }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }   # the model must not find a token in .git/config
       - name: Write the issue as data
         env:
@@ -125,9 +125,9 @@ jobs:
     timeout-minutes: 45
     permissions: { contents: read }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Build the block (sees only the triage JSON)
@@ -150,7 +150,7 @@ jobs:
         run: |
           git add -A src worker scripts
           git diff --cached --binary HEAD > change.patch
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: ai-build-patch, path: change.patch, retention-days: 7 }
 
   open-pr:
@@ -159,9 +159,9 @@ jobs:
     timeout-minutes: 10
     permissions: { contents: read, issues: write }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { token: '${{ secrets.FACTORY_MERGE_TOKEN }}' }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: ai-build-patch, path: /tmp/patch }
       - name: Apply, guard again, push and open the PR
         env:
