@@ -101,7 +101,7 @@ jobs:
           reason=$(jq -r 'if .to_sergey then (.reasons | join("; ")) else "" end' <<<"$result")
           { echo "## What the change does"; jq -r '(.reasons + .notes)[] | "- " + .' <<<"$result"; } >> "$GITHUB_STEP_SUMMARY"
           rounds=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" \
-            --jq '[.[]|select(.body|contains("<!-- ai-review:changes -->"))]|length')
+            --jq '[.[]|select(.user.login=="github-actions[bot]" and (.body|contains("<!-- ai-review:changes -->")))]|length')
           echo "force_reason=${reason:0:900}" >> "$GITHUB_OUTPUT"
           echo "rounds=$rounds" >> "$GITHUB_OUTPUT"
           echo "Forced escalation: ${reason:-none}; earlier change rounds: $rounds"
