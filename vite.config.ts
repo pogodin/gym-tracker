@@ -33,6 +33,11 @@ export default defineConfig({
       }
     }
   ],
+  build: {
+    // Vite 8 raised its default to 2026 browsers. An Android phone can have an older WebView, so keep
+    // the browsers the app was built for before.
+    target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'],
+  },
   optimizeDeps: {
     exclude: ['jeep-sqlite', '@capacitor-community/sqlite']
   }
