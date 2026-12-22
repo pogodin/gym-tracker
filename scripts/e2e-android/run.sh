@@ -9,9 +9,13 @@ SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 PORT=8787
 FLOWS=/tmp/flows
 
-npx tsx scripts/e2e-web/ai-server.ts "$PORT" > worker.log 2>&1 &
-trap 'kill %1 2>/dev/null || true' EXIT
-curl -fsS --retry 30 --retry-delay 1 --retry-all-errors "http://localhost:$PORT/health" >/dev/null || { echo "::error::The local Worker did not start (not an app bug)"; cat worker.log; exit 1; }
+# One process (no npx wrapper), so the trap really stops it. If something else already holds the port, our
+# Worker exits: check that it is alive, or the flows would test whatever answers there.
+node --import tsx scripts/e2e-web/ai-server.ts "$PORT" > worker.log 2>&1 &
+WORKER=$!
+trap 'kill "$WORKER" 2>/dev/null || true' EXIT
+curl -fsS --retry 30 --retry-delay 1 --retry-all-errors "http://localhost:$PORT/health" >/dev/null && sleep 2 && kill -0 "$WORKER" || {
+  echo "::error::The local Worker did not start (not an app bug)"; cat worker.log; exit 1; }
 
 # The flows stay as written. Maestro reads the WebView through Chrome DevTools, because Android leaves
 # nodes added later out of the accessibility tree, and waits for the first screen after a cold launch.
