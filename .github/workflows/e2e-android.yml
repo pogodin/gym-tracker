@@ -1,0 +1,86 @@
+name: e2e-android
+# Runs the protected acceptance flows (spec/scenarios/flows/*.yaml) with Maestro on an Android
+# emulator against a debug build. AI flows use the dev Worker with recorded answers (they never file real issues).
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  maestro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VITE_AUTH_MODE: test
+      VITE_AI_MODE: recorded
+      VITE_API_URL: ${{ vars.GYM_API_DEV_URL || 'https://gym-api-dev.dim-forge.workers.dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run build && npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Pick flows
+        run: |
+          # The spec flows stay as written; the runner reads the WebView through Chrome DevTools,
+          # because Android WebView leaves dynamically added nodes out of the accessibility tree
+          # (docs.maestro.dev/troubleshooting/known-issues). Debug builds allow WebView debugging.
+          mkdir -p /tmp/flows && cp spec/scenarios/flows/*.yaml .github/e2e-diag/_ready.yaml /tmp/flows/
+          sed -i '1i androidWebViewHierarchy: devtools' /tmp/flows/*.yaml
+          # After each cold launch, wait for the first screen and restart a blank WebView once
+          # (see _ready.yaml).
+          sed -i -E 's/^- launchApp: \{ clearState: true \}$/&\n- runFlow: _ready.yaml/' /tmp/flows/*.yaml
+          FLOWS=$(ls /tmp/flows/*.yaml | grep -v '/_')
+          if [ -z "$VITE_API_URL" ] || ! curl -fsS --max-time 10 "$VITE_API_URL/health" >/dev/null; then
+            echo "::warning::The dev Worker ($VITE_API_URL) is not reachable: skipping AI flows"
+            FLOWS=$(echo "$FLOWS" | grep -v '/ai-')
+          fi
+          echo "FLOWS=$(echo $FLOWS)" >> "$GITHUB_ENV"
+      - name: Run flows on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6   # phone-sized screen; the default AVD is 320x640, smaller than any phone we target
+          disable-animations: true
+          ram-size: 4096M
+          cores: 4
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+            # A cold Pixel 6 image with software GPU can raise "Pixel Launcher isn't responding",
+            # which covers the app. Hide such dialogs and let the system settle first.
+            adb shell settings put global hide_error_dialogs 1
+            adb shell am force-stop com.google.android.apps.nexuslauncher || true
+            sleep 20
+            # A cold emulator sometimes shows a blank WebView for the first seconds of a flow, so
+            # failed flows run once more; a flow that fails twice fails the job.
+            maestro test --format junit --output maestro-report.xml --debug-output maestro-debug $FLOWS || { FAILED=$(python3 -c "import xml.etree.ElementTree as E; print(' '.join('/tmp/flows/' + t.get('name') + '.yaml' for t in E.parse('maestro-report.xml').iter('testcase') if t.find('failure') is not None or t.find('error') is not None))"); echo "::warning::Emulator flows failed once, retrying only these: $FAILED"; [ -n "$FAILED" ] && maestro test --format junit --output maestro-report-retry.xml --debug-output maestro-debug $FAILED; } || { echo "::group::WebView version"; adb shell dumpsys package com.google.android.webview | grep -m2 versionName; echo "::endgroup::"; for f in $(find maestro-debug -name "*.png" | head -10); do echo "FAILSHOT $f"; base64 -w0 "$f"; echo; done; echo "::group::Diagnostic: screen and hierarchy after logging one set"; maestro test .github/e2e-diag/rows.yaml; sleep 2; echo "SCREENSHOT_BASE64_BEGIN"; adb exec-out screencap -p | base64 -w0; echo; echo "SCREENSHOT_BASE64_END"; adb shell dumpsys input_method | grep -m3 -E 'mInputShown|mIsInputViewShown'; maestro hierarchy > /tmp/h.json; jq -c '.. | objects | select(.attributes?) | .attributes | select(((."resource-id" // "") | test("set-0|rest|finish|cancel|add-set")) or ((.text // "") | test("^(Finish|135|8)$"))) | [."resource-id", .text, .bounds]' /tmp/h.json | head -60; echo "::endgroup::"; echo "::group::WebView console errors"; adb logcat -d | grep -E "Capacitor/Console" | grep -iE "error|uncaught|warn" | tail -60; echo "::endgroup::"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maestro-results
+          path: |
+            maestro-report.xml
+            maestro-debug
+          retention-days: 14

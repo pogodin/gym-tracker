@@ -1,6 +1,7 @@
 // Block catalog (adaptive-ui.md): what the layout config may place, where, and with which props.
 // Adding a block = component + entry here + tests, shipped in an app release (no downloaded code).
 import { z } from 'zod';
+import { GENERATED_CATALOG } from '../blocks/catalog';
 
 export const COLORS = ['blue', 'green', 'red', 'orange', 'purple', 'gray'] as const;
 
@@ -60,7 +61,9 @@ export const BLOCKS: BlockMeta[] = [
   block('trash-entry', ['profile.body'], 'Opens the trash'),
   block('data-entry', ['profile.body'], 'Export and import data'),
   block('layout-reset', ['profile.body'], 'Undo last interface change and reset to the default layout'),
+  ...GENERATED_CATALOG.map((g) => block(g.id, g.slots, g.description, g.extra ?? {})),
 ];
 
 export const BLOCKS_BY_ID = new Map(BLOCKS.map((b) => [b.id, b]));
-export const CATALOG_VERSION = 1;
+/** Raised by every generated block, so the Worker knows which blocks an app version has (AI-6). */
+export const CATALOG_VERSION = 1 + GENERATED_CATALOG.length;

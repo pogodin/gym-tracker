@@ -12,7 +12,7 @@ import { appendLayout, currentLayout } from '../data/repos/layout';
 import { getSettings, setSetting } from '../data/repos/settings';
 
 async function server(): Promise<(uid: string) => Transport> {
-  const env: Env = { DB: await fakeD1(), FIREBASE_PROJECT_ID: 't', AUTH_MODE: 'test', ENVIRONMENT: 'dev' };
+  const env: Env = { DB: await fakeD1(), FIREBASE_PROJECT_ID: 't', AUTH_MODE: 'test', AI_MODE: 'recorded', ENVIRONMENT: 'dev' };
   return (uid) => async (body) => {
     const res = await app.request('/sync', { method: 'POST', headers: { authorization: `Bearer test:${uid}`, 'content-type': 'application/json' }, body: JSON.stringify(body) }, env);
     if (!res.ok) throw new Error(`sync ${res.status}: ${await res.text()}`);
