@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "pr": 50,
+  "sha": "88de71b09927490b36edfdac7174f5d4eb8754ec",
+  "unchanged": 13,
+  "screens": [
+    {
+      "name": "workout-dark",
+      "title": "Workout, dark theme",
+      "share": 0.30174,
+      "regions": [
+        {
+          "x": 0.0077,
+          "y": 0.2121,
+          "w": 0.9897,
+          "h": 0.4858
+        },
+        {
+          "x": 0.3154,
+          "y": 0.705,
+          "w": 0.3538,
+          "h": 0.0308
+        }
+      ],
+      "before": {
+        "file": "workout-dark-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "workout-dark-after.png",
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "workout",
+      "title": "Workout",
+      "share": 0.09811,
+      "regions": [
+        {
+          "x": 0.0077,
+          "y": 0.231,
+          "w": 0.9897,
+          "h": 0.5047
+        }
+      ],
+      "before": {
+        "file": "workout-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "workout-after.png",
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "workout-repeated-exercise",
+      "title": "Adding an exercise done before",
+      "share": 0.05007,
+      "regions": [
+        {
+          "x": 0.0077,
+          "y": 0.1742,
+          "w": 0.9897,
+          "h": 0.3436
+        }
+      ],
+      "before": {
+        "file": "workout-repeated-exercise-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "workout-repeated-exercise-after.png",
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "workout-finish",
+      "title": "Finishing a changed workout",
+      "share": 0.03562,
+      "regions": [
+        {
+          "x": 0.0487,
+          "y": 0.231,
+          "w": 0.8872,
+          "h": 0.4668
+        }
+      ],
+      "before": {
+        "file": "workout-finish-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "workout-finish-after.png",
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}
