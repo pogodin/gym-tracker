@@ -107,7 +107,7 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 | Layout ops & AI output validation | Vitest with recorded AI answers (no live LLM in CI) | every PR |
 | Worker | Vitest + `@cloudflare/vitest-pool-workers` (local D1) | every PR |
 | Import boundaries | ESLint `no-restricted-imports` (section 3) | every PR |
-| Spec in step with code | rule trace and generated diagrams in `npm test`; spec-sync links ([diagrams/README.md](diagrams/README.md)) in the `spec-sync` workflow | every PR |
+| Spec in step with code | rule trace and generated diagrams in `npm test`; spec-sync links ([diagrams/README.md](diagrams/README.md)) in the `spec-sync` workflow; Dependabot's version updates get the "no spec impact" line from the workflow | every PR |
 | End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (Linux runner) and iOS simulator (macOS runner); free for this public repo | **not in CI yet** (planned) |
 | What the PR changes on screen | before/after screenshots of every changed screen for the decision card ([ui-screenshots.md](../testing/ui-screenshots.md)) | every PR that can change a screen |
 | Real phones | Sergey | Gate 3 |
@@ -119,6 +119,7 @@ Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they ar
 
 - `dev` and `prod` Worker + D1 (`gym-tracker-dev`, `gym-tracker-prod`), deployed by GitHub Actions with `CLOUDFLARE_API_TOKEN` (same pattern as the dim-forge dashboard). Secrets in Worker settings: `ANTHROPIC_API_KEY`, `GITHUB_ISSUES_TOKEN` (fine-grained, issues:write on this repo only).
 - `worker.yml` registers the account's workers.dev subdomain if it has none (repo variable `WORKERS_SUBDOMAIN`, default `dim-forge`), so `dev` is served at `https://gym-api-dev.<subdomain>.workers.dev`; `.env.production` points the app there. Auto-merges made by the AI reviewer dispatch `android.yml` and `worker.yml` (`POST_MERGE_DISPATCH`), and `android.yml` refreshes the `android-latest` pre-release from any run on `main` that is not a pull request.
+- Before D1 migrations `worker.yml` writes a restore point (a D1 Time Travel bookmark, with the restore command) into the run summary. Without one it does not migrate or deploy.
 - Every pull request runs `e2e-web.yml` (AI assistant scenarios in a browser) and `e2e-android.yml` (the spec flows on an Android emulator, debug build).
 - Two Firebase projects (dev, prod). App builds point to dev until Gate 4.
 - Minimum OS: iOS 15, Android 7 (Capacitor 8 / modern WebView); confirmed on Sergey's phones at Gate 3.
