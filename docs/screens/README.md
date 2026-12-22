@@ -23,6 +23,8 @@ Opening the app while a workout is unfinished goes straight to `/workout` (WR-8,
 
 Shared on the main tabs (`Shell.tsx`): bottom bar `Journal | + | Analytics` (`nav.bar`, `nav.center`) and an optional corner (`nav.corner`). The assistant sheet (`Assistant.tsx`) opens from the assistant button on Journal and Workout.
 
+The "Add exercise" sheet (`ExercisePicker.tsx`) is shared by the template editor, the workout and past workouts. While typing it suggests up to 5 exercises: the user's own first (TP-5), then the built-in catalogue (TP-6). A tap on a suggestion takes its type; for any other name the user picks the type.
+
 ## What the assistant can change
 
 Every block accepts `visible`, `color`, `size` (s/m/l), `shape` (square/rounded/round) and, in row slots, `align` (left/center/right). Blocks can be moved inside and between the slots that allow them, and `theme.accent` recolors the app. Core actions (start workout, log a set, finish workout, settings, the assistant) cannot be removed or hidden (AI-9).
