@@ -5,7 +5,7 @@ import { addSet, finishWorkout, startWorkout } from './workouts';
 import { listJournal } from './history';
 import { listTemplates } from './templates';
 import { setSetting, getSettings } from './settings';
-import { wipeLocalData } from './account';
+import { pendingChanges, wipeLocalData } from './account';
 
 describe('AC-6 delete account: local wipe', () => {
   it('removes templates, workouts, settings and the outbox but keeps the device id', async () => {
@@ -23,5 +23,19 @@ describe('AC-6 delete account: local wipe', () => {
     expect((await getSettings(ctx)).unit).toBe('lb');
     expect(await ctx.db.all('SELECT * FROM sync_outbox')).toEqual([]);
     expect(await ctx.db.all("SELECT * FROM sync_state WHERE key = 'device_id'")).toHaveLength(1);
+  });
+
+  it('sign-out: counts changes waiting to be saved, and a wipe leaves the next account a clean start', async () => {
+    const ctx = await testContext();
+    expect(await pendingChanges(ctx)).toBe(0);
+    await createTemplate(ctx, 'Push Day', [{ name: 'Bench Press', kind: 'barbell' }]);
+    expect(await pendingChanges(ctx)).toBeGreaterThan(0);
+    await ctx.db.run("INSERT INTO sync_state (key, value) VALUES ('cursor', '42') ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+
+    await wipeLocalData(ctx);
+
+    expect(await pendingChanges(ctx)).toBe(0);
+    // The sync position is gone, so the next account pulls its data from the beginning (AC-2).
+    expect(await ctx.db.all("SELECT * FROM sync_state WHERE key = 'cursor'")).toEqual([]);
   });
 });

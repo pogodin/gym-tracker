@@ -26,7 +26,7 @@ export async function listJournal(ctx: DataContext): Promise<JournalItem[]> {
        (SELECT GROUP_CONCAT(name, char(31)) FROM (SELECT e.name FROM workout_exercise we JOIN exercise e ON e.id = we.exercise_id
           WHERE we.workout_id = w.id AND we.deleted_at IS NULL ORDER BY we.position)) AS names,
        (SELECT COUNT(*) FROM workout_set s JOIN workout_exercise we ON we.id = s.workout_exercise_id
-          WHERE we.workout_id = w.id AND s.deleted_at IS NULL AND we.deleted_at IS NULL AND s.is_warmup = 0) AS sets
+          WHERE we.workout_id = w.id AND s.deleted_at IS NULL AND we.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1) AS sets
      FROM workout w WHERE w.finished_at IS NOT NULL AND w.deleted_at IS NULL ORDER BY w.started_at DESC`);
   return rows.map((r) => ({
     id: r.id, startedAt: r.started_at, finishedAt: r.finished_at, templateName: r.template_name,
