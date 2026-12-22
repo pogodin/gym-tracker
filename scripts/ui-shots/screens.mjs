@@ -55,7 +55,7 @@ async function usedApp(page, url) {
     if (i < 2) await logSet(page, 0, 1, weight, 6);
     await logSet(page, 1, 0, weight - 50, 10);
     await id(page, 'finish-workout').click();
-    await id(page, 'journal-item-0').waitFor();
+    await id(page, `journal-item-${i}`).waitFor(); // item 0 is there from the first workout on, so it does not tell that this one is in
   }
   await page.clock.setFixedTime(NOW);
 }
