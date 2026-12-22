@@ -2,6 +2,7 @@
 import type { Db } from '../db';
 import { EXERCISE_KINDS, type Exercise, type ExerciseKind } from '../../domain/model';
 import { findInCatalog, suggestFromCatalog } from '../../domain/exerciseCatalog';
+import { recentLoads, REST_DAYS, restMark, restReason, startOfDay, type RestMark, type TrainedExercise } from '../../domain/muscleRest';
 import { recordChange, type DataContext } from '../context';
 import { uuidv7 } from '../ids';
 import { toExercise, type ExerciseRow } from './rows';
@@ -24,7 +25,7 @@ export async function suggestExercises(ctx: DataContext, text: string, limit = 8
   return rows.map(toExercise);
 }
 
-export interface ExerciseSuggestion { name: string; kind: ExerciseKind; /** Shown next to the name. */ label: string; own: boolean }
+export interface ExerciseSuggestion { name: string; kind: ExerciseKind; /** Shown next to the name. */ label: string; own: boolean; /** TP-7 */ rest?: { level: RestMark['level']; reason: string } }
 
 /**
  * Suggestions for the add-exercise sheet: the user's own exercises (TP-5), then the built-in catalogue (TP-6).
@@ -46,6 +47,28 @@ export async function suggestForPicker(ctx: DataContext, text: string, limit = 5
     ...fromCatalog.filter((c) => !has.has(c.name)).map((c) => ({
       name: c.name, kind: c.kind, label: c.equipment[0].toUpperCase() + c.equipment.slice(1), own: false })),
   ].slice(0, limit);
+}
+
+/** TP-7: working sets marked done per exercise in finished workouts that started at or after `since` (ms). */
+export async function trainedSince(ctx: DataContext, since: number): Promise<TrainedExercise[]> {
+  return ctx.db.all<TrainedExercise & Record<string, string | number>>(
+    `SELECT e.name, w.started_at AS date, COUNT(*) AS sets
+     FROM workout w JOIN workout_exercise we ON we.workout_id = w.id JOIN exercise e ON e.id = we.exercise_id
+       JOIN workout_set s ON s.workout_exercise_id = we.id
+     WHERE w.finished_at IS NOT NULL AND w.deleted_at IS NULL AND we.deleted_at IS NULL
+       AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1 AND w.started_at >= ?
+     GROUP BY we.id ORDER BY w.started_at DESC`, [since]);
+}
+
+/** The same suggestions with a rest mark where a main muscle was trained in the last days (TP-7). */
+export async function suggestWithRest(ctx: DataContext, text: string): Promise<ExerciseSuggestion[]> {
+  const suggestions = await suggestForPicker(ctx, text);
+  if (!suggestions.length) return [];
+  const loads = recentLoads(await trainedSince(ctx, startOfDay(ctx.now(), REST_DAYS)), ctx.now());
+  return suggestions.map((s) => {
+    const mark = restMark(s.name, loads);
+    return mark ? { ...s, rest: { level: mark.level, reason: restReason(mark) } } : s;
+  });
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);

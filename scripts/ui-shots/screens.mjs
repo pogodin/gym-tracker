@@ -65,6 +65,28 @@ async function profile(page, url) {
   await id(page, 'profile').click();
 }
 
+/** TP-7: bench press two days ago; picking an exercise for an empty workout today. */
+async function restMarks(page, url) {
+  const addTyped = async (typed) => {
+    await id(page, 'start-workout').click();
+    await id(page, 'start-empty').click();
+    await id(page, 'add-exercise').click();
+    await page.keyboard.type(typed);
+  };
+  await openApp(page, url, NOW - 2 * DAY);
+  await addTyped('Bench Press');
+  await text(page, 'Barbell').click();
+  for (const set of [0, 1]) {
+    await id(page, 'add-set-0').click();
+    await logSet(page, 0, set, 135, 8);
+  }
+  await id(page, 'finish-workout').click();
+  await id(page, 'journal-item-0').waitFor();
+  await page.clock.setFixedTime(NOW);
+  await addTyped('incline');
+  await text(page, 'Incline Bench Press · Barbell').waitFor();
+}
+
 const dark = { context: { colorScheme: 'dark' } };
 
 export default {
@@ -89,6 +111,7 @@ export default {
       await id(p, 'add-exercise').click(); await p.keyboard.type('Curl'); await text(p, 'Dumbbell / machine').click();
       await id(p, 'finish-workout').click(); await text(p, 'Update template?').waitFor();
     } },
+    { name: 'exercise-picker-rest', title: 'Add an exercise, muscle trained lately', open: restMarks },
     { name: 'past-workout', title: 'Past workout', open: async (p, u) => { await usedApp(p, u); await id(p, 'journal-item-0').click(); await id(p, 'workout-edit').waitFor(); } },
     { name: 'analytics', title: 'Analytics', open: async (p, u) => { await usedApp(p, u); await id(p, 'nav-analytics').click(); await id(p, 'chart-card-0').waitFor(); } },
     { name: 'exercise-history', title: 'Exercise history', open: async (p, u) => { await usedApp(p, u); await id(p, 'nav-analytics').click(); await id(p, 'chart-card-0').getByRole('link').click(); await id(p, 'chart-card-0').waitFor({ state: 'detached' }); } },

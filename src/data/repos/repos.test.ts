@@ -15,7 +15,7 @@ import {
 } from './history';
 import { bestWeightSeries, exerciseHistory } from './progress';
 import { getSettings, setSetting } from './settings';
-import { suggestExercises, suggestForPicker, getOrCreateExercise } from './exercises';
+import { suggestExercises, suggestForPicker, suggestWithRest, getOrCreateExercise, trainedSince } from './exercises';
 import type { DataContext } from '../context';
 
 const MIN = 60_000;
@@ -33,6 +33,27 @@ async function logOneWorkout(ctx: DataContext & { advance(ms: number): void }, t
   ctx.advance(24 * 60 * MIN);
   return w.id;
 }
+
+describe('recently trained (TP-7)', () => {
+  it('counts working sets marked done in finished workouts since a moment', async () => {
+    const ctx = await testContext();
+    const start = ctx.now();
+    const w = await startWorkout(ctx, await pushDay(ctx));
+    const [bench, press] = w.exercises;
+    for (const done of [1, 1, 0]) await ctx.db.run('UPDATE workout_set SET done = ? WHERE id = ?', [done, await addSet(ctx, bench.id, 60000)]);
+    await setWarmups(ctx, bench.id, [{ weightG: 20000, reps: 10 }]);
+    await addSet(ctx, press.id, 30000);
+    expect(await trainedSince(ctx, 0)).toEqual([]); // not finished yet
+    await finishWorkout(ctx, w.id);
+    expect(await trainedSince(ctx, start)).toEqual([{ name: 'Bench Press', date: w.startedAt, sets: 2 }]);
+    expect(await trainedSince(ctx, w.startedAt + 1)).toEqual([]);
+    ctx.advance(24 * 60 * MIN);
+    expect((await suggestWithRest(ctx, 'dumbbell fly'))[0]).toMatchObject({ name: 'Dumbbell Fly', rest: { level: 'rest', reason: 'Chest: Bench Press, yesterday' } });
+    expect((await suggestWithRest(ctx, 'squat'))[0].rest).toBeUndefined();
+    await trashWorkout(ctx, w.id);
+    expect(await trainedSince(ctx, 0)).toEqual([]);
+  });
+});
 
 describe('templates (TP)', () => {
   it('TP-1/TP-5 creates a template and reuses exercises case-insensitively', async () => {

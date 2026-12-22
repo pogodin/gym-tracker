@@ -1,15 +1,22 @@
 // Add-exercise sheet: type a name (suggestions: the user's exercises, TP-5, then the catalogue, TP-6) or pick a type for a new one.
+// In a live workout, exercises whose main muscle was trained in the last days carry a rest mark (TP-7).
 import { useState } from 'react';
 import { useRead } from '../../features/data';
-import { suggestForPicker } from '../../data/repos/exercises';
+import { suggestForPicker, suggestWithRest } from '../../data/repos/exercises';
 import { EXERCISE_KINDS, type ExerciseKind } from '../../domain/model';
 import { Sheet } from '../kit/Sheet';
 
-export function ExercisePicker({ open, onClose, onPick }: {
-  open: boolean; onClose: () => void; onPick: (name: string, kind: ExerciseKind) => void;
+const MARK_STYLE = {
+  rest: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
+  light: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200',
+};
+
+export function ExercisePicker({ open, onClose, onPick, showRest = false }: {
+  /** TP-7: only where the exercise is about to be done, so not in the template editor or a past workout. */
+  showRest?: boolean; open: boolean; onClose: () => void; onPick: (name: string, kind: ExerciseKind) => void;
 }) {
   const [name, setName] = useState('');
-  const { data: suggestions = [] } = useRead(['suggest', name], (ctx) => suggestForPicker(ctx, name));
+  const { data: suggestions = [] } = useRead(['suggest', name, showRest], (ctx) => (showRest ? suggestWithRest : suggestForPicker)(ctx, name));
   const close = () => { setName(''); onClose(); };
   const pick = (n: string, kind: ExerciseKind) => { setName(''); onPick(n.trim(), kind); };
   const exact = suggestions.find((s) => s.own && s.name.toLowerCase() === name.trim().toLowerCase());
@@ -24,7 +31,13 @@ export function ExercisePicker({ open, onClose, onPick }: {
           {suggestions.map((s) => (
             <li key={s.name}>
               <button className="w-full px-1 py-2 text-left" onClick={() => pick(s.name, s.kind)}>
-                {`${s.name} · ${s.label}`}
+                <span className="block">{`${s.name} · ${s.label}`}</span>
+                {s.rest && (
+                  <span className="mt-0.5 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                    <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold ${MARK_STYLE[s.rest.level]}`}>{s.rest.level === 'rest' ? 'Rest' : 'Go light'}</span>
+                    <span className="min-w-0 truncate">{s.rest.reason}</span>
+                  </span>
+                )}
               </button>
             </li>
           ))}
