@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "pr": 48,
+  "sha": "3e2506312ec973de515b9d7eef363e70591b404e",
+  "unchanged": 15,
+  "screens": [
+    {
+      "name": "exercise-picker",
+      "title": "Add an exercise",
+      "share": 0.26807,
+      "regions": [
+        {
+          "x": 0,
+          "y": 0.4206,
+          "w": 1,
+          "h": 0.4005
+        }
+      ],
+      "before": {
+        "file": "exercise-picker-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "exercise-picker-after.png",
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}
