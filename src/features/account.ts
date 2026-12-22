@@ -1,4 +1,5 @@
 // AC-6: delete the account and all data, in an order that never leaves the data half-deleted.
+// AC-1/AC-2: sign out without leaving one person's data on the phone for the next account.
 
 export interface DeleteAccountSteps {
   /** Deletes the cloud copy. Throws when offline or the server refuses: then nothing has changed. */
@@ -31,4 +32,34 @@ export async function deleteAccount(steps: DeleteAccountSteps): Promise<DeleteAc
   }
   await steps.signOut();
   return 'deleted';
+}
+
+export interface SignOutSteps {
+  /** One sync attempt. Must not throw when offline. */
+  sync: () => Promise<unknown>;
+  /** Local changes the server has not accepted yet. */
+  pendingChanges: () => Promise<number>;
+  signOut: () => Promise<unknown>;
+  wipeLocalData: () => Promise<void>;
+}
+
+export type SignOutResult = { kind: 'signed_out' } | { kind: 'unsynced'; pending: number };
+
+export const SIGNED_OUT_MESSAGE = 'Signed out. Your data is saved in your account and was removed from this phone.';
+
+/**
+ * Sign-out saves everything to the account, then removes it from the phone, so whoever signs in next
+ * (or uses the phone signed out) never sees this person's workouts, and the next account starts its sync
+ * from the beginning. If some changes could not be saved (offline), nothing happens and the caller asks
+ * the user; `force` signs out anyway and those changes are lost.
+ */
+export async function signOutAccount(steps: SignOutSteps, force = false): Promise<SignOutResult> {
+  if (!force) {
+    await steps.sync();
+    const pending = await steps.pendingChanges();
+    if (pending > 0) return { kind: 'unsynced', pending };
+  }
+  await steps.signOut();
+  await steps.wipeLocalData();
+  return { kind: 'signed_out' };
 }

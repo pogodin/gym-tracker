@@ -84,11 +84,12 @@ if [ "$mode" = approved ]; then
   fi
   status pending "Approved by Sergey, waiting for checks"
   if wait_for_ci; then
+    # Success goes on before the merge: branch protection may require the ai-review status.
+    status success "Approved by Sergey"
     if merge; then
-      status success "Approved by Sergey"
       label_rm "needs-decision"
     else
-      status failure "Approved, merge failed"
+      status error "Approved, merge failed"
       label_rm "decision:approved"
       printf 'Decision approved and checks passed, but the merge failed (see the workflow log). Press Approve again on the dashboard to retry the merge.%s' "$footer" | comment
       exit 1
@@ -125,7 +126,14 @@ case "$verdict" in
     printf '✅ **AI review: approved.** Will merge automatically once checks pass.\n\n%s\n%s%s' \
       "$summary" "${findings:+$'\n'Minor notes (not blocking):$'\n'$findings}" "$footer" | comment
     status pending "AI approved, waiting for checks"
-    if wait_for_ci; then status success "AI approved"; merge
+    if wait_for_ci; then
+      # Success goes on before the merge: branch protection may require the ai-review status.
+      status success "AI approved"
+      if ! merge; then
+        status error "AI approved, merge failed"
+        printf 'AI review approved and checks passed, but the merge failed (see the workflow log). A new push re-runs the review.%s' "$footer" | comment
+        exit 1
+      fi
     else status failure "AI approved, but checks failed"; exit 1; fi
     ;;
   changes)
