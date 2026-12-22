@@ -16,7 +16,7 @@ app.use('*', cors({ origin: '*', allowHeaders: ['authorization', 'content-type',
 app.get('/health', (c) => c.json({ ok: true, env: c.env.ENVIRONMENT ?? 'dev' }));
 
 const auth = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
-  const uid = await verifyRequest(c.req.header('authorization'), c.env);
+  const uid = await verifyRequest(c.req.header('authorization'), c.env, c.env.AI_MODE === 'recorded' || c.req.header('x-ai-mode') === 'recorded');
   if (!uid) return c.json({ error: 'unauthorized' }, 401);
   c.set('uid', uid);
   await next();
@@ -57,7 +57,9 @@ app.post('/ai/layout', async (c) => {
     return c.json({ kind: 'cannot', partialOps: [], summary: answer.summary });
   }
   if (answer.kind === 'cannot') {
-    const filed = await fileUnmetRequest(c.env, c.env.DB, uid, {
+    // Acceptance runs against a real deployment (recorded header, live Worker) must not file real issues.
+    const issueEnv = recorded && c.env.AI_MODE !== 'recorded' ? { ...c.env, GH_ISSUES_TOKEN: undefined } : c.env;
+    const filed = await fileUnmetRequest(issueEnv, c.env.DB, uid, {
       text: req.text, screen: req.screen, missing: answer.missing, catalogVersion: req.catalogVersion, appVersion: req.appVersion,
     });
     const sent = filed.status !== 'not_filed';

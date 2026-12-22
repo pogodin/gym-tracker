@@ -121,12 +121,17 @@ export function TemplateVersions() {
       <ul className="divide-y divide-gray-100 dark:divide-gray-800">
         {versions.map((v, i) => (
           <li key={v.id}>
-            <button className="w-full px-4 py-3 text-left" onClick={() => setOpen(v)}>
+            {/* The accessible name is just "Version N" (Android merges a button's text into one node);
+                the date and note stay readable as its description. */}
+            <button className="w-full px-4 py-3 text-left" onClick={() => setOpen(v)}
+              aria-label={`Version ${v.versionNo}`} aria-describedby={`${i === 0 ? 'template-version-current ' : ''}template-version-${v.versionNo}-details`}>
               <div className="flex justify-between">
                 <span className="font-semibold">Version {v.versionNo}</span>
-                {i === 0 && <span className="text-xs text-green-600">current</span>}
+                {i === 0 && <span id="template-version-current" className="text-xs text-green-600">current</span>}
               </div>
-              <div className="text-sm text-gray-500">{fmtDate(v.createdAt)}{v.changeNote ? ` · ${v.changeNote}` : ''}</div>
+              <div id={`template-version-${v.versionNo}-details`} className="text-sm text-gray-500">
+                {fmtDate(v.createdAt)}{v.changeNote ? ` · ${v.changeNote}` : ''}
+              </div>
             </button>
           </li>
         ))}

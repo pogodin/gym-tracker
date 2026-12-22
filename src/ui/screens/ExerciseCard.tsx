@@ -46,7 +46,13 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
   const hasWeight = kind === 'barbell' || kind === 'dumbbell_machine' || kind === 'bodyweight';
   const timed = kind === 'timed';
   const working = we.sets.filter((s) => !s.isWarmup);
-  const firstWorkingWeight = working.find((s) => s.weightG !== null)?.weightG ?? null;
+  // A weight being typed counts before it is saved: on a phone, tapping "Add warm-up" is what
+  // closes the keyboard and saves the field, so the button must not wait for that save. The draft
+  // stays after the save; it then equals the saved weight.
+  const [draft, setDraft] = useState<{ setId: string; weightG: number | null } | null>(null);
+  const firstWorkingWeight = working
+    .map((s) => (draft?.setId === s.id ? draft.weightG : s.weightG))
+    .find((w) => w !== null) ?? null;
 
   const patch = (s: WorkoutSet, p: SetPatch) => run((ctx) => updateSet(ctx, s.id, p));
 
@@ -116,6 +122,7 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
                 <div className="relative">
                   <NumberField testId={`${id}-weight`} label="Weight" value={weight}
                     placeholder={prev?.weightG != null ? fromGrams(prev.weightG, unit) : null}
+                    onDraft={(v) => setDraft({ setId: s.id, weightG: v === null ? null : toGrams(v, unit) })}
                     onCommit={(v) => patch(s, { weightG: v === null ? null : toGrams(v, unit) })}
                     className={options.showPlates && kind === 'barbell' && weight !== null ? 'pr-6' : ''} />
                   {options.showPlates && kind === 'barbell' && weight !== null && (
@@ -207,8 +214,13 @@ export function RestTimerBlock() {
       <Icon name="timer" className="h-5 w-5 text-accent-600" />
       <span className="text-sm text-gray-600 dark:text-gray-300">Rest</span>
       {typing === null ? (
-        <button {...tid('rest-timer-value')} aria-label="Rest time left. Tap to type a rest time" onClick={() => { closed.current = false; setTyping(formatCountdown(rest.seconds)); }}
-          className="flex-1 text-left text-xl font-bold tabular-nums">{formatCountdown(remaining)}</button>
+        <>
+          {/* The countdown itself is the button's name (screen readers and Android's accessibility
+              tree read "2:58"); the hint is its description. */}
+          <button {...tid('rest-timer-value')} aria-describedby="rest-timer-hint" onClick={() => { closed.current = false; setTyping(formatCountdown(rest.seconds)); }}
+            className="flex-1 text-left text-xl font-bold tabular-nums">{formatCountdown(remaining)}</button>
+          <span id="rest-timer-hint" className="sr-only">Rest time left. Tap to type a rest time</span>
+        </>
       ) : (
         <input {...tid('rest-timer-input')} autoFocus inputMode="decimal" aria-label="Rest time, minutes and seconds" value={typing}
           onFocus={(e) => e.target.select()} onChange={(e) => setTyping(e.target.value)} onBlur={commitTyped}

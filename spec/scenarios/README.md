@@ -6,6 +6,8 @@ Two kinds:
 - **`rules/*.json`: tests-as-data** for business rules. Each file names its rule ID and lists input → expected cases. A Vitest suite in `src/domain/` must load every file here and run every case; CI fails if a file has no runner.
 - **`flows/*.yaml`: Maestro end-to-end flows**, run on an Android emulator and an iOS simulator for PRs to `main`. The app runs signed out (anonymous) against the dev Worker with `AI_MODE=recorded` (recorded model answers, no live LLM), so runs are repeatable.
 
+Writing flows: Maestro matches `id` and visible text as a **full-match regex** (escape `(`, `)`, `+`). On Android the WebView's accessibility tree joins the texts of one line or one button into a single node, so a value that shares a line with other text needs a pattern such as `"(.* )?145( .*)?"`, or an `id`.
+
 Sync across devices (AC-2) and migrations are checked by Worker and data-layer tests (two simulated devices; fixture DBs), not by Maestro; Sergey checks AC-2 on his two phones at Gate 3.
 
 ## testID convention

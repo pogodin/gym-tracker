@@ -30,6 +30,25 @@ jobs:
       - name: Worker tests
         if: env.SKIP != '1'
         run: npx vitest run worker
+      - name: Ensure the account has a workers.dev subdomain
+        if: env.SKIP != '1'
+        env:
+          SUBDOMAIN: ${{ vars.WORKERS_SUBDOMAIN || 'dim-forge' }}
+        run: |
+          set -euo pipefail
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          CURRENT=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API" | node -e "const r=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write(r.success&&r.result?r.result.subdomain||'':'')")
+          # Subdomains are global: if the first name is taken, fall back to one with the account id.
+          for NAME in "$SUBDOMAIN" "$SUBDOMAIN-${CLOUDFLARE_ACCOUNT_ID:0:6}"; do
+            [ -n "$CURRENT" ] && break
+            echo "Registering $NAME.workers.dev"
+            if curl -fsS -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'content-type: application/json' \
+              --data "{\"subdomain\":\"$NAME\"}" "$API" >/dev/null; then CURRENT=$NAME; fi
+          done
+          [ -n "$CURRENT" ] || { echo "::error::Could not register a workers.dev subdomain"; exit 1; }
+          echo "WORKERS_SUBDOMAIN=$CURRENT" >> "$GITHUB_ENV"
+          grep -q "gym-api-dev.$CURRENT.workers.dev" ../.env.production 2>/dev/null || grep -q "gym-api-dev.$CURRENT.workers.dev" .env.production \
+            || echo "::warning::.env.production VITE_API_URL does not point to gym-api-dev.$CURRENT.workers.dev; update it so the APK reaches the Worker"
       - name: Ensure D1 database and wire its id
         if: env.SKIP != '1'
         working-directory: worker
@@ -45,7 +64,9 @@ jobs:
       - name: Deploy
         if: env.SKIP != '1'
         working-directory: worker
-        run: npx wrangler deploy --env "$TARGET" | tee deploy.log
+        run: |
+          set -o pipefail
+          npx wrangler deploy --env "$TARGET" | tee deploy.log
       - name: Worker secrets
         if: env.SKIP != '1'
         working-directory: worker
@@ -61,5 +82,7 @@ jobs:
         working-directory: worker
         run: |
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          if [ -z "$URL" ]; then URL="https://gym-api-$TARGET.$WORKERS_SUBDOMAIN.workers.dev"; fi
           echo "Worker URL: $URL" | tee -a "$GITHUB_STEP_SUMMARY"
-          curl -fsS "$URL/health"
+          for i in 1 2 3 4 5 6; do curl -fsS "$URL/health" && exit 0; sleep 10; done
+          exit 1

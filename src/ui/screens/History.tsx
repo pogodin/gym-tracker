@@ -148,9 +148,10 @@ export function WorkoutVersions() {
       <ul className="divide-y divide-gray-100 dark:divide-gray-800">
         {versions.map((v) => (
           <li key={v.versionNo}>
-            <button className="w-full px-4 py-3 text-left" onClick={() => setOpen(v)}>
+            <button className="w-full px-4 py-3 text-left" onClick={() => setOpen(v)}
+              aria-label={`Version ${v.versionNo}`} aria-describedby={`workout-version-${v.versionNo}-details`}>
               <div className="font-semibold">Version {v.versionNo}</div>
-              <div className="text-sm text-gray-500">Saved {fmtDate(v.createdAt)}, {fmtTime(v.createdAt)}</div>
+              <div id={`workout-version-${v.versionNo}-details`} className="text-sm text-gray-500">Saved {fmtDate(v.createdAt)}, {fmtTime(v.createdAt)}</div>
             </button>
           </li>
         ))}

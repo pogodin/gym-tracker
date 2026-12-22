@@ -5,23 +5,30 @@ import { tid } from './tid';
  * Numeric input that commits on blur/Enter. WR-9: when empty, shows `placeholder` in grey and
  * tapping fills it with that value (selected, so typing replaces it).
  */
-export function NumberField({ value, placeholder, onCommit, testId, label, className = '', decimals = true, readOnly }: {
-  value: number | null; placeholder?: number | null; onCommit: (v: number | null) => void; testId?: string;
+export function NumberField({ value, placeholder, onCommit, onDraft, testId, label, className = '', decimals = true, readOnly }: {
+  value: number | null; placeholder?: number | null; onCommit: (v: number | null) => void;
+  /** Called on every keystroke with the parsed value, before the field commits on blur. */
+  onDraft?: (v: number | null) => void; testId?: string;
   label: string; className?: string; decimals?: boolean; readOnly?: boolean;
 }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   const ref = useRef<HTMLInputElement>(null);
   const focused = useRef(false);
+  const selectPending = useRef(false);
 
   useEffect(() => {
     if (!focused.current) setText(value === null ? '' : String(value));
   }, [value]);
 
+  const parse = (raw: string) => {
+    const t = raw.trim().replace(',', '.');
+    const n = t === '' ? null : Number(t);
+    return n === null || Number.isNaN(n) ? null : Math.max(0, decimals ? n : Math.round(n));
+  };
+
   const commit = () => {
     focused.current = false;
-    const t = text.trim().replace(',', '.');
-    const n = t === '' ? null : Number(t);
-    const next = n === null || Number.isNaN(n) ? null : Math.max(0, decimals ? n : Math.round(n));
+    const next = parse(text);
     if (next !== value) onCommit(next);
     else setText(value === null ? '' : String(value));
   };
@@ -38,12 +45,22 @@ export function NumberField({ value, placeholder, onCommit, testId, label, class
       value={text}
       onFocus={(e) => {
         focused.current = true;
-        if (text === '' && placeholder !== null && placeholder !== undefined) {
-          setText(String(placeholder));
-          requestAnimationFrame(() => e.target.select());
-        }
+        // Select the whole value, so typing replaces it instead of being inserted at the tap point.
+        // The tap that focused the field may move the caret afterwards, so select again on its
+        // pointer-up and on the next frame, unless the user has already typed.
+        selectPending.current = true;
+        const input = e.target;
+        if (text === '' && placeholder !== null && placeholder !== undefined) setText(String(placeholder));
+        else input.select();
+        requestAnimationFrame(() => { if (selectPending.current && document.activeElement === input) input.select(); });
       }}
-      onChange={(e) => setText(e.target.value)}
+      onPointerUp={(e) => {
+        if (!selectPending.current) return;
+        e.preventDefault();
+        e.currentTarget.select();
+      }}
+      onKeyDownCapture={() => { selectPending.current = false; }}
+      onChange={(e) => { selectPending.current = false; setText(e.target.value); onDraft?.(parse(e.target.value)); }}
       onBlur={commit}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
     />

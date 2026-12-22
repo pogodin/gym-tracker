@@ -1,0 +1,195 @@
+name: ai-build
+# The AI request loop (docs/architecture/ai-request-loop.md): a request the in-app assistant could not
+# do (issue labelled ai-request) is triaged and, if it is a new display block, built and opened as a
+# PR. That PR then goes through CI, the independent AI review and, for UI, the owner's approval.
+#
+# Off until repo variable AI_BUILD_ENABLED is "true" (also the kill switch).
+# Limits: one issue per run, at most AI_BUILD_PER_DAY (default 2) started in 24 hours.
+# Safety: the issue text reaches only the triage step, which has read-only tools and returns strict
+# JSON; the builder sees only that JSON; a path guard limits what it may change; the PR is opened by
+# a separate job that never runs the builder's code.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      issue: { description: 'Issue number (optional; default: oldest open ai-request)', required: false }
+
+concurrency: { group: ai-build, cancel-in-progress: false }
+
+permissions:
+  contents: read
+
+env:
+  OWNER_LOGIN: pogodin
+  BUILD_MODEL: claude-opus-5-5
+  TRIAGE_MODEL: claude-sonnet-5-5
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: vars.AI_BUILD_ENABLED == 'true'
+    permissions: { issues: write, contents: read }
+    outputs:
+      issue: ${{ steps.pick.outputs.issue }}
+    steps:
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT: ${{ github.event.inputs.issue }}
+          PER_DAY: ${{ vars.AI_BUILD_PER_DAY || '2' }}
+        run: |
+          set -euo pipefail
+          for l in ai-build:started ai-build:declined ai-build:needs-owner ai-build:pr ai-build:failed; do
+            gh label create "$l" --repo "$REPO" --color ededed --force >/dev/null
+          done
+          SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          STARTED=$(gh api "repos/$REPO/issues?labels=ai-build:started&state=all&since=$SINCE&per_page=100" --jq 'length')
+          if [ "$STARTED" -ge "$PER_DAY" ]; then echo "::notice::Daily limit reached ($STARTED/$PER_DAY)"; exit 0; fi
+          FILTER='[.[] | select(.pull_request == null and .user.login == env.OWNER_LOGIN and ([.labels[].name] | any(startswith("ai-build:")) | not))]'
+          if [ -n "$INPUT" ]; then
+            N=$(gh api "repos/$REPO/issues/$INPUT" --jq "[.] | $FILTER | map(select([.labels[].name] | index(\"ai-request\"))) | .[0].number // empty")
+          else
+            N=$(gh api "repos/$REPO/issues?labels=ai-request&state=open&sort=created&direction=asc&per_page=100" --jq "$FILTER | .[0].number // empty")
+          fi
+          if [ -z "$N" ]; then echo "::notice::No ai-request issue to build"; exit 0; fi
+          gh issue edit "$N" --repo "$REPO" --add-label ai-build:started
+          echo "issue=$N" >> "$GITHUB_OUTPUT"
+
+  triage:
+    needs: pick
+    if: needs.pick.outputs.issue != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { issues: write, contents: read }
+    outputs:
+      decision: ${{ steps.check.outputs.decision }}
+      spec: ${{ steps.check.outputs.spec }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }   # the model must not find a token in .git/config
+      - name: Write the issue as data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ needs.pick.outputs.issue }}
+        run: |
+          mkdir -p .ai-build
+          gh api "repos/${{ github.repository }}/issues/$N" --jq '"# " + .title + "\n\n" + .body' > .ai-build/issue.md
+      - name: Triage (read-only tools, JSON answer)
+        id: ai
+        uses: anthropics/claude-code-action@v1
+        with:
+          github_token: ${{ github.token }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: Triage the request in .ai-build/issue.md following your system prompt, then return the JSON answer.
+          claude_args: |
+            --model ${{ env.TRIAGE_MODEL }}
+            --append-system-prompt-file .github/ai-build/triage-prompt.md
+            --allowedTools "Read,Grep,Glob"
+            --json-schema '{"type":"object","required":["decision","reason"],"properties":{"decision":{"enum":["build","decline","needs-owner"]},"reason":{"type":"string","maxLength":300},"block":{"type":"object","required":["id","slots","description"],"properties":{"id":{"type":"string","pattern":"^[a-z][a-z0-9-]{2,40}$"},"slots":{"type":"array","minItems":1,"maxItems":4,"items":{"type":"string","pattern":"^(journal|analytics|start|workout|profile|nav)\\.[a-z]+$"}},"description":{"type":"string","maxLength":160},"props":{"type":"object","additionalProperties":{"anyOf":[{"const":"boolean"},{"type":"array","maxItems":6,"items":{"type":"string","pattern":"^[a-z][a-z0-9-]{0,15}$"}}]}}}}}}'
+      - name: Check the answer
+        id: check
+        env:
+          RESULT: ${{ steps.ai.outputs.structured_output }}
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ needs.pick.outputs.issue }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const r = JSON.parse(process.env.RESULT || "{}");
+            const fs = require("fs");
+            const known = fs.readFileSync("src/ui/layout/blocks.ts", "utf8") + fs.readFileSync("src/ui/blocks/catalog.ts", "utf8");
+            let d = r.decision;
+            if (!["build", "decline", "needs-owner"].includes(d)) d = "needs-owner";
+            if (d === "build" && (!r.block || known.includes(`"${r.block.id}"`) || known.includes(`\x27${r.block.id}\x27`))) d = "needs-owner";
+            // The model read untrusted issue text: never let anything that looks like a credential
+            // travel on to the builder or into a public PR.
+            const secretLike = /(sk-ant|ghp_|gho_|ghs_|github_pat_|cfut_|AKIA)[\w-]*|[A-Za-z0-9+\/_-]{32,}/;
+            if (d === "build" && secretLike.test(JSON.stringify(r.block))) d = "needs-owner";
+            const out = fs.createWriteStream(process.env.GITHUB_OUTPUT, { flags: "a" });
+            out.write(`decision=${d}\n`);
+            if (d === "build") out.write(`spec=${JSON.stringify({ ...r.block, issue: Number(process.env.N) })}\n`);
+          '
+          D=$(grep '^decision=' "$GITHUB_OUTPUT" | tail -1 | cut -d= -f2)
+          if [ "$D" != build ]; then
+            gh issue comment "$N" --repo "${{ github.repository }}" --body "Triage: **$D**. Model text is not posted publicly."
+            gh issue edit "$N" --repo "${{ github.repository }}" --add-label "ai-build:$D"
+          fi
+
+  build:
+    needs: [pick, triage]
+    if: needs.triage.outputs.decision == 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Build the block (sees only the triage JSON)
+        uses: anthropics/claude-code-action@v1
+        with:
+          github_token: ${{ github.token }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Build this block, following your system prompt:
+            ${{ needs.triage.outputs.spec }}
+          claude_args: |
+            --model ${{ env.BUILD_MODEL }}
+            --append-system-prompt-file .github/ai-build/builder-prompt.md
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npx vitest:*),Bash(npm test:*),Bash(npm run lint:*),Bash(npm run build:*),Bash(npx tsc:*)"
+      - name: Path guard
+        run: bash .github/ai-build/path-guard.sh HEAD
+      - name: Checks (independent of what the builder ran)
+        run: npx vitest run && npm run lint && npm run build
+      - name: Package the change
+        run: |
+          git add -A src worker scripts
+          git diff --cached --binary HEAD > change.patch
+      - uses: actions/upload-artifact@v4
+        with: { name: ai-build-patch, path: change.patch, retention-days: 7 }
+
+  open-pr:
+    needs: [pick, triage, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, issues: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { token: '${{ secrets.FACTORY_MERGE_TOKEN }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: ai-build-patch, path: /tmp/patch }
+      - name: Apply, guard again, push and open the PR
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN }}
+          N: ${{ needs.pick.outputs.issue }}
+          SPEC: ${{ needs.triage.outputs.spec }}
+        run: |
+          set -euo pipefail
+          [ -n "$GH_TOKEN" ] || { echo "::error::Secret FACTORY_MERGE_TOKEN is needed to open the PR"; exit 1; }
+          git apply --index /tmp/patch/change.patch
+          bash .github/ai-build/path-guard.sh HEAD
+          BRANCH="ai-request/$N"
+          ID=$(node -e 'process.stdout.write(JSON.parse(process.env.SPEC).id)')
+          git config user.name "gym-tracker ai-build"; git config user.email "ai-build@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git commit -m "Add block $ID for ai-request #$N"
+          git push -f origin "$BRANCH"
+          printf 'Built by the AI request loop for #%s.\n\nBlock spec from triage:\n```json\n%s\n```\n\nNew blocks are UI changes, so the reviewer sends this PR to the owner.\n' "$N" "$SPEC" > body.md
+          URL=$(gh api "repos/${{ github.repository }}/pulls" -f title="Add block $ID (ai-request #$N)" -f head="$BRANCH" -f base=main -F body=@body.md --jq .html_url)
+          gh issue comment "$N" --repo "${{ github.repository }}" --body "Built as $URL"
+          gh issue edit "$N" --repo "${{ github.repository }}" --add-label ai-build:pr
+
+  failed:
+    needs: [pick, triage, build, open-pr]
+    if: failure() && needs.pick.outputs.issue != ''
+    runs-on: ubuntu-latest
+    permissions: { issues: write }
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue edit "${{ needs.pick.outputs.issue }}" --repo "${{ github.repository }}" --add-label ai-build:failed

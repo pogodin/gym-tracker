@@ -17,6 +17,7 @@ flowchart TD
   ui_kit["<b>ui/kit</b><br/>shared UI parts"]
   ui_layout["<b>ui/layout</b><br/>block catalog, layout config, patches"]
   ui_screens["<b>ui/screens</b><br/>screens"]
+  ui["<b>ui</b><br/>"]
   app -->|1| data_repos
   app -->|1| domain
   app -->|3| features
@@ -32,8 +33,10 @@ flowchart TD
   features -->|1| sync
   features -->|8| ui_layout
   sync -->|2| data
+  ui -->|1| ui_layout
   ui_kit -->|1| domain
   ui_kit -->|2| ui_layout
+  ui_layout -->|2| ui
   ui_screens -->|19| data_repos
   ui_screens -->|14| domain
   ui_screens -->|24| features
@@ -58,8 +61,10 @@ flowchart TD
 | features | sync | 1 | yes |
 | features | ui/layout | 8 | yes |
 | sync | data | 2 | yes |
+| ui | ui/layout | 1 | yes |
 | ui/kit | domain | 1 | yes |
 | ui/kit | ui/layout | 2 | yes |
+| ui/layout | ui | 2 | yes |
 | ui/screens | data/repos | 19 | yes |
 | ui/screens | domain | 14 | yes |
 | ui/screens | features | 24 | yes |

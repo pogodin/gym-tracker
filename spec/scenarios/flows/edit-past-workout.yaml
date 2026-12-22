@@ -19,9 +19,9 @@ tags: [history]
 - inputText: "145"
 - tapOn: "Save"
 - assertVisible: { id: "edited-badge" }
-- assertVisible: "145"
+- assertVisible: "(.* )?145( .*)?"            # on Android the value shares a line with "lb × 8"
 - tapOn: { id: "workout-versions" }
 - tapOn: "Version 1"
-- assertVisible: "135"
+- assertVisible: "(.* )?135( .*)?"
 - tapOn: "Restore"
-- assertVisible: "135"
+- assertVisible: "(.* )?135( .*)?"
