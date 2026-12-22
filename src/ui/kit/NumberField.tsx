@@ -3,14 +3,13 @@ import { tid } from './tid';
 
 /**
  * Numeric input that commits on blur/Enter. WR-9: when empty, shows `placeholder` in grey and
- * tapping fills it with that value (selected, so typing replaces it), unless `fillOnFocus` is false:
- * then only typing enters a value.
+ * tapping fills it with that value (selected, so typing replaces it).
  */
-export function NumberField({ value, placeholder, onCommit, onDraft, testId, label, className = '', decimals = true, readOnly, fillOnFocus = true }: {
+export function NumberField({ value, placeholder, onCommit, onDraft, testId, label, className = '', decimals = true, readOnly }: {
   value: number | null; placeholder?: number | null; onCommit: (v: number | null) => void;
   /** Called on every keystroke with the parsed value, before the field commits on blur. */
   onDraft?: (v: number | null) => void; testId?: string;
-  label: string; className?: string; decimals?: boolean; readOnly?: boolean; fillOnFocus?: boolean;
+  label: string; className?: string; decimals?: boolean; readOnly?: boolean;
 }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   const ref = useRef<HTMLInputElement>(null);
@@ -52,7 +51,7 @@ export function NumberField({ value, placeholder, onCommit, onDraft, testId, lab
         // pointer-up and on the next frame, unless the user has already typed.
         selectPending.current = true;
         const input = e.target;
-        if (fillOnFocus && text === '' && placeholder !== null && placeholder !== undefined) setText(String(placeholder));
+        if (text === '' && placeholder !== null && placeholder !== undefined) setText(String(placeholder));
         else input.select();
         requestAnimationFrame(() => { if (selectPending.current && document.activeElement === input) input.select(); });
       }}

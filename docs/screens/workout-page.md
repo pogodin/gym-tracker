@@ -46,7 +46,7 @@ The active workout: the user logs weight and reps for each set (entering reps ma
 ## Actions
 
 - **Finish.** If exercises were added or removed versus the template, a sheet asks "Update template?" with Update template / Save as new template / Only this time. Then back to Journal.
-- **Suggested sets.** An exercise done before opens with the sets of the last time, in any workout: same count (a skipped set comes back, a removed one does not), each with its own weight. This holds for exercises from the template and for ones added here. The planned reps are grey; typing the reps you did marks the set done and starts the rest.
+- **Suggested sets.** An exercise done before opens with the sets of the last time, in any workout: same count (a skipped set comes back, a removed one does not), each with its own weight. This holds for exercises from the template and for ones added here. The planned reps are grey. Tapping the field fills them in (same reps as last time, no typing); typing replaces them. Leaving the field marks the set done and starts the rest.
 - **Cancel.** Confirm dialog; the workout moves to the trash; back to Journal.
 - **Exercise name.** Opens that exercise's history (`/exercise/:id`). The `⋯` menu moves the exercise up or down or removes it. Tapping a set number lets you remove that set.
 - **Auto-finish.** After 20 minutes without activity the workout finishes by itself.

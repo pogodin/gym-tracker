@@ -107,12 +107,17 @@ const flows = {
       const hint = await id(page, `set-0-${j}-reps`).getAttribute('placeholder') ?? '';
       if (hint !== n) throw new Error(`set ${j}: suggested reps "${hint}", expected "${n}"`);
     }
-    // Tapping the grey reps and leaving does not record them.
-    await id(page, 'set-0-1-reps').click(); await id(page, 'set-0-0-weight').click(); await page.waitForTimeout(300);
-    await absent(page, 'set-0-1-done');
-    await page.keyboard.type('145'); await reps(page, 0, '6');
+    // Other weight and reps than last time.
+    await id(page, 'set-0-0-weight').click(); await page.keyboard.type('145'); await reps(page, 0, '6');
     await visible(page, 'set-0-0-done'); await visible(page, 'set-0-0-weight', '145'); await visible(page, 'set-0-0-reps', '6');
     await visible(page, 'set-0-0-previous', '135 × 5'); await visible(page, 'set-0-1-previous', '135 × 4');
+    // The same reps: a tap is enough, also when the user leaves by tapping another field.
+    await absent(page, 'set-0-1-done');
+    await id(page, 'set-0-1-reps').click(); await id(page, 'set-0-2-weight').click();
+    await visible(page, 'set-0-1-done'); await visible(page, 'set-0-1-reps', '4');
+    // A set filled in by mistake: emptying the field clears it.
+    await id(page, 'set-0-1-reps').click(); await page.keyboard.press('Backspace'); await page.keyboard.press('Enter');
+    await id(page, 'set-0-1-done').waitFor({ state: 'detached', timeout: 3000 });
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   },
   async 'workout-from-template'(page) {

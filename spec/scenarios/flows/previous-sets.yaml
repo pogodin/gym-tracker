@@ -1,4 +1,4 @@
-# WR-1, WR-9, WR-10: an exercise done before opens with last time's sets; only typed reps count;
+# WR-1, WR-9, WR-10: an exercise done before opens with last time's sets; only entered reps count;
 # a skipped set comes back; "Last time" stays visible next to other numbers.
 appId: com.gymtracker.app
 tags: [workout]
@@ -33,7 +33,7 @@ tags: [workout]
 - assertVisible: { id: "set-0-1-previous", text: "135 × 4" }
 - assertVisible: { id: "set-0-2-weight", text: "115" }
 - assertNotVisible: { id: "set-0-0-done" }
-# Another weight and other reps today: last time stays beside them.
+# Other weight and reps than last time: last time stays beside them.
 - tapOn: { id: "set-0-0-weight" }
 - inputText: "145"
 - tapOn: { id: "set-0-0-reps" }
@@ -43,3 +43,9 @@ tags: [workout]
 - assertVisible: { id: "set-0-0-weight", text: "145" }
 - assertVisible: { id: "set-0-0-previous", text: "135 × 5" }
 - assertVisible: { id: "set-0-1-previous", text: "135 × 4" }
+# The same reps as last time: a tap fills them in, nothing to type.
+- assertNotVisible: { id: "set-0-1-done" }
+- tapOn: { id: "set-0-1-reps" }
+- pressKey: Enter
+- assertVisible: { id: "set-0-1-done" }
+- assertVisible: { id: "set-0-1-reps", text: "4" }

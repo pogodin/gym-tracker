@@ -129,12 +129,12 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
                   )}
                 </div>
               )}
-              {/* Until a number is typed the field only suggests: the planned reps in grey, never filled in by a tap. */}
+              {/* Grey = suggested, not done yet. A tap fills it in, so the same reps as last time need no typing. */}
               {timed ? (
-                <NumberField testId={`${id}-reps`} label="Seconds" value={s.done ? s.durationS : null} decimals={false} fillOnFocus={false}
+                <NumberField testId={`${id}-reps`} label="Seconds" value={s.done ? s.durationS : null} decimals={false}
                   placeholder={s.durationS ?? prev?.durationS ?? null} onCommit={(v) => enter(s, { durationS: v })} />
               ) : (
-                <NumberField testId={`${id}-reps`} label="Reps" value={s.done ? s.reps : null} decimals={false} fillOnFocus={false}
+                <NumberField testId={`${id}-reps`} label="Reps" value={s.done ? s.reps : null} decimals={false}
                   placeholder={s.reps ?? prev?.reps ?? null} onCommit={(v) => enter(s, { reps: v })} />
               )}
               <div className="flex justify-center text-green-600">
