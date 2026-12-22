@@ -54,7 +54,7 @@ jobs:
       (github.event.pull_request.user.login == 'pogodin' || github.event.pull_request.user.login == 'dependabot[bot]') &&
       vars.FACTORY_AGENTS != 'off'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50   # up to 8 for the pictures, up to 30 for the other checks
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
@@ -95,6 +95,9 @@ jobs:
           echo "rounds=$rounds" >> "$GITHUB_OUTPUT"
           echo "Forced escalation: ${reason:-none}; earlier change rounds: $rounds"
 
+      - name: Before/after pictures of the changed screens
+        run: bash .github/ai-review/get-shots.sh ui-pictures
+
       - name: AI review
         id: ai
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
@@ -112,6 +115,7 @@ jobs:
             Get the diff with: gh pr diff ${{ github.event.pull_request.number }}
             Get the description with: gh pr view ${{ github.event.pull_request.number }}
             This is review round ${{ steps.pre.outputs.rounds }} (0 = first).
+            Before/after pictures of the changed screens, if there are any, are in ./ui-pictures.
             Deterministic checks say: "${{ steps.pre.outputs.force_reason || 'nothing forced' }}".
 
             Follow the review policy in your system prompt exactly, then return the JSON verdict.
