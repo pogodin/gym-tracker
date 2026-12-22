@@ -8,7 +8,20 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }   # let a bad or hijacked release be noticed first; not applied to security fixes
     open-pull-requests-limit: 3
+    ignore:
+      # The web build's SQLite loader is inside jeep-sqlite, made for this exact sql.js. A newer sql.js ships
+      # a file the loader cannot read, and the app does not start. Update it together with jeep-sqlite.
+      - dependency-name: sql.js
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      # The types follow the Node version we run (22), not the newest one.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
+      # The packages of one Capacitor version only work together.
+      capacitor-major:
+        applies-to: version-updates
+        patterns: ['@capacitor*']
+        update-types: [major]
       weekly:
         applies-to: version-updates
         update-types: [minor, patch]
