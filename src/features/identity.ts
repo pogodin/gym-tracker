@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import type { DataContext } from '../data/context';
 import { apiConfigured, apiFetch, setTokenProvider } from './api';
 import { syncOnce, type SyncResponse, type Transport } from '../sync/engine';
+import * as auth from '../platform/auth';
 import { ensureSignedIn, firebaseEnabled, idToken, onAccountChange, type Account } from '../platform/auth';
 
 let account: Account | null = null;
@@ -77,7 +78,22 @@ export function initIdentity(ctx: DataContext, afterPull: () => void) {
   }
 }
 
-// Sign-in actions for screens: screens go through features, not the platform wrappers.
-export {
-  authErrorText, continueWithGoogle, deleteFirebaseUser, sendPasswordReset, signInWithEmail, signOut, signUpWithEmail,
-} from '../platform/auth';
+/**
+ * Sign-in actions for screens: screens go through features, not the platform wrappers.
+ * Linking the anonymous user to Google or email keeps the same Firebase user, so Firebase sends
+ * no auth-state change: the account returned by the action is applied here, and sync starts.
+ */
+function tracked<A extends unknown[]>(fn: (...args: A) => Promise<Account | null>) {
+  return async (...args: A): Promise<Account | null> => {
+    const result = await fn(...args);
+    const wasLinked = !!account && !account.anonymous;
+    setAccount(result);
+    if (result && !result.anonymous && !wasLinked) void requestSync();
+    return result;
+  };
+}
+export const continueWithGoogle = tracked(auth.continueWithGoogle);
+export const signUpWithEmail = tracked(auth.signUpWithEmail);
+export const signInWithEmail = tracked(auth.signInWithEmail);
+export const signOut = tracked(auth.signOut);
+export { authErrorText, deleteFirebaseUser, sendPasswordReset } from '../platform/auth';
