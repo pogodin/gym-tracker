@@ -106,8 +106,9 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 | Worker | Vitest + `@cloudflare/vitest-pool-workers` (local D1) | every PR |
 | Import boundaries | ESLint `no-restricted-imports` (section 3) | every PR |
 | Spec in step with code | rule trace and generated diagrams in `npm test`; spec-sync links ([diagrams/README.md](diagrams/README.md)) in the `spec-sync` workflow | every PR |
-| End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (Linux runner) and iOS simulator (macOS runner); free for this public repo | **not in CI yet** (planned) |
-| Real phones | Sergey | Gate 3 |
+| End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (test build, `e2e-android.yml`); the iOS simulator is planned | every PR |
+| Release check | the exact APK people install, on an Android emulator: real sign-in, a workout, a second phone, account deletion ([spec/scenarios/release](../../spec/scenarios/release/README.md)) | every PR (blocks the merge), and `main` before publishing |
+| Real phones | a person, only what a machine cannot check: Google's own sign-in window, locked-screen sound and vibration | Gate 3 |
 
 Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they are judged by. Existing `e2e/maestro/` flows are retired once `spec/scenarios/flows/` passes.
 
@@ -115,7 +116,7 @@ Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they ar
 ## 8. Environments and deploy
 
 - `dev` and `prod` Worker + D1 (`gym-tracker-dev`, `gym-tracker-prod`), deployed by GitHub Actions with `CLOUDFLARE_API_TOKEN` (same pattern as the dim-forge dashboard). Secrets in Worker settings: `ANTHROPIC_API_KEY`, `GITHUB_ISSUES_TOKEN` (fine-grained, issues:write on this repo only).
-- `worker.yml` registers the account's workers.dev subdomain if it has none (repo variable `WORKERS_SUBDOMAIN`, default `dim-forge`), so `dev` is served at `https://gym-api-dev.<subdomain>.workers.dev`; `.env.production` points the app there. Auto-merges made by the AI reviewer dispatch `android.yml` and `worker.yml` (`POST_MERGE_DISPATCH`), and `android.yml` refreshes the `android-latest` pre-release from any run on `main` that is not a pull request.
+- `worker.yml` registers the account's workers.dev subdomain if it has none (repo variable `WORKERS_SUBDOMAIN`, default `dim-forge`), so `dev` is served at `https://gym-api-dev.<subdomain>.workers.dev`; `.env.production` points the app there. Auto-merges made by the AI reviewer dispatch `android.yml` and `worker.yml` (`POST_MERGE_DISPATCH`), and `android.yml` refreshes the `android-latest` pre-release from any run on `main` that is not a pull request, after its `release-check` job passed on that APK.
 - Every pull request runs `e2e-web.yml` (AI assistant scenarios in a browser) and `e2e-android.yml` (the spec flows on an Android emulator, debug build).
 - Two Firebase projects (dev, prod). App builds point to dev until Gate 4.
 - Minimum OS: iOS 15, Android 7 (Capacitor 8 / modern WebView); confirmed on Sergey's phones at Gate 3.
