@@ -13,9 +13,9 @@ import {
   beginEdit, changeWorkoutDate, deleteWorkoutForever, endEdit, listJournal, listTrash, listWorkoutVersions, purgeTrash,
   restoreWorkout, restoreWorkoutVersion, trashWorkout,
 } from './history';
-import { bestWeightSeries, exerciseHistory, trainedSince } from './progress';
+import { bestWeightSeries, exerciseHistory } from './progress';
 import { getSettings, setSetting } from './settings';
-import { suggestExercises, suggestForPicker, getOrCreateExercise } from './exercises';
+import { suggestExercises, suggestForPicker, getOrCreateExercise, trainedSince } from './exercises';
 import type { DataContext } from '../context';
 
 const MIN = 60_000;

@@ -2,8 +2,7 @@
 // In a live workout, exercises whose main muscle was trained in the last days carry a rest mark (TP-7).
 import { useState } from 'react';
 import { useRead } from '../../features/data';
-import { suggestForPicker } from '../../data/repos/exercises';
-import { trainedSince } from '../../data/repos/progress';
+import { suggestForPicker, trainedSince } from '../../data/repos/exercises';
 import { EXERCISE_KINDS, type ExerciseKind } from '../../domain/model';
 import { recentLoads, REST_DAYS, restMark, restReason, startOfDay } from '../../domain/muscleRest';
 import { Sheet } from '../kit/Sheet';

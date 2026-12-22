@@ -37,7 +37,7 @@ flowchart TD
   ui_kit -->|1| domain
   ui_kit -->|2| ui_layout
   ui_layout -->|2| ui
-  ui_screens -->|20| data_repos
+  ui_screens -->|19| data_repos
   ui_screens -->|15| domain
   ui_screens -->|24| features
   ui_screens -->|49| ui_kit
@@ -65,7 +65,7 @@ flowchart TD
 | ui/kit | domain | 1 | yes |
 | ui/kit | ui/layout | 2 | yes |
 | ui/layout | ui | 2 | yes |
-| ui/screens | data/repos | 20 | yes |
+| ui/screens | data/repos | 19 | yes |
 | ui/screens | domain | 15 | yes |
 | ui/screens | features | 24 | yes |
 | ui/screens | ui/kit | 49 | yes |
