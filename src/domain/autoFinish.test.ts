@@ -7,8 +7,8 @@ describe('WR-20 auto-finish (fake clock)', () => {
   it('keeps a workout open before 20 minutes of inactivity', () => {
     expect(shouldAutoFinish(t0, t0 + AUTO_FINISH_AFTER_MS - 1)).toBe(false);
   });
-  it('finishes it at 20 minutes', () => {
-    expect(shouldAutoFinish(t0, t0 + 20 * 60 * 1000)).toBe(true);
+  it('finishes it after the inactivity window', () => {
+    expect(shouldAutoFinish(t0, t0 + AUTO_FINISH_AFTER_MS)).toBe(true);
   });
   it('records the last activity as the finish time', () => {
     expect(autoFinishTime(t0)).toBe(t0);
