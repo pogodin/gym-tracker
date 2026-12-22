@@ -35,7 +35,7 @@
     "@capacitor/core": "^8.7.1",
     "@capacitor/filesystem": "^8.1.6",
     "@capacitor/haptics": "^8.0.2",
-    "@capacitor/ios": "^8.7.1",
+    "@capacitor/ios": "^9.2.0",
     "@capacitor/local-notifications": "^8.3.2",
     "@capacitor/share": "^8.0.3",
     "@dnd-kit/core": "^6.3.1",
