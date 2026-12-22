@@ -1,0 +1,25 @@
+# Dependency updates. Accepted by Sergey on 2026-12-22 (dim-forge, engineering practices, point 2).
+# One grouped pull request a week per ecosystem. Security fixes come at once, whatever the schedule.
+# A major version changes behaviour, so each one gets a pull request of its own.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }   # let a bad or hijacked release be noticed first; not applied to security fixes
+    open-pull-requests-limit: 3
+    groups:
+      weekly:
+        applies-to: version-updates
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ['*']

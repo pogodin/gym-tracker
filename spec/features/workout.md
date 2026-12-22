@@ -12,7 +12,7 @@
 - **WR-4 (Must)** A new set is pre-filled with the weight of the exercise's last set; an explicit weight wins. *(exists)*
 - **WR-5 (Must)** Set numbers continue from the highest existing number. **WR-6 (Must)** Reordering exercises keeps order indexes 0..n-1. *(exists)*
 - **WR-9 (Must)** Each set row shows "Previous" (weight x reps from the last workout of the same exercise), weight and reps. Untouched sets show previous values as grey placeholders; tapping a field fills it with the placeholder value (Figma behaviour).
-- **WR-10 (Must)** A set is marked done with one tap. Exercises and sets can be added, removed and reordered during the workout.
+- **WR-10 (Must)** A set is marked done with one tap. Exercises and sets can be added and removed during the workout, and exercises can be reordered. Removing a set or an exercise takes effect at once, without a confirmation.
 - **WR-11 (Must)** Exercises without weight are supported: bodyweight (reps only, optional added weight) and timed (duration instead of reps).
 
 ## Template changes during a workout
@@ -22,7 +22,7 @@
 ## Rest timer
 
 - **WR-13 (Must)** Marking a set done starts a rest countdown for that exercise.
-- **WR-14 (Must)** The rest time is per exercise: default **3:00** the first time; the user can change it (+/- 15 s or type it), and the app remembers the last used value for that exercise next time.
+- **WR-14 (Must)** The rest time is per exercise: default **3:00** the first time; the user can change it (+/- 15 s or type it: "2:30" or "2.30" is minutes and seconds, a number up to 10 is minutes, a larger number is seconds; a value outside 15 s to 60 min is brought into that range; text that is not a time is ignored), and the app remembers the last used value for that exercise next time.
 - **WR-15 (Must)** When the countdown ends, the phone vibrates and plays a sound, also when the app is in the background or the screen is locked (local notification).
 - **WR-16 (Must)** The timer is a removable UI block: the user can ask the AI to hide it (AI-*).
 
