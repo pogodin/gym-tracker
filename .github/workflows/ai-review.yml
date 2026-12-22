@@ -41,7 +41,6 @@ env:
   REVIEW_MODEL: claude-sonnet-5-5         # different model from the authors: two opinions, not one
   MAX_REVIEW_ROUNDS: '3'                  # after this many "changes" rounds, Sergey settles it
   # Paths that always need Sergey, whatever the AI says (regex on changed file paths).
-  ALWAYS_ESCALATE: '^(\.github/|factory/review-policy\.md|factory/pipeline\.yaml|factory/gates\.md|spec/|src/ui/blocks/)'
   # Workflows to dispatch after a merge (merges made with GITHUB_TOKEN do not fire push events).
   # Format: "workflow-file:path-regex" separated by spaces.
   POST_MERGE_DISPATCH: 'android.yml:^(src/|android/|public/|index\.html|\.env\.production|package(-lock)?\.json|capacitor\.config\.ts) worker.yml:^(worker/|src/ui/layout/|\.github/workflows/worker\.yml)'
@@ -78,6 +77,8 @@ jobs:
 
       - name: Check out main (trusted)
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # escalate.py compares the PR with its merge base
 
       - name: Check out the PR (read-only, never executed)
         uses: actions/checkout@v7
@@ -89,24 +90,19 @@ jobs:
       - name: Deterministic pre-checks
         id: pre
         run: |
-          files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
-          forced=$(grep -E "$ALWAYS_ESCALATE" <<<"$files" || true)
-          # Dependabot bumps of action versions don't need Sergey (his decision, dim-forge#88):
-          # all commits by Dependabot and only `uses:` versions change under .github/.
-          if [ -n "$forced" ] && [ "$PR_AUTHOR" = "dependabot[bot]" ] && ! grep -vqE '^\.github/' <<<"$forced"; then
-            others=$(gh api "repos/$REPO/pulls/$PR/commits?per_page=100" --jq '[.[]|select(.author.login != "dependabot[bot]")]|length')
-            if [ "$others" = 0 ] && gh api "repos/$REPO/pulls/$PR/files?per_page=100" \
-                 --jq '[.[]|select(.filename|startswith(".github/"))]' | python3 .github/ai-review/uses-only.py; then
-              forced=""
-            fi
-          fi
-          gate=$(gh api repos/$REPO/issues/$PR/labels --jq '[.[].name|select(startswith("gate:"))]|join(",")')
-          reason=""
-          [ -n "$forced" ] && reason="Protected files changed: $(echo $forced | tr '\n' ' ')"
-          [ -n "$gate" ] && reason="${reason:+$reason; }Gate label: $gate"
+          # What goes to Sergey is decided by what the change does (escalate.py, from main), never by PR text.
+          # The PR's commits are only read through git here, never executed.
+          git fetch -q --no-tags origin "+$HEAD_SHA:refs/remotes/pr/head"
+          python3 -c 'import yaml' 2>/dev/null || pip install -q --user pyyaml==6.0.2   # without it every workflow change escalates
+          labels=$(gh api repos/$REPO/issues/$PR/labels --jq '[.[].name]|join(",")')
+          result=$(python3 .github/ai-review/escalate.py --git-dir . --base "origin/$BASE_REF" --head refs/remotes/pr/head \
+            --trust-core .github/ai-review/trust-core.txt --labels "$labels")
+          echo "$result" | jq .
+          reason=$(jq -r 'if .to_sergey then (.reasons | join("; ")) else "" end' <<<"$result")
+          { echo "## What the change does"; jq -r '(.reasons + .notes)[] | "- " + .' <<<"$result"; } >> "$GITHUB_STEP_SUMMARY"
           rounds=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" \
-            --jq '[.[]|select(.body|contains("<!-- ai-review:changes -->"))]|length')
-          echo "force_reason=$reason" >> "$GITHUB_OUTPUT"
+            --jq '[.[]|select(.user.login=="github-actions[bot]" and (.body|contains("<!-- ai-review:changes -->")))]|length')
+          echo "force_reason=${reason:0:900}" >> "$GITHUB_OUTPUT"
           echo "rounds=$rounds" >> "$GITHUB_OUTPUT"
           echo "Forced escalation: ${reason:-none}; earlier change rounds: $rounds"
 

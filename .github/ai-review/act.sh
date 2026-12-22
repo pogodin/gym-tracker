@@ -100,8 +100,9 @@ approved_sha() {
   local sha sig found=""
   while read -r sha sig; do
     if [ "$sha" = back ]; then found=""; elif [ "$sig" = "$(sign "$sha")" ]; then found="$sha"; fi
-  done < <(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq '.[].body
-    | if startswith("↩️ **Sent back by Sergey") then "back"
+  # A send-back counts only from the owner's account (the dashboard posts as it); approvals carry a signature.
+  done < <(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" --jq '.[] | .user.login as $who | .body
+    | if startswith("↩️ **Sent back by Sergey") then (if $who == env.OWNER_LOGIN then "back" else empty end)
       else capture("<!-- decision:approved sha=(?<sha>[0-9a-f]{40}) sig=(?<sig>[0-9a-f]{64}) -->") | "\(.sha) \(.sig)" end')
   echo "$found"
 }
