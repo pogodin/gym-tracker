@@ -1,0 +1,36 @@
+# WR-22: the app is stopped while a number is being typed; on reopening, every set is still there.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Push Day" }
+# One set finished the usual way.
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- assertVisible: { id: "set-0-0-done" }
+# Stopped while the weight of the next set is being typed: the field is never left.
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-1-weight" }
+- inputText: "145"
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: { id: "set-0-1-weight" }, timeout: 60000 }
+- assertVisible: { id: "set-0-1-weight", text: "145" }
+- assertNotVisible: { id: "set-0-1-done" }
+# Stopped again while its reps are being typed.
+- tapOn: { id: "set-0-1-reps" }
+- inputText: "12"
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: { id: "set-0-1-reps" }, timeout: 60000 }
+- assertVisible: { id: "set-0-0-weight", text: "135" }
+- assertVisible: { id: "set-0-0-reps", text: "8" }
+- assertVisible: { id: "set-0-0-done" }
+- assertVisible: { id: "set-0-1-weight", text: "145" }
+- assertVisible: { id: "set-0-1-reps", text: "12" }
+- assertVisible: { id: "set-0-1-done" }

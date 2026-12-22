@@ -15,6 +15,8 @@
 - **WR-10 (Must)** A set is done when the user enters its reps (seconds for a timed exercise); there is no separate button. Emptying the field, or typing 0, makes it not done. Changing only the weight does not. Exercises and sets can be added and removed during the workout, and exercises can be reordered. Removing a set or an exercise takes effect at once, without a confirmation.
 - **WR-11 (Must)** Exercises without weight are supported: bodyweight (reps only, optional added weight) and timed (duration instead of reps).
 
+- **WR-22 (Must)** An entered number is never lost when the app closes. Weight and reps are saved as they are typed, and when a tap fills in the suggestion, not only when the field is left. If the phone closes the app, the workout reopens with the number the field showed, and a set whose reps were showing is done (WR-10). The check mark and the rest timer still wait until the user leaves the field.
+
 ## Template changes during a workout
 
 - **WR-12 (Must)** If the user adds or removes an exercise during a workout from a template, then on finish the app asks: "Update template?" with options **Update template**, **Save as new template**, **Only this time**.

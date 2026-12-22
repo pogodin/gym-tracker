@@ -276,6 +276,15 @@ describe('workouts (WR)', () => {
     }
   });
 
+  it('WR-22/WR-1 a suggestion that was filled in and emptied again is kept as a suggestion', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    const s = await addSet(ctx, await addWorkoutExercise(ctx, w.id, 'Squat', 'barbell'), 100000);
+    await updateSet(ctx, s, { reps: 5 });
+    await updateSet(ctx, s, { reps: 5, done: false });
+    expect((await loadWorkout(ctx.db, w.id)).exercises[0].sets[0]).toMatchObject({ reps: 5, done: false });
+  });
+
   it('WR-12 detects template changes and applies each answer', async () => {
     const ctx = await testContext();
     const id = await pushDay(ctx);
