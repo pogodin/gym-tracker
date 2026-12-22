@@ -77,10 +77,10 @@ jobs:
           fi
 
       - name: Check out main (trusted)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check out the PR (read-only, never executed)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: pr-head
@@ -217,5 +217,5 @@ jobs:
       MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN || github.token }}
       DECISION_SIGNING_KEY: ${{ secrets.DECISION_SIGNING_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: bash .github/ai-review/act.sh approved

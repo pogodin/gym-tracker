@@ -20,8 +20,8 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: 339083714f495cd22be859989f67bc22
       TARGET: ${{ github.event.inputs.environment || 'dev' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Check token
