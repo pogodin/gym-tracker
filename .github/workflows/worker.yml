@@ -60,6 +60,11 @@ jobs:
             ID=$(npx wrangler d1 list --json | node -e "const l=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write(l.find(x=>x.name==='$NAME').uuid)")
           fi
           sed -i "/\[env.$TARGET\]/,/^\[/ s/REPLACED_BY_CI/$ID/" wrangler.toml
+          # The way back if a migration damages data: no undo scripts, D1 is restored to this point.
+          # A failure here stops the deploy: no migration without a restore point.
+          BOOKMARK=$(npx wrangler d1 time-travel info "$NAME" --json | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0,'utf8')).bookmark||'')")
+          [ -n "$BOOKMARK" ] || { echo "::error::No D1 restore point; migrations not applied"; exit 1; }
+          echo "D1 restore point before migrations: \`npx wrangler d1 time-travel restore $NAME --bookmark=$BOOKMARK\`" | tee -a "$GITHUB_STEP_SUMMARY"
           npx wrangler d1 migrations apply "$NAME" --env "$TARGET" --remote
       - name: Deploy
         if: env.SKIP != '1'
