@@ -4,14 +4,13 @@ name: ui-shots
 # Keep this file identical in every factory repository except the env block (source of truth: dim-forge).
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]  # edited: the description may carry "No visible change: <reason>"
-
-concurrency:
-  group: ui-shots-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+    types: [opened, synchronize, reopened]
+# No concurrency group and no `edited` trigger: a cancelled or superseded run would stay on the commit as a
+# failed check, and the merge step counts it. The description is read live, so re-running the job is enough.
 
 permissions:
   contents: read
+  pull-requests: read   # the description
 
 env:
   APP_DIR: .                                # where package.json is
@@ -67,11 +66,13 @@ jobs:
       - name: An interface change must be visible on a screenshot
         if: steps.files.outputs.interface
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           [ "$(jq '.screens | length' "$RUNNER_TEMP/shots/manifest.json")" -gt 0 ] && exit 0
-          grep -qiE '^[[:space:]]*no visible change:[[:space:]]*[^[:space:]].{7,}' <<<"$PR_BODY" && exit 0
-          echo "::error::Interface files changed, but no captured screen looks different. Add the changed screen or state to $CONFIG, or put a line 'No visible change: <reason>' in the pull request description."
+          body=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""')
+          grep -qiE '^[[:space:]]*no visible change:[[:space:]]*[^[:space:]].{7,}' <<<"$body" && exit 0
+          echo "::error::Interface files changed, but no captured screen looks different. Add the changed screen or state to $CONFIG, or put a line 'No visible change: <reason>' in the pull request description and re-run this job."
           exit 1
 
   publish:
@@ -84,6 +85,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      pull-requests: read
     steps:
       - uses: actions/download-artifact@v4
         with: { name: ui-shots, path: shots }
@@ -94,6 +96,8 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          # A slower run of an older commit must not replace the pictures of the current one.
+          [ "$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)" = "$SHA" ] || { echo "$SHA is not the latest commit any more."; exit 0; }
           url="https://x-access-token:$GH_TOKEN@github.com/$REPO"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
