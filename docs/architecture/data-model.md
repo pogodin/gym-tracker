@@ -82,6 +82,7 @@ Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
 - **Duplicate** (TP-2): new `template` + version 1 copied from the source's current version.
 - **Edit finished workout** (HI-3): in one transaction, snapshot the current workout (exercises + sets as JSON) into `workout_version`, apply the edit, `edit_count + 1`. Restore = snapshot current, then write the old snapshot back.
 - **Trash** (HI-4, HI-5, TP-4, WR-19): set `deleted_at` (+ `trash_reason`). Trash screen = rows with `deleted_at` set. Restore clears it. "Delete forever" and the 30-day purge hard-delete the row and its versions, the only hard delete in the app. Queries for history/progress always filter `deleted_at IS NULL`.
+- **Done sets only** (decided 2026-12-22): progress charts, exercise history, the journal's set count and the "previous" column count only working sets with `done = 1`. Sets that were pre-filled or typed but never marked done stay stored and visible in the workout's details (dimmed, "not done"), and count once they are marked done in an edit.
 
 <!-- spec: covers=src/data/migrate.ts -->
 ## Migrations

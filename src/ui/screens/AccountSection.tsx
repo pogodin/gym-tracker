@@ -7,8 +7,10 @@ import {
   authErrorText, continueWithGoogle, deleteFirebaseUser, sendPasswordReset, signInWithEmail, signOut, signUpWithEmail,
 } from '../../features/identity';
 import { apiConfigured, apiFetch } from '../../features/api';
-import { DELETE_ACCOUNT_MESSAGE, deleteAccount as deleteAccountFlow, type DeleteAccountResult } from '../../features/account';
-import { wipeLocalData } from '../../data/repos/account';
+import {
+  DELETE_ACCOUNT_MESSAGE, SIGNED_OUT_MESSAGE, deleteAccount as deleteAccountFlow, signOutAccount, type DeleteAccountResult,
+} from '../../features/account';
+import { pendingChanges, wipeLocalData } from '../../data/repos/account';
 import { Confirm, Sheet } from '../kit/Sheet';
 import { tid } from '../kit/tid';
 
@@ -17,7 +19,7 @@ const inputCls = 'mt-1 w-full rounded-xl bg-gray-100 px-3 py-2 text-base text-gr
 export function AccountSection({ onMessage }: { onMessage: (m: string) => void }) {
   const account = useAccount();
   const run = useAction();
-  const [sheet, setSheet] = useState<'signin' | 'email' | 'account' | 'delete' | null>(null);
+  const [sheet, setSheet] = useState<'signin' | 'email' | 'account' | 'delete' | 'unsynced' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
@@ -36,6 +38,27 @@ export function AccountSection({ onMessage }: { onMessage: (m: string) => void }
       setPassword('');
       onMessage(typeof done === 'string' ? done : done(result));
       await requestSync();
+    } catch (e) {
+      setError(authErrorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Sign-out saves to the account first, then clears the phone. Offline with unsaved changes: ask before losing them.
+  const signOutNow = async (force: boolean) => {
+    setBusy(true);
+    setError('');
+    try {
+      const result = await signOutAccount({
+        sync: requestSync, pendingChanges: () => run(pendingChanges), signOut, wipeLocalData: () => run(wipeLocalData),
+      }, force);
+      if (result.kind === 'unsynced') {
+        setSheet('unsynced');
+      } else {
+        setSheet(null);
+        onMessage(SIGNED_OUT_MESSAGE);
+      }
     } catch (e) {
       setError(authErrorText(e));
     } finally {
@@ -114,18 +137,22 @@ export function AccountSection({ onMessage }: { onMessage: (m: string) => void }
 
       <Sheet open={sheet === 'account'} onClose={() => setSheet(null)} title="Account">
         <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">
-          Signed in{account?.email ? ` as ${account.email}` : ''}{account?.provider === 'google' ? ' with Google' : ''}. Your data syncs automatically.
+          Signed in{account?.email ? ` as ${account.email}` : ''}{account?.provider === 'google' ? ' with Google' : ''}. Your data syncs automatically. Signing out removes it from this phone; it stays in your account.
         </p>
         <div className="flex flex-col gap-2">
           <button disabled={busy} className="rounded-xl bg-gray-100 py-3 font-semibold dark:bg-gray-800"
             onClick={() => attempt(requestSync, 'Synced.')}>Sync now</button>
           <button {...tid('account-signout')} disabled={busy} className="rounded-xl bg-gray-100 py-3 font-semibold dark:bg-gray-800"
-            onClick={() => attempt(signOut, 'Signed out. Your data stays on this phone.')}>Sign out</button>
+            onClick={() => void signOutNow(false)}>Sign out</button>
           <button {...tid('account-delete')} disabled={busy} className="rounded-xl py-3 font-semibold text-red-600"
             onClick={() => { setError(''); setSheet('delete'); }}>Delete account</button>
         </div>
         {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
       </Sheet>
+
+      <Confirm open={sheet === 'unsynced'} danger title="Some changes are not saved yet" confirmLabel={busy ? 'Signing out…' : 'Sign out anyway'} cancelLabel="Stay signed in"
+        message={error || "Your latest changes could not be saved to your account (no connection). If you sign out now they will be lost. Connect to the internet and try again to keep them."}
+        onCancel={() => setSheet(null)} onConfirm={() => { if (!busy) void signOutNow(true); }} />
 
       <Confirm open={sheet === 'delete'} danger title="Delete account?" confirmLabel={busy ? 'Deleting…' : 'Delete everything'}
         message={error || "This permanently deletes your account, every workout, template and setting, on this phone and in the cloud. It can't be undone."}

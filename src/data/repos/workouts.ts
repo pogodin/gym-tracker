@@ -299,8 +299,8 @@ export async function applyTemplateChoice(ctx: DataContext, workout: Workout, ch
 }
 
 /**
- * WR-9: for each exercise, the working sets of the most recent finished (not trashed) workout that
- * contains it, other than `excludeWorkoutId`.
+ * WR-9: for each exercise, the working sets marked done in the most recent finished (not trashed) workout
+ * where it has any, other than `excludeWorkoutId`. Sets never marked done were not performed.
  */
 export async function previousSets(ctx: DataContext, exerciseIds: string[], excludeWorkoutId?: string): Promise<Map<string, WorkoutSet[]>> {
   const result = new Map<string, WorkoutSet[]>();
@@ -308,9 +308,10 @@ export async function previousSets(ctx: DataContext, exerciseIds: string[], excl
     const [we] = await ctx.db.all<{ id: string }>(
       `SELECT we.id FROM workout_exercise we JOIN workout w ON w.id = we.workout_id
        WHERE we.exercise_id = ? AND we.deleted_at IS NULL AND w.finished_at IS NOT NULL AND w.deleted_at IS NULL AND w.id != ?
+         AND EXISTS (SELECT 1 FROM workout_set s WHERE s.workout_exercise_id = we.id AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1)
        ORDER BY w.started_at DESC, we.position LIMIT 1`, [exerciseId, excludeWorkoutId ?? '']);
     if (!we) continue;
-    result.set(exerciseId, (await setsOf(ctx.db, we.id)).filter((s) => !s.isWarmup));
+    result.set(exerciseId, (await setsOf(ctx.db, we.id)).filter((s) => !s.isWarmup && s.done));
   }
   return result;
 }
