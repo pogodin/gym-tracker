@@ -15,7 +15,7 @@ import {
 } from './history';
 import { bestWeightSeries, exerciseHistory } from './progress';
 import { getSettings, setSetting } from './settings';
-import { suggestExercises, suggestForPicker, getOrCreateExercise, trainedSince } from './exercises';
+import { suggestExercises, suggestForPicker, suggestWithRest, getOrCreateExercise, trainedSince } from './exercises';
 import type { DataContext } from '../context';
 
 const MIN = 60_000;
@@ -47,6 +47,9 @@ describe('recently trained (TP-7)', () => {
     await finishWorkout(ctx, w.id);
     expect(await trainedSince(ctx, start)).toEqual([{ name: 'Bench Press', date: w.startedAt, sets: 2 }]);
     expect(await trainedSince(ctx, w.startedAt + 1)).toEqual([]);
+    ctx.advance(24 * 60 * MIN);
+    expect((await suggestWithRest(ctx, 'dumbbell fly'))[0]).toMatchObject({ name: 'Dumbbell Fly', rest: { level: 'rest', reason: 'Chest: Bench Press, yesterday' } });
+    expect((await suggestWithRest(ctx, 'squat'))[0].rest).toBeUndefined();
     await trashWorkout(ctx, w.id);
     expect(await trainedSince(ctx, 0)).toEqual([]);
   });

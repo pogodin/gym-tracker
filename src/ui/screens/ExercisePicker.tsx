@@ -2,9 +2,8 @@
 // In a live workout, exercises whose main muscle was trained in the last days carry a rest mark (TP-7).
 import { useState } from 'react';
 import { useRead } from '../../features/data';
-import { suggestForPicker, trainedSince } from '../../data/repos/exercises';
+import { suggestForPicker, suggestWithRest } from '../../data/repos/exercises';
 import { EXERCISE_KINDS, type ExerciseKind } from '../../domain/model';
-import { recentLoads, REST_DAYS, restMark, restReason, startOfDay } from '../../domain/muscleRest';
 import { Sheet } from '../kit/Sheet';
 
 const MARK_STYLE = {
@@ -17,11 +16,7 @@ export function ExercisePicker({ open, onClose, onPick, showRest = false }: {
   showRest?: boolean; open: boolean; onClose: () => void; onPick: (name: string, kind: ExerciseKind) => void;
 }) {
   const [name, setName] = useState('');
-  const { data: suggestions = [] } = useRead(['suggest', name], (ctx) => suggestForPicker(ctx, name));
-  const { data: loads = [] } = useRead(['recent-loads', open && showRest], async (ctx) => {
-    if (!open || !showRest) return [];
-    return recentLoads(await trainedSince(ctx, startOfDay(ctx.now(), REST_DAYS)), ctx.now());
-  });
+  const { data: suggestions = [] } = useRead(['suggest', name, showRest], (ctx) => (showRest ? suggestWithRest : suggestForPicker)(ctx, name));
   const close = () => { setName(''); onClose(); };
   const pick = (n: string, kind: ExerciseKind) => { setName(''); onPick(n.trim(), kind); };
   const exact = suggestions.find((s) => s.own && s.name.toLowerCase() === name.trim().toLowerCase());
@@ -33,22 +28,19 @@ export function ExercisePicker({ open, onClose, onPick, showRest = false }: {
         className="w-full rounded-xl bg-gray-100 px-3 py-3 text-base focus:outline-none focus:ring-2 focus:ring-accent-500 dark:bg-gray-800" />
       {suggestions.length > 0 && (
         <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
-          {suggestions.map((s) => {
-            const mark = restMark(s.name, loads);
-            return (
-              <li key={s.name}>
-                <button className="w-full px-1 py-2 text-left" onClick={() => pick(s.name, s.kind)}>
-                  <span className="block">{`${s.name} · ${s.label}`}</span>
-                  {mark && (
-                    <span className="mt-0.5 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-                      <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold ${MARK_STYLE[mark.level]}`}>{mark.level === 'rest' ? 'Rest' : 'Go light'}</span>
-                      <span className="min-w-0 truncate">{restReason(mark)}</span>
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
+          {suggestions.map((s) => (
+            <li key={s.name}>
+              <button className="w-full px-1 py-2 text-left" onClick={() => pick(s.name, s.kind)}>
+                <span className="block">{`${s.name} · ${s.label}`}</span>
+                {s.rest && (
+                  <span className="mt-0.5 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+                    <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-xs font-semibold ${MARK_STYLE[s.rest.level]}`}>{s.rest.level === 'rest' ? 'Rest' : 'Go light'}</span>
+                    <span className="min-w-0 truncate">{s.rest.reason}</span>
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
         </ul>
       )}
       {name.trim() && !exact && (
