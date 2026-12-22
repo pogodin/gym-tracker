@@ -1,6 +1,7 @@
 // TP-5: free-text exercise names reused across templates; each has a kind and a remembered rest (WR-14).
 import type { Db } from '../db';
-import type { Exercise, ExerciseKind } from '../../domain/model';
+import { EXERCISE_KINDS, type Exercise, type ExerciseKind } from '../../domain/model';
+import { findInCatalog, suggestFromCatalog } from '../../domain/exerciseCatalog';
 import { recordChange, type DataContext } from '../context';
 import { uuidv7 } from '../ids';
 import { toExercise, type ExerciseRow } from './rows';
@@ -21,6 +22,30 @@ export async function suggestExercises(ctx: DataContext, text: string, limit = 8
      ORDER BY (name LIKE ? ESCAPE '\\') DESC, name LIMIT ?`,
     [`%${escapeLike(q)}%`, `${escapeLike(q)}%`, limit]);
   return rows.map(toExercise);
+}
+
+export interface ExerciseSuggestion { name: string; kind: ExerciseKind; /** Shown next to the name. */ label: string; own: boolean }
+
+/**
+ * Suggestions for the add-exercise sheet: the user's own exercises (TP-5), then the built-in catalogue (TP-6).
+ * A catalogue exercise the user already has under another name ("OHP") is offered under that name,
+ * so its history is not split between two exercises.
+ */
+export async function suggestForPicker(ctx: DataContext, text: string, limit = 5): Promise<ExerciseSuggestion[]> {
+  const fromCatalog = suggestFromCatalog(text, limit);
+  const own = await suggestExercises(ctx, text, limit);
+  if (fromCatalog.length) {
+    const wanted = new Set(fromCatalog.map((c) => c.name));
+    for (const e of await listExercises(ctx)) {
+      if (!own.some((o) => o.id === e.id) && wanted.has(findInCatalog(e.name)?.name ?? '')) own.push(e);
+    }
+  }
+  const has = new Set(own.map((e) => findInCatalog(e.name)?.name));
+  return [
+    ...own.map((e) => ({ name: e.name, kind: e.kind, label: EXERCISE_KINDS.find((k) => k.kind === e.kind)?.label ?? '', own: true })),
+    ...fromCatalog.filter((c) => !has.has(c.name)).map((c) => ({
+      name: c.name, kind: c.kind, label: c.equipment[0].toUpperCase() + c.equipment.slice(1), own: false })),
+  ].slice(0, limit);
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);

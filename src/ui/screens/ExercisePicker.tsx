@@ -1,7 +1,7 @@
-// Add-exercise sheet: type a name (suggestions from existing exercises, TP-5), then pick its type.
+// Add-exercise sheet: type a name (suggestions: the user's exercises, TP-5, then the catalogue, TP-6) or pick a type for a new one.
 import { useState } from 'react';
 import { useRead } from '../../features/data';
-import { suggestExercises } from '../../data/repos/exercises';
+import { suggestForPicker } from '../../data/repos/exercises';
 import { EXERCISE_KINDS, type ExerciseKind } from '../../domain/model';
 import { Sheet } from '../kit/Sheet';
 
@@ -9,10 +9,10 @@ export function ExercisePicker({ open, onClose, onPick }: {
   open: boolean; onClose: () => void; onPick: (name: string, kind: ExerciseKind) => void;
 }) {
   const [name, setName] = useState('');
-  const { data: suggestions = [] } = useRead(['suggest', name], (ctx) => suggestExercises(ctx, name));
+  const { data: suggestions = [] } = useRead(['suggest', name], (ctx) => suggestForPicker(ctx, name));
   const close = () => { setName(''); onClose(); };
   const pick = (n: string, kind: ExerciseKind) => { setName(''); onPick(n.trim(), kind); };
-  const exact = suggestions.find((s) => s.name.toLowerCase() === name.trim().toLowerCase());
+  const exact = suggestions.find((s) => s.own && s.name.toLowerCase() === name.trim().toLowerCase());
 
   return (
     <Sheet open={open} onClose={close} title="Add exercise" testId="exercise-picker">
@@ -22,9 +22,9 @@ export function ExercisePicker({ open, onClose, onPick }: {
       {suggestions.length > 0 && (
         <ul className="mt-2 divide-y divide-gray-100 dark:divide-gray-800">
           {suggestions.map((s) => (
-            <li key={s.id}>
+            <li key={s.name}>
               <button className="w-full px-1 py-2 text-left" onClick={() => pick(s.name, s.kind)}>
-                {`${s.name} · ${EXERCISE_KINDS.find((k) => k.kind === s.kind)?.label ?? ''}`}
+                {`${s.name} · ${s.label}`}
               </button>
             </li>
           ))}

@@ -1,0 +1,48 @@
+# AC-1, WR-13, WR-19, PR-1: log a workout signed out, then create an account with email.
+# Regression: Profile kept "Sign in" and nothing synced although the banner said "Signed in" (#46).
+androidWebViewHierarchy: devtools
+appId: com.gymtracker.app
+---
+- launchApp: { clearState: true }
+- runFlow: _ready.yaml
+- retry:                                        # a cold emulator can swallow the very first tap
+    maxRetries: 2
+    commands:
+      - tapOn: { id: "start-workout", optional: true }   # gone when an earlier tap did work, only slowly
+      - assertVisible: "New template"
+- tapOn: "New template"
+- tapOn: { id: "template-name-input" }
+- inputText: "Push Day"
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-exercise" }
+- inputText: "Dips"
+- tapOn: "Barbell"
+- tapOn: "Save"
+- tapOn: { id: "template-start-Push Day" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- tapOn: { id: "set-0-0-done" }
+- assertVisible: { id: "rest-timer" }           # WR-13
+- tapOn: { id: "finish-workout" }
+- assertVisible: { id: "journal-item-0" }       # WR-19
+- tapOn: { id: "nav-analytics" }
+- assertVisible: { id: "chart-card-0" }         # PR-1
+- assertVisible: "(.* )?135 lb( .*)?"
+- tapOn: { id: "nav-journal" }
+- tapOn: { id: "profile" }
+- tapOn: { id: "account-signin" }
+- tapOn: { id: "account-email" }
+- tapOn: { id: "account-email-input" }
+- inputText: ${EMAIL}
+- tapOn: { id: "account-password-input" }
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil: { visible: "Signed in.*", timeout: 30000 }
+- extendedWaitUntil: { visible: { id: "account" }, timeout: 15000 }   # AC-1: Profile shows the account
+- assertNotVisible: { id: "account-signin" }
+- takeScreenshot: signed-in
