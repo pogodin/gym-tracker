@@ -22,6 +22,9 @@ async function visible(page, x, re) {
   const l = id(page, x); await l.waitFor({ timeout: 5000 });
   if (re) { const v = (await l.inputValue().catch(() => null)) ?? (await l.textContent()); if (!new RegExp(`^${re}$`).test(v.trim())) throw new Error(`${x}: "${v}" !~ ${re}`); }
 }
+// WR-10: typing the reps marks the set done.
+async function absent(page, x) { if (await id(page, x).count()) throw new Error(`${x} is visible`); }
+async function reps(page, set, n) { await id(page, `set-0-${set}-reps`).click(); await page.keyboard.type(n); await page.keyboard.press('Enter'); }
 const back = (page) => page.goBack();
 const flows = {
   async 'template-versions'(page) {
@@ -51,7 +54,7 @@ const flows = {
   async 'template-delete-keeps-history'(page) {
     await setup(page, 'Arms', 'Curl', 'Dips');
     await id(page, 'template-start-Arms').click();
-    await id(page, 'add-set-0').click(); await id(page, 'set-0-0-done').click();
+    await id(page, 'add-set-0').click(); await reps(page, 0, '8');
     await id(page, 'finish-workout').click();
     await id(page, 'start-workout').click(); await id(page, 'template-menu-Arms').click();
     await text(page, 'Delete').click(); await text(page, 'Move to trash').click();
@@ -68,8 +71,7 @@ const flows = {
     await id(page, 'template-start-Push Day').click();
     await id(page, 'add-set-0').click();
     await id(page, 'set-0-0-weight').click(); await page.keyboard.type('135');
-    await id(page, 'set-0-0-reps').click(); await page.keyboard.type('8');
-    await id(page, 'set-0-0-done').click();
+    await reps(page, 0, '8'); await visible(page, 'set-0-0-done');
     await id(page, 'finish-workout').click();
     await id(page, 'journal-item-0').click(); await id(page, 'workout-edit').click();
     await id(page, 'set-0-0-weight').click(); await page.keyboard.press('Control+A'); await page.keyboard.press('Backspace'); await page.keyboard.type('145');
@@ -84,18 +86,46 @@ const flows = {
     await id(page, 'template-start-Push Day').click();
     await id(page, 'add-set-0').click(); await id(page, 'set-0-0-weight').click(); await page.keyboard.type('135');
     await text(page, 'lb').waitFor();
-    await id(page, 'set-0-0-done').click(); await id(page, 'finish-workout').click();
+    await reps(page, 0, '8'); await id(page, 'finish-workout').click();
     await id(page, 'profile').click(); await id(page, 'settings-units').click(); await text(page, 'kg').click();
     await back(page);
     await id(page, 'journal-item-0').click(); await text(page, '61.2 kg').waitFor({ timeout: 3000 });
+  },
+  async 'previous-sets'(page) {
+    await setup(page, 'Push Day', 'Bench Press', 'Dips');
+    await id(page, 'template-start-Push Day').click();
+    for (const [j, weight, n] of [[0, '135', '5'], [1, null, '4'], [2, '115', null]]) {
+      await id(page, 'add-set-0').click();
+      if (weight) { await id(page, `set-0-${j}-weight`).click(); await page.keyboard.type(weight); await page.keyboard.press('Enter'); }
+      if (n) await reps(page, j, n);
+    }
+    await visible(page, 'set-0-1-done'); await absent(page, 'set-0-2-done');
+    await id(page, 'finish-workout').click(); await visible(page, 'journal-item-0');
+    await id(page, 'start-workout').click(); await id(page, 'template-start-Push Day').click();
+    for (const [j, weight, previous, n] of [[0, '135', '135 × 5', '5'], [1, '135', '135 × 4', '4'], [2, '115', '–', '']]) {
+      await visible(page, `set-0-${j}-weight`, weight); await visible(page, `set-0-${j}-previous`, previous);
+      const hint = await id(page, `set-0-${j}-reps`).getAttribute('placeholder') ?? '';
+      if (hint !== n) throw new Error(`set ${j}: suggested reps "${hint}", expected "${n}"`);
+    }
+    // Other weight and reps than last time.
+    await id(page, 'set-0-0-weight').click(); await page.keyboard.type('145'); await reps(page, 0, '6');
+    await visible(page, 'set-0-0-done'); await visible(page, 'set-0-0-weight', '145'); await visible(page, 'set-0-0-reps', '6');
+    await visible(page, 'set-0-0-previous', '135 × 5'); await visible(page, 'set-0-1-previous', '135 × 4');
+    // The same reps: a tap is enough, also when the user leaves by tapping another field.
+    await absent(page, 'set-0-1-done');
+    await id(page, 'set-0-1-reps').click(); await id(page, 'set-0-2-weight').click();
+    await visible(page, 'set-0-1-done'); await visible(page, 'set-0-1-reps', '4');
+    // A set filled in by mistake: emptying the field clears it.
+    await id(page, 'set-0-1-reps').click(); await page.keyboard.press('Backspace'); await page.keyboard.press('Enter');
+    await id(page, 'set-0-1-done').waitFor({ state: 'detached', timeout: 3000 });
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   },
   async 'workout-from-template'(page) {
     await setup(page, 'Push Day', 'Bench Press', 'Overhead Press');
     await id(page, 'template-start-Push Day').click();
     await id(page, 'add-set-0').click();
     await id(page, 'set-0-0-weight').click(); await page.keyboard.type('135');
-    await id(page, 'set-0-0-reps').click(); await page.keyboard.type('8');
-    await id(page, 'set-0-0-done').click();
+    await reps(page, 0, '8'); await visible(page, 'set-0-0-done');
     await visible(page, 'rest-timer'); await page.waitForTimeout(1200); await visible(page, 'rest-timer-value', '2:5.*');
     await id(page, 'finish-workout').click();
     await visible(page, 'journal-item-0'); await text(page, 'Push Day').waitFor();

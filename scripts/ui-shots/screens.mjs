@@ -27,9 +27,16 @@ async function createProgram(page) {
 }
 
 async function logSet(page, exercise, set, weight, reps) {
-  await id(page, `set-${exercise}-${set}-weight`).fill(String(weight));
-  await id(page, `set-${exercise}-${set}-reps`).fill(String(reps));
-  await id(page, `set-${exercise}-${set}-done`).click();
+  // Typed like a user does: a tap can pre-fill the field, and fill() would add to that value.
+  for (const [field, value] of [['weight', weight], ['reps', reps]]) {
+    await id(page, `set-${exercise}-${set}-${field}`).click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(String(value));
+    await page.keyboard.press('Enter');
+  }
+  // The "before" shots may be of a version where a set was marked done with a button.
+  const button = page.locator(`button[id="set-${exercise}-${set}-done"]`);
+  if (await button.count()) await button.click();
 }
 
 /** An app that has been used: one program and three finished workouts with growing weights. The last one skips a set. */
@@ -58,6 +65,27 @@ async function workout(page, url) {
   await id(page, 'start-workout').click();
   await id(page, 'template-start-Push Day').click();
   await logSet(page, 0, 0, 155, 8);
+}
+
+/** WR-1, WR-9: an exercise done before (5, 4 and 3 reps), added by hand; the first set is logged with other numbers. */
+async function repeatedExercise(page, url) {
+  const addBench = async () => { await id(page, 'start-workout').click(); await id(page, 'start-empty').click(); await id(page, 'add-exercise').click(); await page.keyboard.type('Bench Press'); };
+  await openApp(page, url, NOW - 2 * DAY);
+  await addBench();
+  await text(page, 'Barbell').click();
+  for (const [set, reps] of [5, 4, 3].entries()) {
+    await id(page, 'add-set-0').click();
+    await logSet(page, 0, set, set === 2 ? 115 : 135, reps);
+  }
+  await id(page, 'finish-workout').click();
+  await id(page, 'journal-item-0').waitFor();
+  await page.clock.setFixedTime(NOW);
+  await addBench();
+  await text(page, 'Bench Press · Barbell').click();
+  await id(page, 'exercise-0').waitFor();
+  // Older versions add the exercise without sets.
+  if (!await id(page, 'set-0-0-reps').isVisible()) await id(page, 'add-set-0').click();
+  await logSet(page, 0, 0, 145, 6);
 }
 
 async function profile(page, url) {
@@ -106,6 +134,7 @@ export default {
     { name: 'program-edit', title: 'Edit a program', open: async (p, u) => { await openApp(p, u); await createProgram(p); await id(p, 'template-menu-Push Day').click(); await text(p, 'Edit').click(); await id(p, 'template-name-input').waitFor(); } },
     { name: 'exercise-picker', title: 'Add an exercise', open: async (p, u) => { await openApp(p, u); await id(p, 'start-workout').click(); await text(p, 'New template').click(); await id(p, 'add-exercise').click(); await p.keyboard.type('Bench'); } },
     { name: 'workout', title: 'Workout', open: workout },
+    { name: 'workout-repeated-exercise', title: 'Adding an exercise done before', open: repeatedExercise },
     { name: 'workout-finish', title: 'Finishing a changed workout', open: async (p, u) => {
       await workout(p, u);
       await id(p, 'add-exercise').click(); await p.keyboard.type('Curl'); await text(p, 'Dumbbell / machine').click();

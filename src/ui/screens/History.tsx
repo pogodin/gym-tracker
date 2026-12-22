@@ -99,7 +99,7 @@ export function WorkoutDetail() {
 
 type SnapSet = { isWarmup: boolean; setNumber: number; weightG: number | null; reps: number | null; durationS: number | null; done: boolean };
 
-/** Read-only exercises and sets. The top weight among sets marked done is shown next to each exercise; sets not done are dimmed. */
+/** Read-only exercises and sets. The top weight among done sets is shown next to each exercise; sets not done are dimmed. */
 function SnapshotView({ exercises, unit }: { exercises: { name: string; sets: SnapSet[] }[]; unit: WeightUnit }) {
   return (
     <div className="space-y-3 px-3">

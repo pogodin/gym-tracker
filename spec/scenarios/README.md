@@ -20,7 +20,7 @@ Every interactive block exposes stable ids. Indexes are 0-based positions on the
 | `start-workout` | central "+" button |
 | `template-item-{name}`, `template-start-{name}`, `template-menu-{name}` | template row, its start button, its menu |
 | `exercise-{i}` / `exercise-{i}-name` | exercise card / its title |
-| `set-{i}-{j}-weight`, `set-{i}-{j}-reps`, `set-{i}-{j}-done`, `set-{i}-{j}-previous`, `set-{i}-{j}-plates` | set row fields |
+| `set-{i}-{j}-weight`, `set-{i}-{j}-reps`, `set-{i}-{j}-done`, `set-{i}-{j}-previous`, `set-{i}-{j}-plates` | set row fields; `-done` is a check mark that exists only once reps are entered |
 | `add-set-{i}`, `add-exercise`, `add-warmup-{i}` | add buttons |
 | `rest-timer`, `rest-timer-plus`, `rest-timer-minus`, `rest-timer-value` | rest timer block |
 | `plate-calculator`, `plate-calculator-per-side` | plate calculator sheet |
@@ -35,6 +35,7 @@ Every interactive block exposes stable ids. Indexes are 0-based positions on the
 |---|---|
 | WR-1..WR-6 | unit tests in `src/domain/workoutRules.test.ts` (exist) |
 | WR-9, WR-10, WR-13, WR-19 | flows/workout-from-template.yaml |
+| WR-1, WR-9 (sets of last time) | flows/previous-sets.yaml |
 | WR-12 | flows/template-change-prompt.yaml |
 | WR-14 | rules/rest-timer.json |
 | WR-15 | Gate 3 on real phones (locked-screen alert) |

@@ -1,9 +1,10 @@
 // One exercise in a workout: set rows (WR-9, WR-10, WR-11), warm-ups (WR-17), plates (WR-18), rest timer (WR-13).
-import { useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { WorkoutExercise, WorkoutSet } from '../../domain/model';
 import { fromGrams, toGrams, type WeightUnit } from '../../domain/units';
 import { platesFor, type PlateConfig } from '../../domain/plates';
+import { isPerformed, previousForSet } from '../../domain/workoutRules';
 import { warmupSets } from '../../domain/warmup';
 import { formatCountdown, parseRest } from '../../domain/restTimer';
 import { useAction } from '../../features/data';
@@ -25,7 +26,7 @@ export interface CardOptions {
   showWarmup: boolean;
   /** Where the rest timer renders inside the card, or null when hidden/placed elsewhere. */
   restTimer: 'top' | 'bottom' | null;
-  /** Live logging with the rest-timer block visible somewhere: marking a set done starts it (WR-13, WR-16). */
+  /** Live logging with the rest-timer block visible somewhere: entering a set's reps starts it (WR-13, WR-16). */
   startRest: boolean;
   actionOrder: string[];
   /** Style props of the per-exercise buttons, from the layout (color, shape, size). */
@@ -56,12 +57,13 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
 
   const patch = (s: WorkoutSet, p: SetPatch) => run((ctx) => updateSet(ctx, s.id, p));
 
-  const toggleDone = async (s: WorkoutSet) => {
-    const done = !s.done;
-    await patch(s, { done });
-    if (done && options.startRest) {
+  // WR-10: reps (seconds for timed exercises) entered = set done. The rest starts at once, not after the
+  // save, so that tapping Finish right after typing can't leave a timer running.
+  const enter = (s: WorkoutSet, p: { reps: number | null } | { durationS: number | null }) => {
+    if (options.startRest && !s.done && isPerformed('reps' in p ? p.reps : p.durationS)) {
       rest.start({ workoutExerciseId: we.id, exerciseId: we.exercise.id, exerciseName: we.exercise.name, seconds: we.exercise.restSeconds });
     }
+    void patch(s, p);
   };
 
   const addWarmups = async () => {
@@ -70,11 +72,7 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
     await run((ctx) => setWarmups(ctx, we.id, sets));
   };
 
-  let workingIdx = 0;
-  const rows = we.sets.map((s, j) => {
-    const prev = s.isWarmup ? undefined : previous[workingIdx++];
-    return { s, j, prev };
-  });
+  const rows = we.sets.map((s, j) => ({ s, j, prev: previousForSet(s, previous) }));
 
   const actions: Record<string, ReactNode> = {
     'add-set-button': options.showAddSet && (
@@ -100,23 +98,23 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
       </div>
       {options.restTimer === 'top' && timer}
       <div className="grid items-center gap-x-2 gap-y-1.5 text-sm"
-        style={{ gridTemplateColumns: `2rem ${options.showPrevious ? 'minmax(3.5rem,1fr)' : ''} ${hasWeight ? 'minmax(3.5rem,1fr)' : ''} minmax(3rem,1fr) 2.5rem` }}>
+        style={{ gridTemplateColumns: `2rem ${options.showPrevious ? 'minmax(3.5rem,1fr)' : ''} ${hasWeight ? 'minmax(3.5rem,1fr)' : ''} minmax(3rem,1fr) 1.5rem` }}>
         <div className="text-center text-xs text-gray-500">Set</div>
-        {options.showPrevious && <div className="text-center text-xs text-gray-500">Previous</div>}
+        {options.showPrevious && <div className="text-center text-xs text-gray-500">Last time</div>}
         {hasWeight && <div className="text-center text-xs text-gray-500">{kind === 'bodyweight' ? `+${unit}` : unit}</div>}
         <div className="text-center text-xs text-gray-500">{timed ? 'Sec' : 'Reps'}</div>
-        <div className="text-center text-xs text-gray-500"><Icon name="check" className="mx-auto h-4 w-4" /></div>
+        <div />
         {rows.map(({ s, j, prev }) => {
           const id = `set-${index}-${j}`;
           const weight = s.weightG === null ? null : fromGrams(s.weightG, unit);
           return (
-            <Row key={s.id} done={s.done}>
+            <Fragment key={s.id}>
               <button className={`text-center font-semibold ${s.isWarmup ? 'text-orange-500' : 'text-gray-600 dark:text-gray-300'}`} onClick={() => setSetMenuFor(s)}
                 aria-label={`Set ${s.isWarmup ? 'W' : s.setNumber} options`}>
                 {s.isWarmup ? 'W' : s.setNumber}
               </button>
               {options.showPrevious && (
-                <div {...tid(`${id}-previous`)} className="truncate text-center text-gray-400">{prev ? fmtSet(prev, unit) || '–' : '–'}</div>
+                <div {...tid(`${id}-previous`)} className="truncate text-center font-medium tabular-nums text-gray-600 dark:text-gray-300">{prev ? fmtSet(prev, unit) || '–' : '–'}</div>
               )}
               {hasWeight && (
                 <div className="relative">
@@ -131,18 +129,18 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
                   )}
                 </div>
               )}
+              {/* Grey = suggested, not done yet. A tap fills it in, so the same reps as last time need no typing. */}
               {timed ? (
-                <NumberField testId={`${id}-reps`} label="Seconds" value={s.durationS} decimals={false} placeholder={prev?.durationS ?? null}
-                  onCommit={(v) => patch(s, { durationS: v })} />
+                <NumberField testId={`${id}-reps`} label="Seconds" value={s.done ? s.durationS : null} decimals={false}
+                  placeholder={s.durationS ?? prev?.durationS ?? null} onCommit={(v) => enter(s, { durationS: v })} />
               ) : (
-                <NumberField testId={`${id}-reps`} label="Reps" value={s.reps} decimals={false} placeholder={prev?.reps ?? null}
-                  onCommit={(v) => patch(s, { reps: v })} />
+                <NumberField testId={`${id}-reps`} label="Reps" value={s.done ? s.reps : null} decimals={false}
+                  placeholder={s.reps ?? prev?.reps ?? null} onCommit={(v) => enter(s, { reps: v })} />
               )}
-              <button {...tid(`${id}-done`)} aria-label={s.done ? 'Mark not done' : 'Mark done'} aria-pressed={s.done} onClick={() => toggleDone(s)}
-                className={`mx-auto flex h-9 w-9 items-center justify-center rounded-lg ${s.done ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-400 dark:bg-gray-800'}`}>
-                <Icon name="check" />
-              </button>
-            </Row>
+              <div className="flex justify-center text-green-600">
+                {s.done && <span {...tid(`${id}-done`)} role="img" aria-label="Done"><Icon name="check" /></span>}
+              </div>
+            </Fragment>
           );
         })}
       </div>
@@ -162,10 +160,6 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
       <PlateSheet weight={plateFor} unit={unit} plates={plates} onClose={() => setPlateFor(null)} />
     </section>
   );
-}
-
-function Row({ done, children }: { done: boolean; children: ReactNode }) {
-  return <div className={`contents ${done ? '[&>*]:opacity-80' : ''}`}>{children}</div>;
 }
 
 function PlateSheet({ weight, unit, plates, onClose }: { weight: number | null; unit: WeightUnit; plates: PlateConfig; onClose: () => void }) {
