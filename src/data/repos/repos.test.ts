@@ -40,9 +40,9 @@ describe('recently trained (TP-7)', () => {
     const start = ctx.now();
     const w = await startWorkout(ctx, await pushDay(ctx));
     const [bench, press] = w.exercises;
-    for (const done of [true, true, false]) await updateSet(ctx, await addSet(ctx, bench.id, 60000), { reps: 8, done });
+    for (const done of [1, 1, 0]) await ctx.db.run('UPDATE workout_set SET done = ? WHERE id = ?', [done, await addSet(ctx, bench.id, 60000)]);
     await setWarmups(ctx, bench.id, [{ weightG: 20000, reps: 10 }]);
-    await updateSet(ctx, await addSet(ctx, press.id, 30000), { reps: 8 });
+    await addSet(ctx, press.id, 30000);
     expect(await trainedSince(ctx, 0)).toEqual([]); // not finished yet
     await finishWorkout(ctx, w.id);
     expect(await trainedSince(ctx, start)).toEqual([{ name: 'Bench Press', date: w.startedAt, sets: 2 }]);
