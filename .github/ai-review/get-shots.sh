@@ -48,4 +48,11 @@ while read -r name; do
 done <<<"$names"
 # A person confirms every interface change: act.sh sends the pull request to Sergey when this is not 0.
 echo "changed=$(grep -c . <<<"$names")" >> "${GITHUB_OUTPUT:-/dev/stdout}"
+# The screens that need words: a dark one only when its light twin did not change.
+need=""
+for name in $names; do
+  if [[ "$name" == *-dark ]] && grep -qx "${name%-dark}" <<<"$names"; then continue; fi
+  need="$need $name"
+done
+echo "screens=${need# }" >> "${GITHUB_OUTPUT:-/dev/stdout}"
 echo "Pictures: $(find "$dir" -name '*-pair.png' | wc -l)"
