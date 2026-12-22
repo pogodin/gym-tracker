@@ -128,7 +128,7 @@ async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change) {
   ctx.hlc.observe(c.updatedAt);
   const key = keyOf(c.entity);
   const [local] = await tx.all<Record<string, unknown>>(`SELECT * FROM ${c.entity} WHERE ${key} = ?`, [c.id]);
-  if (HAS_UPDATED_AT.has(c.entity) && local && String(local.updated_at) < c.updatedAt) return; // remote is older
+  if (HAS_UPDATED_AT.has(c.entity) && local && String(local.updated_at) > c.updatedAt) return; // local is newer
   if (c.deleted) {
     if (c.entity === 'template') await tx.run('UPDATE template SET current_version_id = NULL WHERE id = ?', [c.id]);
     await tx.run(`DELETE FROM ${c.entity} WHERE ${key} = ?`, [c.id]);
