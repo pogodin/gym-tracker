@@ -21,7 +21,10 @@ footer=$'\n\n---\n_Independent AI review ([policy](https://github.com/pogodin/di
 
 # Wait until every other check on the head commit has finished; fail if any failed.
 wait_for_ci() {
-  local deadline=$(( $(date +%s) + 1800 ))
+  # Before a card there is more to wait for: gym-tracker's emulator run alone takes over 20 minutes. Both
+  # limits fit the job timeouts in ai-review.yml (review 80 minutes, approved 40).
+  local minutes=30; if [ "$mode" = review ]; then minutes=45; fi
+  local deadline=$(( $(date +%s) + minutes * 60 ))
   while :; do
     local runs pending failed
     # Only the latest attempt counts: a workflow that ran again for the same commit (e.g. spec-sync
@@ -38,7 +41,7 @@ wait_for_ci() {
     failed=$(jq -r '[.[] | select(.status == "completed" and (.conclusion | IN("success","skipped","neutral") | not)) | .name] | join(", ")' <<<"$runs")
     if [ -n "$failed" ]; then WHY="checks failed: $failed"; echo "$WHY"; return 1; fi
     if [ "$pending" = 0 ]; then echo "All checks green ($(jq length <<<"$runs") runs)."; return 0; fi
-    if [ "$(date +%s)" -gt "$deadline" ]; then WHY="the checks did not finish in 30 minutes"; echo "$WHY"; return 1; fi
+    if [ "$(date +%s)" -gt "$deadline" ]; then WHY="the checks did not finish in $minutes minutes"; echo "$WHY"; return 1; fi
     echo "Waiting for $pending check(s)..."; sleep 30
   done
 }
@@ -112,16 +115,46 @@ own_changes() { # git-dir commit
     | sed -E '/^index [0-9a-f]+\.\.[0-9a-f]+/d; s/^@@ [^@]* @@/@@/'
 }
 
+# git with read access to this repository, in a bare directory of its own: git-dir arguments...
+git_auth() {
+  local dir="$1" auth; shift
+  auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+    git -C "$dir" "$@"
+}
+new_dir() {
+  local dir; dir=$(mktemp -d)
+  git init -q --bare "$dir" && git -C "$dir" remote add origin "${GIT_URL:-https://github.com/$REPO.git}" && echo "$dir"
+}
+
 # True if HEAD_SHA carries exactly the changes Sergey approved at commit $1, so only the base branch moved.
 same_changes() {
-  local dir auth old new
-  dir=$(mktemp -d); auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
-  git init -q --bare "$dir"
-  GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
-    git -C "$dir" fetch -q --no-tags "${GIT_URL:-https://github.com/$REPO.git}" \
+  local dir old new
+  dir=$(new_dir) || return 1
+  git_auth "$dir" fetch -q --no-tags origin \
     "+refs/heads/$BASE_REF:refs/heads/base" "+$1:refs/heads/old" "+$HEAD_SHA:refs/heads/new" || return 1
   old=$(own_changes "$dir" old) && new=$(own_changes "$dir" new) || return 1
   [ -n "$old" ] && [ "$old" = "$new" ]
+}
+
+# The before and after pictures the ui-shots check stored for commit $2: "<content hash> <file>" lines, or
+# nothing. Pictures of older commits are only in the history of the ui-shots branch.
+pictures() { # git-dir commit
+  local at; at=$(git -C "$1" log -1 --diff-filter=A --format=%H shots -- "pr-$PR/$2/manifest.json") || return 1
+  [ -n "$at" ] || return 0
+  git -C "$1" ls-tree "$at:pr-$PR/$2" | awk '$4 ~ /-(before|after)\.png$/ {print $3, $4}'
+}
+
+# True if the screens look exactly as in the pictures Sergey approved at commit $1. Another PR may have
+# changed the interface in the base branch, and then these are not the screens he looked at (Sergey, 2026-12-22).
+same_pictures() {
+  local dir found old new
+  dir=$(new_dir) || return 1
+  found=$(git_auth "$dir" ls-remote origin refs/heads/ui-shots) || return 1
+  if [ -z "$found" ]; then [ "${SCREENS_CHANGED:-0}" = 0 ]; return; fi
+  git_auth "$dir" fetch -q --no-tags --filter=blob:none origin "+refs/heads/ui-shots:refs/heads/shots" || return 1
+  old=$(pictures "$dir" "$1") && new=$(pictures "$dir" "$HEAD_SHA") || return 1
+  [ "$old" = "$new" ]
 }
 
 # The PR can't merge and Sergey can't help with that: no card, the author agent takes it.
@@ -133,7 +166,7 @@ back_to_author() { # status-description text
   status failure "$1"
   printf '<!-- ai-review:not-ready -->\n🔧 **%s:** %s.\n\n%s%s' "$1" "$WHY" "$2" "$footer" | comment
 }
-KEEPS="Author agent: fix it and push. Sergey's approval stays valid if the PR's own added and removed lines are the same after merging \`$BASE_REF\` in; any other change needs a new decision. If a check only needed another run, re-run it and then the failed job of this workflow."
+KEEPS="Author agent: fix it and push. Sergey's approval stays valid if the PR's own added and removed lines are the same after merging \`$BASE_REF\` in and its screens look the same; any other change needs a new decision. If a check only needed another run, re-run it and then the failed job of this workflow."
 
 if [ "$mode" = approved ]; then
   desc=$(gh api "repos/$REPO/commits/$HEAD_SHA/statuses" --jq '[.[]|select(.context=="ai-review")][0].description // ""')
@@ -228,11 +261,13 @@ case "$verdict" in
     # only the base branch moved since. Not when the reviewer now asks for changes.
     ok=""; [ "$model_verdict" = changes ] || ok=$(approved_sha)
     if [ -n "$ok" ] && [ "$ok" != "$HEAD_SHA" ]; then
-      if same_changes "$ok"; then
-        printf '<!-- decision:approved sha=%s sig=%s -->\n✅ **Approval kept.** Sergey approved %s. Since then only `%s` moved: the lines this PR itself adds and removes are the same.\n\n**Code quality:** %s\n%s%s' \
-          "$HEAD_SHA" "$(sign "$HEAD_SHA")" "$ok" "$BASE_REF" "$summary" "${findings:+$'\n'$findings}" "$footer" | comment
-      else
+      if ! same_changes "$ok"; then
         echo "The PR's own changes differ from what Sergey approved at $ok: a new decision."; ok=""
+      elif ! same_pictures "$ok"; then
+        echo "The screens look different from the pictures Sergey approved at $ok: a new decision."; ok=""
+      else
+        printf '<!-- decision:approved sha=%s sig=%s -->\n✅ **Approval kept.** Sergey approved %s. Since then only `%s` moved: the lines this PR itself adds and removes are the same, and so are the pictures of its screens.\n\n**Code quality:** %s\n%s%s' \
+          "$HEAD_SHA" "$(sign "$HEAD_SHA")" "$ok" "$BASE_REF" "$summary" "${findings:+$'\n'$findings}" "$footer" | comment
       fi
     fi
     if [ -n "$ok" ]; then

@@ -55,7 +55,7 @@ jobs:
       (github.event.pull_request.user.login == 'pogodin' || github.event.pull_request.user.login == 'dependabot[bot]') &&
       vars.FACTORY_AGENTS != 'off'
     runs-on: ubuntu-latest
-    timeout-minutes: 80   # up to 25 for the pictures, up to 30 for the other checks
+    timeout-minutes: 80   # up to 25 for the pictures, up to 45 for the other checks
     env:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
