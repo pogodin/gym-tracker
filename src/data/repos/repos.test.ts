@@ -6,7 +6,7 @@ import {
 } from './templates';
 import {
   addSet, addWorkoutExercise, applyTemplateChoice, autoFinishIfIdle, cancelWorkout, finishWorkout, getActiveWorkout,
-  loadWorkout, moveWorkoutExercise, previousSets, removeWorkoutExercise, setWarmups, startWorkout, updateSet,
+  loadWorkout, markSetDone, moveWorkoutExercise, previousSets, removeSet, removeWorkoutExercise, setWarmups, startWorkout, updateSet,
   workoutTemplateChanges,
 } from './workouts';
 import {
@@ -146,6 +146,70 @@ describe('workouts (WR)', () => {
     const prev = await previousSets(ctx, w.exercises.map((e) => e.exercise.id), w.id);
     expect(prev.get(w.exercises[0].exercise.id)?.map((s) => [s.weightG, s.reps])).toEqual([[61235, 8]]);
     expect(prev.get(w.exercises[1].exercise.id) ?? []).toEqual([]);
+  });
+
+  /** Bench Press outside the template: 3 sets with their own weight and 5, 4, 3 reps. */
+  async function benchFiveFourThree(ctx: Awaited<ReturnType<typeof testContext>>) {
+    const w = await startWorkout(ctx, null);
+    const we = await addWorkoutExercise(ctx, w.id, 'Bench Press', 'barbell');
+    for (const s of (await loadWorkout(ctx.db, w.id)).exercises[0].sets) await removeSet(ctx, s.id);
+    for (const [weightG, reps] of [[100000, 5], [100000, 4], [90000, 3]]) {
+      await updateSet(ctx, await addSet(ctx, we, weightG), { reps, done: true });
+    }
+    ctx.advance(30 * MIN);
+    await finishWorkout(ctx, w.id);
+    ctx.advance(24 * 60 * MIN);
+    return w.id;
+  }
+  const rowsOf = async (ctx: DataContext, workoutId: string, i = 0) =>
+    (await loadWorkout(ctx.db, workoutId)).exercises[i].sets.map((s) => [s.setNumber, s.weightG, s.reps, s.done]);
+  const suggested = [[1, 100000, 5, false], [2, 100000, 4, false], [3, 90000, 3, false]];
+
+  it('WR-1 an exercise added by hand arrives with the weight and reps of each set from last time', async () => {
+    const ctx = await testContext();
+    const past = await benchFiveFourThree(ctx);
+    const w = await startWorkout(ctx, null);
+    await addWorkoutExercise(ctx, w.id, 'bench press');
+    await addWorkoutExercise(ctx, w.id, 'Squat', 'barbell');
+    expect(await rowsOf(ctx, w.id)).toEqual(suggested);
+    expect(await rowsOf(ctx, w.id, 1)).toEqual([]); // never done before
+
+    // Adding an exercise while editing a finished workout suggests nothing.
+    await addWorkoutExercise(ctx, past, 'Bench Press');
+    expect(await rowsOf(ctx, past, 1)).toEqual([]);
+  });
+
+  it('WR-1 a template takes the sets from the last time the exercise was done, even in another workout', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    await logOneWorkout(ctx, id, 61235, 8);
+    await benchFiveFourThree(ctx);
+    const w = await startWorkout(ctx, id);
+    expect(await rowsOf(ctx, w.id)).toEqual(suggested);
+  });
+
+  it('WR-9 changing a suggested set leaves last time as it was', async () => {
+    const ctx = await testContext();
+    await benchFiveFourThree(ctx);
+    const w = await startWorkout(ctx, null);
+    await addWorkoutExercise(ctx, w.id, 'Bench Press');
+    const { exercise, sets } = (await loadWorkout(ctx.db, w.id)).exercises[0];
+    await updateSet(ctx, sets[0].id, { weightG: 110000, reps: 2 });
+    expect((await previousSets(ctx, [exercise.id], w.id)).get(exercise.id)?.map((s) => [s.weightG, s.reps]))
+      .toEqual([[100000, 5], [100000, 4], [90000, 3]]);
+  });
+
+  it('WR-9 marking a set done saves the grey values it shows, but never over typed ones', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    const we = await addWorkoutExercise(ctx, w.id, 'Squat', 'barbell');
+    const shown = { weightG: 100000, reps: 5 };
+    await markSetDone(ctx, await addSet(ctx, we), shown);
+    const typed = await addSet(ctx, we, 120000);
+    await updateSet(ctx, typed, { reps: 0 });
+    await markSetDone(ctx, typed, shown);
+    await markSetDone(ctx, await addSet(ctx, we));
+    expect(await rowsOf(ctx, w.id)).toEqual([[1, 100000, 5, true], [2, 120000, 0, true], [3, 120000, null, true]]);
   });
 
   it('WR-12 detects template changes and applies each answer', async () => {

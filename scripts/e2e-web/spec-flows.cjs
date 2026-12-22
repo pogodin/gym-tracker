@@ -89,6 +89,26 @@ const flows = {
     await back(page);
     await id(page, 'journal-item-0').click(); await text(page, '61.2 kg').waitFor({ timeout: 3000 });
   },
+  async 'previous-sets'(page) {
+    await setup(page, 'Push Day', 'Bench Press', 'Dips');
+    await id(page, 'template-start-Push Day').click();
+    for (const [j, weight, reps] of [[0, '135', '5'], [1, null, '4'], [2, '115', '3']]) {
+      await id(page, 'add-set-0').click();
+      if (weight) { await id(page, `set-0-${j}-weight`).click(); await page.keyboard.type(weight); }
+      await id(page, `set-0-${j}-reps`).click(); await page.keyboard.type(reps);
+      await id(page, `set-0-${j}-done`).click();
+    }
+    await id(page, 'finish-workout').click(); await visible(page, 'journal-item-0');
+    await id(page, 'start-workout').click(); await id(page, 'template-start-Push Day').click();
+    for (const [j, weight, reps] of [[0, '135', '5'], [1, '135', '4'], [2, '115', '3']]) {
+      await visible(page, `set-0-${j}-weight`, weight); await visible(page, `set-0-${j}-reps`, reps);
+    }
+    await id(page, 'set-0-0-weight').click(); await page.keyboard.type('145');
+    await id(page, 'set-0-0-done').click();
+    await visible(page, 'set-0-0-weight', '145'); await visible(page, 'set-0-0-previous', '135 × 5');
+    await visible(page, 'set-0-2-previous', '115 × 3');
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  },
   async 'workout-from-template'(page) {
     await setup(page, 'Push Day', 'Bench Press', 'Overhead Press');
     await id(page, 'template-start-Push Day').click();

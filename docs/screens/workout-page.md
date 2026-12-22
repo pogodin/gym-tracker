@@ -34,7 +34,7 @@ The active workout: the user logs weight and reps for each set, marks sets done,
 | header | `elapsed-time` | `elapsed-time` | Time since start |
 | header | `assistant-button` | `assistant-open` | Opens the assistant sheet |
 | header | `finish-button` (core) | `finish-workout` | Finishes; may ask to update the template |
-| exercise | `previous-column` | `set-<e>-<s>-previous` | Last time's set for this exercise |
+| exercise | `previous-column` | `set-<e>-<s>-previous` | Last time's weight and reps for the same set number; stays as it was when today's values are changed |
 | exercise | `set-row` (core) | `set-<e>-<s>-done` | Weight, reps, done |
 | exercise | `plate-calculator` | `set-<e>-<s>-plates` | Plates per side for the weight |
 | exercise | `add-set-button` | `add-set-<e>` | Copies the last set |
@@ -46,6 +46,7 @@ The active workout: the user logs weight and reps for each set, marks sets done,
 ## Actions
 
 - **Finish.** If exercises were added or removed versus the template, a sheet asks "Update template?" with Update template / Save as new template / Only this time. Then back to Journal.
+- **Suggested sets.** An exercise done before opens with the sets of the last time, in any workout: same count, each with its own weight and reps, not marked done. This holds for exercises from the template and for ones added here. Tapping ✓ accepts a set; a field still showing a grey value is saved with it.
 - **Cancel.** Confirm dialog; the workout moves to the trash; back to Journal.
 - **Exercise name.** Opens that exercise's history (`/exercise/:id`). The `⋯` menu moves the exercise up or down or removes it. Tapping a set number lets you remove that set.
 - **Auto-finish.** After 20 minutes without activity the workout finishes by itself.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextWorkingSetNumber, planWorkout, templateDiff, weightForNewSet } from './workoutRules';
+import { nextWorkingSetNumber, planSets, planWorkout, previousForSet, templateDiff, weightForNewSet } from './workoutRules';
 import type { WorkoutSet } from './model';
 
 const set = (setNumber: number, weightG: number | null, reps: number | null = 8, isWarmup = false): WorkoutSet =>
@@ -20,6 +20,22 @@ describe('WR-1..3 planWorkout', () => {
   it('WR-1 follows the current template list (added exercise starts empty, removed one is dropped)', () => {
     const plan = planWorkout(['squat', 'dips'], [{ exerciseId: 'squat', sets: [set(1, 1)] }, { exerciseId: 'curl', sets: [set(1, 1)] }]);
     expect(plan.map((p) => [p.exerciseId, p.sets.length])).toEqual([['squat', 1], ['dips', 0]]);
+  });
+
+  it('WR-1 the last time an exercise was done, in any workout, wins over the last workout of the template', () => {
+    const plan = planWorkout(['squat', 'row'],
+      [{ exerciseId: 'squat', sets: [set(1, 100, 8)] }, { exerciseId: 'row', sets: [set(1, 50, 8)] }],
+      new Map([['squat', [set(1, 120, 5), set(2, 120, 4), set(3, 110, 3)]]]));
+    expect(plan.map((p) => p.sets.map((s) => [s.weightG, s.reps]))).toEqual([[[120, 5], [120, 4], [110, 3]], [[50, 8]]]);
+  });
+
+  it('WR-1/WR-9 suggested sets are numbered 1..n and stay next to their own previous set', () => {
+    const previous = [set(1, 120, 5), set(3, 110, 3)]; // set 2 was removed last time
+    const planned = planSets(previous);
+    expect(planned.map((s) => s.setNumber)).toEqual([1, 2]);
+    expect(previousForSet({ setNumber: 2, isWarmup: false }, previous)?.reps).toBe(3);
+    expect(previousForSet({ setNumber: 1, isWarmup: true }, previous)).toBeUndefined();
+    expect(previousForSet({ setNumber: 3, isWarmup: false }, previous)).toBeUndefined();
   });
 
   it('WR-2 template exercises with no sets when there is no previous workout', () => {

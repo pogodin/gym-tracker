@@ -1,0 +1,41 @@
+# WR-1, WR-9: an exercise done before opens with last time's sets; changing one keeps "Previous".
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Push Day" }
+# Three sets with 5, 4 and 3 reps; the last one is lighter.
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "5"
+- tapOn: { id: "set-0-0-done" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-1-reps" }
+- inputText: "4"
+- tapOn: { id: "set-0-1-done" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-2-weight" }
+- inputText: "115"
+- tapOn: { id: "set-0-2-reps" }
+- inputText: "3"
+- tapOn: { id: "set-0-2-done" }
+- tapOn: { id: "finish-workout" }
+- assertVisible: { id: "journal-item-0" }
+# Next workout: the same sets are ready to do.
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "template-start-Push Day" }
+- assertVisible: { id: "set-0-0-weight", text: "135" }
+- assertVisible: { id: "set-0-0-reps", text: "5" }
+- assertVisible: { id: "set-0-1-reps", text: "4" }
+- assertVisible: { id: "set-0-2-weight", text: "115" }
+- assertVisible: { id: "set-0-2-reps", text: "3" }
+# Another weight today: last time stays visible beside it.
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "145"
+- tapOn: { id: "set-0-0-done" }
+- assertVisible: { id: "set-0-0-weight", text: "145" }
+- assertVisible: { id: "set-0-0-previous", text: "135 × 5" }
+- assertVisible: { id: "set-0-2-previous", text: "115 × 3" }

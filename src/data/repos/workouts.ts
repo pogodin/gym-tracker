@@ -1,7 +1,7 @@
 // Logging a workout (WR-*): start/resume, exercises, sets, warm-ups, finish, cancel, auto-finish.
 import type { Db } from '../db';
 import type { ExerciseKind, FinishReason, Workout, WorkoutExercise, WorkoutSet, TrashReason } from '../../domain/model';
-import { nextWorkingSetNumber, planWorkout, templateDiff, weightForNewSet } from '../../domain/workoutRules';
+import { nextWorkingSetNumber, planSets, planWorkout, templateDiff, weightForNewSet } from '../../domain/workoutRules';
 import { autoFinishTime, shouldAutoFinish } from '../../domain/autoFinish';
 import { recordChange, type DataContext } from '../context';
 import { uuidv7 } from '../ids';
@@ -100,9 +100,11 @@ export async function startWorkout(ctx: DataContext, templateId: string | null):
 
     const template = templateId ? await getTemplate(ctx, templateId, tx) : null;
     const last = templateId ? await lastFinishedOfTemplate(tx, templateId) : null;
+    const exerciseIds = template ? template.exercises.map((e) => e.id) : null;
     const plan = planWorkout(
-      template ? template.exercises.map((e) => e.id) : null,
-      last ? last.exercises.map((e) => ({ exerciseId: e.exercise.id, sets: e.sets })) : null);
+      exerciseIds,
+      last ? last.exercises.map((e) => ({ exerciseId: e.exercise.id, sets: e.sets })) : null,
+      await previousSets({ ...ctx, db: tx }, exerciseIds ?? []));
 
     const workoutId = uuidv7(ctx.now());
     await tx.run(
@@ -119,12 +121,19 @@ export async function startWorkout(ctx: DataContext, templateId: string | null):
   return loadWorkout(ctx.db, id);
 }
 
+/** WR-10. In a live workout the exercise arrives with last time's sets to do again (WR-1). */
 export async function addWorkoutExercise(ctx: DataContext, workoutId: string, name: string, kind?: ExerciseKind): Promise<string> {
   return ctx.db.transaction(async (tx) => {
     const exercise = await getOrCreateExercise(ctx, tx, name, kind);
     const [{ n }] = await tx.all<{ n: number }>(
       'SELECT COUNT(*) AS n FROM workout_exercise WHERE workout_id = ? AND deleted_at IS NULL', [workoutId]);
     const id = await insertWorkoutExercise(ctx, tx, workoutId, exercise.id, n);
+    // Not when editing a past workout: suggestions there would look like something that was done.
+    const [{ finished_at }] = await tx.all<{ finished_at: number | null }>('SELECT finished_at FROM workout WHERE id = ?', [workoutId]);
+    if (finished_at === null) {
+      const previous = (await previousSets({ ...ctx, db: tx }, [exercise.id], workoutId)).get(exercise.id) ?? [];
+      for (const s of planSets(previous)) await insertSet(ctx, tx, id, { ...s, isWarmup: false, done: false });
+    }
     await touchWorkout(ctx, tx, workoutId);
     return id;
   });
@@ -206,6 +215,21 @@ export async function updateSet(ctx: DataContext, setId: string, patch: SetPatch
     if (!cols.length) return;
     await tx.run(`UPDATE workout_set SET ${cols.join(', ')}, updated_at = ?, device_id = ? WHERE id = ?`,
       [...params, ctx.hlc.now(), ctx.deviceId, setId]);
+    await recordChange(tx, 'workout_set', setId);
+    await touchWorkout(ctx, tx, await workoutIdOfExercise(tx, await workoutExerciseIdOfSet(tx, setId)));
+  });
+}
+
+/**
+ * WR-9, WR-10: mark a set done. Fields still empty are saved with the grey values the row shows
+ * (`shown`, from last time). Filled in SQL, so a value typed a moment ago is never overwritten.
+ */
+export async function markSetDone(ctx: DataContext, setId: string, shown: Partial<Pick<WorkoutSet, 'weightG' | 'reps' | 'durationS'>> = {}) {
+  await ctx.db.transaction(async (tx) => {
+    await tx.run(
+      `UPDATE workout_set SET done = 1, weight_g = COALESCE(weight_g, ?), reps = COALESCE(reps, ?), duration_s = COALESCE(duration_s, ?),
+         updated_at = ?, device_id = ? WHERE id = ?`,
+      [shown.weightG ?? null, shown.reps ?? null, shown.durationS ?? null, ctx.hlc.now(), ctx.deviceId, setId]);
     await recordChange(tx, 'workout_set', setId);
     await touchWorkout(ctx, tx, await workoutIdOfExercise(tx, await workoutExerciseIdOfSet(tx, setId)));
   });

@@ -4,11 +4,12 @@ import { useNavigate } from 'react-router-dom';
 import type { WorkoutExercise, WorkoutSet } from '../../domain/model';
 import { fromGrams, toGrams, type WeightUnit } from '../../domain/units';
 import { platesFor, type PlateConfig } from '../../domain/plates';
+import { previousForSet } from '../../domain/workoutRules';
 import { warmupSets } from '../../domain/warmup';
 import { formatCountdown, parseRest } from '../../domain/restTimer';
 import { useAction } from '../../features/data';
 import { useRestRemaining, useRestTimer } from '../../features/restTimer';
-import { addSet, removeSet, removeWorkoutExercise, moveWorkoutExercise, setWarmups, updateSet, type SetPatch } from '../../data/repos/workouts';
+import { addSet, markSetDone, removeSet, removeWorkoutExercise, moveWorkoutExercise, setWarmups, updateSet, type SetPatch } from '../../data/repos/workouts';
 import { updateExercise } from '../../data/repos/exercises';
 import { NumberField } from '../kit/NumberField';
 import { Icon } from '../kit/Icon';
@@ -56,9 +57,15 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
 
   const patch = (s: WorkoutSet, p: SetPatch) => run((ctx) => updateSet(ctx, s.id, p));
 
-  const toggleDone = async (s: WorkoutSet) => {
+  const toggleDone = async (s: WorkoutSet, prev?: WorkoutSet) => {
     const done = !s.done;
-    await patch(s, { done });
+    if (done) {
+      // What the row shows in grey is what gets saved.
+      const shown = timed ? { durationS: prev?.durationS } : { reps: prev?.reps, ...(hasWeight && { weightG: prev?.weightG }) };
+      await run((ctx) => markSetDone(ctx, s.id, shown));
+    } else {
+      await patch(s, { done });
+    }
     if (done && options.startRest) {
       rest.start({ workoutExerciseId: we.id, exerciseId: we.exercise.id, exerciseName: we.exercise.name, seconds: we.exercise.restSeconds });
     }
@@ -70,11 +77,7 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
     await run((ctx) => setWarmups(ctx, we.id, sets));
   };
 
-  let workingIdx = 0;
-  const rows = we.sets.map((s, j) => {
-    const prev = s.isWarmup ? undefined : previous[workingIdx++];
-    return { s, j, prev };
-  });
+  const rows = we.sets.map((s, j) => ({ s, j, prev: previousForSet(s, previous) }));
 
   const actions: Record<string, ReactNode> = {
     'add-set-button': options.showAddSet && (
@@ -138,7 +141,7 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
                 <NumberField testId={`${id}-reps`} label="Reps" value={s.reps} decimals={false} placeholder={prev?.reps ?? null}
                   onCommit={(v) => patch(s, { reps: v })} />
               )}
-              <button {...tid(`${id}-done`)} aria-label={s.done ? 'Mark not done' : 'Mark done'} aria-pressed={s.done} onClick={() => toggleDone(s)}
+              <button {...tid(`${id}-done`)} aria-label={s.done ? 'Mark not done' : 'Mark done'} aria-pressed={s.done} onClick={() => toggleDone(s, prev)}
                 className={`mx-auto flex h-9 w-9 items-center justify-center rounded-lg ${s.done ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-400 dark:bg-gray-800'}`}>
                 <Icon name="check" />
               </button>
