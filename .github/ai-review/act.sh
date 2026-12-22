@@ -21,8 +21,16 @@ wait_for_ci() {
   local deadline=$(( $(date +%s) + 1800 ))
   while :; do
     local runs pending failed
-    runs=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" \
-      --jq '[.check_runs[] | select(.app.slug != "github-actions" or (.name | test("^(review|approved)$") | not))]')
+    # Only the latest attempt counts: a workflow that ran again for the same commit (e.g. spec-sync
+    # after a PR description edit) supersedes its older, possibly failed, check runs. Actions runs
+    # are grouped by workflow via their check suite; other apps by (app, check name).
+    local suites
+    suites=$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&per_page=100" \
+      --jq '[.workflow_runs | group_by(.workflow_id)[] | max_by(.created_at) | .check_suite_id]')
+    runs=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs?per_page=100" --jq '.check_runs' | jq --argjson suites "$suites" '
+      [ .[] | select(.app.slug != "github-actions" or (.name | test("^(review|approved)$") | not)) ]
+      | [ .[] | select(.app.slug == "github-actions" and (.check_suite.id | IN($suites[]))) ]
+        + ([ .[] | select(.app.slug != "github-actions") ] | group_by([.app.slug, .name]) | map(max_by(.started_at)))')
     pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
     failed=$(jq -r '[.[] | select(.status == "completed" and (.conclusion | IN("success","skipped","neutral") | not)) | .name] | join(", ")' <<<"$runs")
     if [ -n "$failed" ]; then echo "Checks failed: $failed"; return 1; fi
