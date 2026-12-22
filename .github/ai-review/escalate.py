@@ -178,7 +178,11 @@ def compare_workflow(path, old_text, new_text):
 
     old_jobs = jobs(old)
     if dump(triggers(old)) != dump(triggers(new)):
-        gains.append(f'{path}: triggers changed')
+        moved = schedule_moved(old, new, old_text, new_text)
+        if moved:
+            notes.append(f'{path}: {moved}')
+        else:
+            gains.append(f'{path}: triggers changed')
 
     old_secrets = {m.group(0) for m in SECRET.finditer(old_text)}
     for s in sorted({m.group(0) for m in SECRET.finditer(new_text)} - old_secrets):
@@ -229,6 +233,82 @@ def compare_workflow(path, old_text, new_text):
         if check and any(st.get('continue-on-error') for st in ns) and not any(st.get('continue-on-error') for st in os_):
             weak.append(f'{path}: a step of job {jid} may now fail without failing the check')
     return gains, weak, notes
+
+
+CRON_REF = re.compile(r"""github\.event\.schedule\s*[!=]=\s*['"]([^'"]+)['"]|['"]([^'"]+)['"]\s*[!=]=\s*github\.event\.schedule""")
+
+
+def cron_field(text, lo, hi):
+    """The values one cron field allows, or None when this script does not understand it."""
+    out = set()
+    for part in text.split(','):
+        m = re.fullmatch(r'(\*|\d+(?:-\d+)?)(?:/(\d+))?', part)
+        if not m:
+            return None
+        rng, step = m.group(1), int(m.group(2) or 1)
+        if rng == '*':
+            a, b = lo, hi
+        elif '-' in rng:
+            a, b = map(int, rng.split('-'))
+        else:
+            a = b = int(rng)
+            if m.group(2):
+                b = hi
+        if step < 1 or a < lo or b > hi or a > b:
+            return None
+        out.update(range(a, b + 1, step))
+    return out
+
+
+def runs_per_year(cron):
+    """How many times a cron line fires in a non-leap year, or None if it cannot be read."""
+    import datetime
+    f = str(cron).split()
+    if len(f) != 5:
+        return None
+    mins, hours, dom, mon, dow = (cron_field(f[0], 0, 59), cron_field(f[1], 0, 23), cron_field(f[2], 1, 31),
+                                  cron_field(f[3], 1, 12), cron_field(f[4], 0, 7))
+    if None in (mins, hours, dom, mon, dow):
+        return None
+    dow = {d % 7 for d in dow}
+    day, n = datetime.date(2027, 1, 1), 0
+    while day.year == 2027:
+        wd = (day.weekday() + 1) % 7   # cron: 0 is Sunday
+        restricted_dom, restricted_dow = f[2] != '*', f[4] != '*'
+        if restricted_dom and restricted_dow:
+            hit = day.day in dom or wd in dow
+        else:
+            hit = day.day in dom and wd in dow
+        if hit and day.month in mon:
+            n += len(mins) * len(hours)
+        day += datetime.timedelta(days=1)
+    return n
+
+
+def schedule_moved(old, new, old_text, new_text):
+    """A note when the only trigger change is new times for an existing schedule that runs no more often and
+    whose `github.event.schedule` conditions still match; otherwise None (and the change goes to Sergey)."""
+    to, tn = triggers(old), triggers(new)
+    if not isinstance(to, dict) or not isinstance(tn, dict) or set(to) != set(tn) or 'schedule' not in to:
+        return None
+    if any(dump(to[k]) != dump(tn[k]) for k in to if k != 'schedule'):
+        return None
+    def crons(t):
+        sched = t.get('schedule')
+        if not isinstance(sched, list) or not sched or not all(isinstance(x, dict) and set(x) == {'cron'} for x in sched):
+            return None
+        return [str(x['cron']) for x in sched]
+    oc, nc = crons(to), crons(tn)
+    if oc is None or nc is None:
+        return None
+    before, after = [runs_per_year(c) for c in oc], [runs_per_year(c) for c in nc]
+    if None in before or None in after or sum(after) > sum(before):
+        return None
+    refs = lambda text: {a or b for a, b in CRON_REF.findall(text)}
+    old_refs, new_refs = refs(old_text) & set(oc), refs(new_text)
+    if 'github.event.schedule' in new_text and (not new_refs <= set(nc) or len(new_refs) < len(old_refs)):
+        return None
+    return f'schedule moved ({", ".join(oc)} -> {", ".join(nc)}), no more runs than before'
 
 
 def run_by_powered_job(repo, rev, path):
