@@ -35,9 +35,9 @@ export async function ensureSignedIn(): Promise<Account | null> {
   return toAccount((await FirebaseAuthentication.signInAnonymously()).user);
 }
 
-export async function idToken(): Promise<string | null> {
+export async function idToken(fresh = false): Promise<string | null> {
   try {
-    return (await FirebaseAuthentication.getIdToken()).token ?? null;
+    return (await FirebaseAuthentication.getIdToken({ forceRefresh: fresh })).token ?? null;
   } catch {
     return null;
   }

@@ -86,8 +86,9 @@ Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
 <!-- spec: covers=src/data/migrate.ts -->
 ## Migrations
 
-- Files `src/data/migrations/NNN_name.sql` (+ optional `NNN_name.ts` for data transforms). Runner reads `PRAGMA user_version`, copies the DB file to `backup-vN.db`, runs each pending step in its own transaction, sets `user_version`. Failure = rollback + keep backup + crash report.
+- Files `src/data/migrations/NNN_name.sql` (+ optional `NNN_name.ts` for data transforms). Runner reads `PRAGMA user_version`, runs each pending step in its own transaction, sets `user_version`. Failure = rollback, so the data stays as it was. There is no copy of the database file and no crash report yet (both planned before the beta); 002 keeps the old app's tables as `legacy_v1_*`.
 - **002_v2** converts today's schema: integer ids → UUIDs, `weight` (lb, as entered today) → `weight_g`, template exercises → `template_version` v1, sessions → `workout` with `template_name` copied, exercise names → `exercise` rows (kind guessed `barbell`, editable).
+- **003_enqueue_all** puts every existing row in the sync outbox, because 002 did not record the rows it converted and they were never uploaded. Rows the server already has are ignored there.
 - CI: fixture DBs for v1 and every later version are migrated to head and checked against expected rows.
 - D1 has its own migrations in `worker/migrations/` (Wrangler).
 
@@ -101,5 +102,7 @@ POST /sync  { deviceId, cursor, changes: [{entity, id, updatedAt, deletedAt, row
 
 - D1 table `row(user_id, entity, id, updated_at, deleted_at, payload_json, server_seq)`; primary key `(user_id, entity, id)`. Upsert only if incoming `updated_at` > stored (last writer wins by HLC).
 - Version tables (`template_version`, `workout_version`, `layout_version`) are insert-only, so they never conflict; two devices editing offline both keep their versions.
-- Pull applies remote rows inside one local transaction per batch. Batches of 500.
+- The Worker handles a request in **one D1 batch**: it counts as one query (the free plan allows 50 per request) and is one transaction, so sequence numbers, rows and the returned cursor always agree, even when two devices sync at the same moment. Numbers may have gaps.
+- Pull applies remote rows inside one local transaction per batch. Batches of 500 rows or about 2 MB, repeated in the same run until the outbox is empty. The Worker refuses a body over 8 MB or a single row over 900,000 characters (413).
+- Only a signed-in (linked) account may sync; an anonymous login gets 403. The app then asks once for a fresh token, because the cached one may date from before the sign-in.
 - Sync runs on app start, on resume, after finishing a workout, and every 5 min while open and online.

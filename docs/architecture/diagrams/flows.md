@@ -16,13 +16,10 @@ sequenceDiagram
   participant D as D1
   A->>DB: write row + add to sync_outbox (one transaction)
   Note over S: later, in the background
-  S->>DB: read outbox (up to 500, one entry per row)
+  S->>DB: read outbox (up to 500 rows, one entry per row;<br/>repeats until it is empty)
   S->>W: deviceId, cursor, changes + ID token
-  W->>W: verify token → user id
-  loop each change
-    W->>D: store if newer by clock (last writer wins)<br/>version snapshots are never overwritten
-  end
-  W->>D: rows of this user with seq > cursor from other devices
+  W->>W: verify token → user id<br/>(anonymous login → 403)
+  W->>D: one batch = one transaction:<br/>store changes that are newer by clock (last writer wins),<br/>version snapshots are never overwritten,<br/>then read rows with seq > cursor from other devices
   W-->>S: changes, new cursor, more?
   opt more pages
     S->>W: cursor only
@@ -68,7 +65,7 @@ sequenceDiagram
     else would remove a core action
       W-->>A: cannot + explanation (no issue filed)
     else no block can do it
-      W->>G: issue "AI request: ..." (anonymous id, deduplicated, max 5 per user per day)
+      W->>G: issue "AI request: ..." (anonymous id, deduplicated, max 5 per user and 20 in total per day)
       W-->>A: cannot + what was possible + request id + sent yes/no
       A-->>U: honest answer: sent to the developer,<br/>or "could not pass it on, ask again later" if filing failed
     end

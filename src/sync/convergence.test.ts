@@ -126,7 +126,7 @@ describe('sync convergence (AC-2), random offline edits on two devices', () => {
       idle = [await syncOnce(a, send), await syncOnce(b, send)];
       if (idle.every((x) => x.pushed + x.pulled === 0)) break;
     }
-    expect(idle, `not settled after: ${log.join(', ')}`).toEqual([{ pushed: 0, pulled: 0 }, { pushed: 0, pulled: 0 }]);
+    expect(idle, `not settled after: ${log.join(', ')}`).toEqual([{ pushed: 0, pulled: 0, more: false }, { pushed: 0, pulled: 0, more: false }]);
 
     const [da, db] = [await dump(a), await dump(b)];
     for (const table of SYNCED) {
@@ -136,7 +136,7 @@ describe('sync convergence (AC-2), random offline edits on two devices', () => {
     // A phone that signs in later (new install) must end with the same data as well.
     const c = await testContext();
     await syncOnce(c, send);
-    expect(await syncOnce(c, send), `new device not settled after: ${log.join(', ')}`).toEqual({ pushed: 0, pulled: 0 });
+    expect(await syncOnce(c, send), `new device not settled after: ${log.join(', ')}`).toEqual({ pushed: 0, pulled: 0, more: false });
     const dc = await dump(c);
     for (const table of SYNCED) {
       expect(dc[table], `${table} differs on a new device after: ${log.join(', ')}`).toEqual(da[table]);
