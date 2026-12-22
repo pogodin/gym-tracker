@@ -17,7 +17,6 @@ updates:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
-    labels: [dependencies, 'gate:spec']   # it touches ci.yml, which spec-guard protects; .github/ goes to Sergey anyway
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     open-pull-requests-limit: 3
