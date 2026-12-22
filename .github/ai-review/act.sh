@@ -225,7 +225,7 @@ if [ -z "${RESULT:-}" ]; then
     status error "Reviewer unavailable: $(cut -c1-90 <<<"$why")"
   else
     label_add "status:changes-requested"   # a new push took the card off, so the author agent must see this
-    status error "AI reviewer returned no verdict${why:+: $(cut -c1-80 <<<"$why")}"
+    status error "AI reviewer returned no verdict"   # exact text: factory/drills/live.py reads it; the reason is in the log
   fi
   exit 1
 fi
