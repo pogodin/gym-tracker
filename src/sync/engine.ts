@@ -1,6 +1,7 @@
 // Sync engine (architecture §5): push the outbox, pull other devices' rows, apply them in one transaction.
 import { recordChange, type DataContext, type SyncedEntity } from '../data/context';
 import type { SqlValue } from '../data/db';
+import { renumberVersions, VERSION_SCOPE } from '../data/versions';
 
 export interface Change { entity: SyncedEntity; id: string; updatedAt: string; deleted: boolean; row: Record<string, unknown> | null }
 export interface SyncResponse { accepted: string[]; cursor: number; changes: Change[]; more: boolean }
@@ -11,8 +12,6 @@ const ORDER: SyncedEntity[] = ['exercise', 'template', 'template_version', 'work
   'workout_version', 'setting', 'layout_version'];
 const KEY: Partial<Record<SyncedEntity, string>> = { setting: 'key' };
 const HAS_UPDATED_AT = new Set<SyncedEntity>(['exercise', 'template', 'workout', 'workout_exercise', 'workout_set', 'setting']);
-/** Append-only tables numbered per scope (column, or null for one global scope); see renumberVersions. */
-const VERSION_SCOPE: Partial<Record<SyncedEntity, string | null>> = { template_version: 'template_id', workout_version: 'workout_id', layout_version: null };
 const BATCH = 500;
 /** A push also stops at about this size, so a long history never makes one oversized request. */
 const BATCH_CHARS = 2_000_000;
@@ -116,21 +115,6 @@ async function repointMergedExercises(ctx: DataContext, tx: DataContext['db']) {
       await tx.run('UPDATE template_version SET exercises_json = ? WHERE id = ?', [v.exercises_json.split(loser).join(winner), v.id]);
     }
   }
-}
-
-/**
- * Numbers the versions of one scope 1..n by creation time (id breaks ties). Two devices that
- * hold the same versions therefore show the same numbers, and the newest is always the highest.
- */
-async function renumberVersions(tx: DataContext['db'], entity: SyncedEntity, scope: string | null) {
-  const column = VERSION_SCOPE[entity];
-  const rows = await tx.all<{ id: string; version_no: number }>(
-    `SELECT id, version_no FROM ${entity}${column ? ` WHERE ${column} = ?` : ''} ORDER BY created_at, id`, column ? [scope] : []);
-  if (rows.every((r, i) => r.version_no === i + 1)) return;
-  // Two passes, so the UNIQUE (scope, version_no) constraint never sees a duplicate.
-  const floor = Math.min(0, ...rows.map((r) => r.version_no)) - 1;
-  for (const [i, r] of rows.entries()) await tx.run(`UPDATE ${entity} SET version_no = ? WHERE id = ?`, [floor - i, r.id]);
-  for (const [i, r] of rows.entries()) await tx.run(`UPDATE ${entity} SET version_no = ? WHERE id = ?`, [i + 1, r.id]);
 }
 
 async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change) {

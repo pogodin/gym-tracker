@@ -6,6 +6,7 @@ import { createTemplate } from './templates';
 import { getOrCreateExercise } from './exercises';
 import { toGrams } from '../../domain/units';
 import { uuidv7 } from '../ids';
+import { renumberVersions, VERSION_SCOPE } from '../versions';
 
 const TABLES: SyncedEntity[] = ['exercise', 'template', 'template_version', 'workout', 'workout_exercise', 'workout_set', 'workout_version', 'setting', 'layout_version'];
 export const EXPORT_FORMAT = 'gym-tracker-export';
@@ -18,17 +19,50 @@ export async function exportAll(ctx: DataContext): Promise<ExportFile> {
   return { format: EXPORT_FORMAT, version: 2, exportedAt: ctx.now(), tables };
 }
 
-/** Insert order respects foreign keys. Existing rows with the same id are replaced. */
-async function importV2(tx: Db, file: ExportFile) {
+/**
+ * Merges the file into what is on the phone. A row with the same id takes the file's content and counts as
+ * edited now, so other devices get it too; everything else stays. Never INSERT OR REPLACE: that deletes the
+ * old row first, and the delete cascades to exercises and sets that are not in the file.
+ */
+async function importV2(ctx: DataContext, tx: Db, file: ExportFile) {
+  await tx.exec('PRAGMA defer_foreign_keys = ON');
+  const sameName = new Map<string, string>(); // exercise id in the file → id of the same-named one here
+  const scopes = new Map<string, { table: SyncedEntity; scope: string | null }>();
   for (const t of TABLES) {
-    for (const row of file.tables[t] ?? []) {
+    const known = new Set((await tx.all<{ name: string }>(`PRAGMA table_info(${t})`)).map((c) => c.name));
+    const key = t === 'setting' ? 'key' : 'id';
+    for (const source of file.tables[t] ?? []) {
+      const row = { ...source };
+      if (typeof row[key] !== 'string' || Object.keys(row).some((c) => !known.has(c))) throw new Error('invalid file');
+      const id = row[key];
+      if (t === 'exercise' && row.deleted_at == null) {
+        const [twin] = await tx.all<{ id: string }>('SELECT id FROM exercise WHERE name = ? AND id != ? AND deleted_at IS NULL', [String(row.name), id]);
+        if (twin) { sameName.set(id, twin.id); continue; }
+      }
+      if (t === 'workout_exercise') row.exercise_id = sameName.get(String(row.exercise_id)) ?? row.exercise_id;
+      if (t === 'template_version') for (const [from, to] of sameName) row.exercises_json = String(row.exercises_json).split(from).join(to);
+      if (t in VERSION_SCOPE) {
+        const [stored] = await tx.all(`SELECT id FROM ${t} WHERE id = ?`, [id]);
+        if (stored) continue; // versions never change once stored
+        const column = VERSION_SCOPE[t] ?? null;
+        const scope = column ? String(row[column]) : null;
+        scopes.set(`${t}:${scope}`, { table: t, scope });
+        // A free negative number for now; renumberVersions gives it its place by date.
+        const [{ low }] = await tx.all<{ low: number | null }>(`SELECT MIN(version_no) AS low FROM ${t}`);
+        row.version_no = Math.min(low ?? 0, 0) - 1;
+      } else {
+        row.updated_at = ctx.hlc.now();
+        row.device_id = ctx.deviceId;
+      }
       const cols = Object.keys(row);
-      if (!cols.length || cols.some((c) => !/^[a-z_]+$/.test(c))) throw new Error('invalid file');
-      await tx.run(`INSERT OR REPLACE INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+      const updates = cols.filter((c) => c !== key).map((c) => `${c} = excluded.${c}`);
+      await tx.run(
+        `INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ON CONFLICT(${key}) DO UPDATE SET ${updates.join(', ')}`,
         cols.map((c) => row[c] as string | number | null));
-      await recordChange(tx, t, String(row.id ?? row.key));
+      await recordChange(tx, t, id);
     }
   }
+  for (const { table, scope } of scopes.values()) await renumberVersions(tx, table, scope);
 }
 
 interface LegacyExport {
@@ -71,7 +105,7 @@ async function importLegacy(ctx: DataContext, tx: Db, file: LegacyExport) {
 export async function importAll(ctx: DataContext, json: string): Promise<void> {
   const file = JSON.parse(json) as ExportFile | LegacyExport;
   await ctx.db.transaction(async (tx) => {
-    if ('format' in file && file.format === EXPORT_FORMAT && file.version === 2) await importV2(tx, file);
+    if ('format' in file && file.format === EXPORT_FORMAT && file.version === 2) await importV2(ctx, tx, file);
     else if (file.version === 1 && 'templates' in file) await importLegacy(ctx, tx, file);
     else throw new Error('This file is not a Gym Tracker export.');
   });
