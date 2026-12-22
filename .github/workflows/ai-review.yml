@@ -36,7 +36,7 @@ permissions:
   id-token: write        # required by claude-code-action
 
 env:
-  OWNER_LOGIN: pogodin                    # only PRs from this account's branches are handled
+  OWNER_LOGIN: pogodin                    # PRs from this account's branches (and Dependabot's) are handled
   REVIEW_MODEL: claude-sonnet-5-5         # different model from the authors: two opinions, not one
   MAX_REVIEW_ROUNDS: '3'                  # after this many "changes" rounds, Sergey settles it
   # Paths that always need Sergey, whatever the AI says (regex on changed file paths).
@@ -51,7 +51,7 @@ jobs:
       github.event.action != 'labeled' &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login == 'pogodin'
+      (github.event.pull_request.user.login == 'pogodin' || github.event.pull_request.user.login == 'dependabot[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -96,7 +96,7 @@ jobs:
 
       - name: AI review
         id: ai
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           # Use the workflow token for GitHub; without it the action tries an OIDC exchange for the
           # Claude GitHub App, which fails with "Invalid OIDC token" here.
