@@ -55,7 +55,8 @@ async function usedApp(page, url) {
     if (i < 2) await logSet(page, 0, 1, weight, 6);
     await logSet(page, 1, 0, weight - 50, 10);
     await id(page, 'finish-workout').click();
-    await id(page, 'journal-item-0').waitFor();
+    // The journal first shows its old list for a moment, where item 0 is the previous workout: wait for the full one.
+    await id(page, `journal-item-${i}`).waitFor();
   }
   await page.clock.setFixedTime(NOW);
 }
