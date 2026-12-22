@@ -37,7 +37,7 @@ merge() {
   title=$(gh api "repos/$REPO/pulls/$PR" --jq '.title')
   # sha= makes GitHub refuse the merge if anything was pushed after the review.
   GH_TOKEN="$MERGE_TOKEN" gh api -X PUT "repos/$REPO/pulls/$PR/merge" \
-    -f merge_method=squash -f sha="$HEAD_SHA" -f commit_title="$title (#$PR)" >/dev/null
+    -f merge_method=squash -f sha="$HEAD_SHA" -f commit_title="$title (#$PR)" >/dev/null || return 1
   echo "Merged #$PR at $HEAD_SHA."
   # Merges made with GITHUB_TOKEN don't fire push workflows: dispatch the ones that matter.
   if [ "$MERGE_TOKEN" = "${GH_TOKEN}" ] && [ -n "${POST_MERGE_DISPATCH:-}" ]; then
@@ -49,6 +49,7 @@ merge() {
       fi
     done
   fi
+  return 0
 }
 
 if [ "$mode" = approved ]; then
@@ -59,7 +60,13 @@ if [ "$mode" = approved ]; then
     echo "::notice::Approval recorded while the AI review of $HEAD_SHA is still running; the review will apply it when it finishes."
     exit 0
   fi
-  if [ "$desc" != "$NEEDS_SERGEY" ]; then
+  # A retry of an approval that already passed once for this commit (the merge or the checks
+  # failed afterwards) is allowed, but only with a valid dashboard signature (checked below).
+  retry=false
+  case "$desc" in
+    "Approved by Sergey"|"Approved by Sergey, waiting for checks"|"Approved, merge failed"|"Approved, but checks failed") retry=true ;;
+  esac
+  if [ "$desc" != "$NEEDS_SERGEY" ] && { [ "$retry" != true ] || [ -z "${DECISION_SIGNING_KEY:-}" ]; }; then
     echo "::error::decision:approved was added, but the latest AI review of $HEAD_SHA is '$desc', not an escalation. Not merging."
     label_rm "decision:approved"; exit 1
   fi
@@ -77,10 +84,18 @@ if [ "$mode" = approved ]; then
   fi
   status pending "Approved by Sergey, waiting for checks"
   if wait_for_ci; then
-    status success "Approved by Sergey"
-    label_rm "needs-decision"; merge
+    if merge; then
+      status success "Approved by Sergey"
+      label_rm "needs-decision"
+    else
+      status failure "Approved, merge failed"
+      label_rm "decision:approved"
+      printf 'Decision approved and checks passed, but the merge failed (see the workflow log). Press Approve again on the dashboard to retry the merge.%s' "$footer" | comment
+      exit 1
+    fi
   else
     status failure "Approved, but checks failed"
+    label_rm "decision:approved"
     printf 'Decision approved, but checks failed, so the PR was not merged. The author agent will fix it.%s' "$footer" | comment
     exit 1
   fi
