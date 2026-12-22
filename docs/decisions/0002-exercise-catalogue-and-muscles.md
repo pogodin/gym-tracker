@@ -88,7 +88,7 @@ Nothing is rewritten. Muscles are looked up by name when needed, so old workouts
 ## Trade-offs
 
 - A new catalogue exercise needs an app release. Acceptable: the server covers the gap meanwhile.
-- With 213 exercises, 5 suggestions show only part of the matches for a short text such as "press". They are ordered by popularity, and one more word narrows them down.
+- With 213 exercises, 5 suggestions show only part of the matches for a short text such as "press". Equally good matches are ordered by popularity, and one more word narrows them down.
 - Exercise names that are not in the catalogue go to our server, and new ones to Anthropic. They carry no workout data and are stored without a user id, but a person can type anything into a name, and deleting an account cannot remove a name nobody is linked to. The privacy note must say this.
 - The model can be wrong. The mark is advice, shows its reason, and the user will be able to correct the muscles.
 - Matching by name has limits: a user's "Press" stays unknown, and a typo is treated as a new exercise.
