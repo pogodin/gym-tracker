@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Firebase client config: this key ships inside every APK and identifies the project, it grants no access"
+paths = ['''^android/app/google-services\.json$''']
