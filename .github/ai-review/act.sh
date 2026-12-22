@@ -220,7 +220,7 @@ if [ -z "${RESULT:-}" ]; then
       | tr '\n' ' ' | cut -c1-200 || true)
   fi
   echo "::error::No structured output from the reviewer. Claude Code said: ${why:-nothing (secret missing or run failed)}"
-  if grep -qiE 'limit|rate|quota|overloaded|credit|auth|token|401|403|429|529' <<<"$why"; then
+  if grep -qiE 'usage limit|rate.?limit|quota|overloaded|credit balance|authenticat|unauthori[sz]ed|invalid (api key|.*token)|oauth|\b(401|403|429|529)\b' <<<"$why"; then
     # The service, not the PR: don't send the author agent to fix its code. Re-run the review job later.
     status error "Reviewer unavailable: $(cut -c1-90 <<<"$why")"
   else

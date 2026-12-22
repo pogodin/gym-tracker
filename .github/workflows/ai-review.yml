@@ -124,7 +124,6 @@ jobs:
           github_token: ${{ github.token }}
           allowed_bots: 'dependabot[bot]'   # otherwise the action refuses Dependabot PRs
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
             You are the independent reviewer of pull request #${{ github.event.pull_request.number }}
             in ${{ github.repository }}. Another AI agent wrote it; you did not.
@@ -163,7 +162,6 @@ jobs:
           github_token: ${{ github.token }}
           allowed_bots: 'dependabot[bot]'
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
             Read ./ui-pictures/<name>-pair.png for each of these screens: ${{ steps.words.outputs.missing }}
             Left is before, right is after, the frames mark what differs. For each screen return one entry in
