@@ -11,7 +11,9 @@ Every pull request that can change a screen is photographed before and after. Th
 
 The check fails when a listed screen can't be opened, or when interface files changed and no screen looks different. If nothing visible changed, say so in the description, `No visible change: <reason>`, and re-run the failed job, then the `review` job.
 
-Not covered: sign-in and the account section, which only the Android build shows; anything below the first screen height. A change there can't go forward until `screens.mjs` can show it.
+The account section exists only in the phone app. For its screens (`account…`) the Firebase plugin is replaced by a made-up account inside `src/platform/auth.ts`, as the dev server hands it to the browser; the rest is the app's own code.
+
+Not covered: Google's own sign-in window; anything below the first screen height. A change there can't go forward until `screens.mjs` can show it.
 
 Run it locally:
 

@@ -30,6 +30,7 @@ async function syncOnStart() {
   const id = await import('./identity');
   id.initIdentity({} as never, () => {});
   await vi.waitFor(() => expect(outcome).toHaveBeenCalledTimes(1));
+  return id;
 }
 
 describe('sync with an outdated token (AC-1)', () => {
@@ -56,5 +57,14 @@ describe('sync with an outdated token (AC-1)', () => {
     await syncOnStart();
     expect(server).toHaveBeenCalledTimes(2);
     expect(outcome.mock.calls[0][0]).toBeInstanceOf(Error);
+  });
+  it('requestSync tells its caller whether the sync worked', async () => {
+    server.mockImplementation(async () => Response.json({ cursor: 1, changes: [], more: false }));
+    const id = await syncOnStart();
+    await vi.waitFor(async () => expect(await id.requestSync()).toBe(true));
+    server.mockRejectedValue(new TypeError('Failed to fetch')); // offline
+    expect(await id.requestSync()).toBe(false);
+    server.mockImplementation(async () => new Response(null, { status: 500 }));
+    expect(await id.requestSync()).toBe(false);
   });
 });

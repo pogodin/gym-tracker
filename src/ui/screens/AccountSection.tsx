@@ -45,6 +45,21 @@ export function AccountSection({ onMessage }: { onMessage: (m: string) => void }
     }
   };
 
+  const syncNow = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      if (await requestSync()) {
+        setSheet(null);
+        onMessage('Synced.');
+      } else {
+        setError('Could not sync. Your changes are safe on this phone, and the app will try again by itself.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // Sign-out saves to the account first, then clears the phone. Offline with unsaved changes: ask before losing them.
   const signOutNow = async (force: boolean) => {
     setBusy(true);
@@ -140,8 +155,8 @@ export function AccountSection({ onMessage }: { onMessage: (m: string) => void }
           Signed in{account?.email ? ` as ${account.email}` : ''}{account?.provider === 'google' ? ' with Google' : ''}. Your data syncs automatically. Signing out removes it from this phone; it stays in your account.
         </p>
         <div className="flex flex-col gap-2">
-          <button disabled={busy} className="rounded-xl bg-gray-100 py-3 font-semibold dark:bg-gray-800"
-            onClick={() => attempt(requestSync, 'Synced.')}>Sync now</button>
+          <button {...tid('account-sync')} disabled={busy} className="rounded-xl bg-gray-100 py-3 font-semibold dark:bg-gray-800"
+            onClick={() => void syncNow()}>Sync now</button>
           <button {...tid('account-signout')} disabled={busy} className="rounded-xl bg-gray-100 py-3 font-semibold dark:bg-gray-800"
             onClick={() => void signOutNow(false)}>Sign out</button>
           <button {...tid('account-delete')} disabled={busy} className="rounded-xl py-3 font-semibold text-red-600"

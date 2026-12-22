@@ -124,6 +124,41 @@ async function restMarksFromServer(page, url) {
   await restMarks(page, url, 'Zercher Lunge', 'leg press', 'Leg Press · Machine');
 }
 
+/**
+ * The account section exists only in the phone app, where Firebase signs people in. Here the Firebase plugin is
+ * replaced by a signed-in account, inside the one module that talks to it; everything else is the app's own code.
+ * `sync` plays the server: 'ok' answers, 'offline' does not.
+ */
+async function account(page, url, { signedIn = true, sync = 'ok' } = {}) {
+  await page.route('**/src/platform/auth.ts*', async (route) => {
+    const response = await route.fetch();
+    const user = signedIn
+      ? { uid: 'u1', isAnonymous: false, email: 'demo@example.com', providerData: [{ providerId: 'google.com' }] }
+      : { uid: 'u1', isAnonymous: true, email: null, providerData: [] };
+    const plugin = `{ getCurrentUser: async () => ({ user: ${JSON.stringify(user)} }), getIdToken: async () => ({ token: 't' }), addListener: async () => ({ remove() {} }) }`;
+    let code = await response.text();
+    for (const [what, by] of [
+      [/^import \{ FirebaseAuthentication \} from .*$/m, `const FirebaseAuthentication = ${plugin};`],
+      [/firebaseEnabled = \(\) => .*$/m, 'firebaseEnabled = () => true;'],
+    ]) {
+      if (!what.test(code)) throw new Error(`src/platform/auth.ts changed: ${what} not found, update account() in screens.mjs`);
+      code = code.replace(what, by);
+    }
+    await route.fulfill({ response, body: code });
+  });
+  await page.route('http://localhost:9/sync', (route) => (sync === 'offline' ? route.abort('internetdisconnected') : route.fulfill({
+    headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+    json: { cursor: 0, changes: [], more: false },
+  })));
+  await profile(page, url);
+  await id(page, signedIn ? 'account' : 'account-signin').click();
+}
+
+async function syncNow(page, url, sync) {
+  await account(page, url, { sync });
+  await text(page, 'Sync now').click();
+}
+
 const dark = { context: { colorScheme: 'dark' } };
 
 export default {
@@ -155,6 +190,10 @@ export default {
     { name: 'analytics', title: 'Analytics', open: async (p, u) => { await usedApp(p, u); await id(p, 'nav-analytics').click(); await id(p, 'chart-card-0').waitFor(); } },
     { name: 'exercise-history', title: 'Exercise history', open: async (p, u) => { await usedApp(p, u); await id(p, 'nav-analytics').click(); await id(p, 'chart-card-0').getByRole('link').click(); await id(p, 'chart-card-0').waitFor({ state: 'detached' }); } },
     { name: 'profile', title: 'Profile', open: profile },
+    { name: 'account-signin', title: 'Sign in', open: (p, u) => account(p, u, { signedIn: false }) },
+    { name: 'account', title: 'Account', open: (p, u) => account(p, u) },
+    { name: 'account-synced', title: 'Account, after Sync now', open: (p, u) => syncNow(p, u, 'ok') },
+    { name: 'account-sync-offline', title: 'Account, Sync now without internet', open: (p, u) => syncNow(p, u, 'offline') },
     { name: 'assistant', title: 'Assistant', open: async (p, u) => { await openApp(p, u); await id(p, 'assistant-open').click(); await id(p, 'assistant-input').waitFor(); } },
     { name: 'journal-dark', title: 'Journal, dark theme', open: usedApp, ...dark },
     { name: 'workout-dark', title: 'Workout, dark theme', open: workout, ...dark },
