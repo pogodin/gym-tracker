@@ -356,7 +356,7 @@ describe('progress (PR) and settings (AC)', () => {
     const w2 = await startWorkout(ctx, id);
     const we = w2.exercises[0].id;
     await setWarmups(ctx, we, [{ weightG: 200000, reps: 1 }]);
-    await updateSet(ctx, w2.exercises[0].sets[0].id, { weightG: 63503 });
+    await updateSet(ctx, w2.exercises[0].sets[0].id, { weightG: 63503, done: true });
     await finishWorkout(ctx, w2.id);
     ctx.advance(24 * 60 * MIN);
     const w3 = await logOneWorkout(ctx, id, 90000);
@@ -364,6 +364,36 @@ describe('progress (PR) and settings (AC)', () => {
     const exerciseId = w2.exercises[0].exercise.id;
     expect((await bestWeightSeries(ctx, exerciseId)).map((p) => p.bestG)).toEqual([61235, 63503]);
     expect((await exerciseHistory(ctx, exerciseId)).map((h) => h.sets.length)).toEqual([1, 1]);
+  });
+
+  it('PR-1/HI-1/WR-9 only sets marked done count: pre-filled or typed sets that were never done are not results', async () => {
+    const ctx = await testContext();
+    const id = await pushDay(ctx);
+    const first = await logOneWorkout(ctx, id, 61235, 8);
+    // Second workout: the set is pre-filled from the first one and a heavier one is typed, but nothing is marked done.
+    const w2 = await startWorkout(ctx, id);
+    expect(w2.exercises[0].sets.map((s) => [s.weightG, s.done])).toEqual([[61235, false]]);
+    const typed = await addSet(ctx, w2.exercises[0].id, 100000);
+    await updateSet(ctx, typed, { reps: 5 });
+    await finishWorkout(ctx, w2.id);
+    ctx.advance(24 * 60 * MIN);
+    const exerciseId = w2.exercises[0].exercise.id;
+
+    expect((await bestWeightSeries(ctx, exerciseId)).map((p) => [p.workoutId, p.bestG])).toEqual([[first, 61235]]);
+    expect((await exerciseHistory(ctx, exerciseId)).map((h) => h.workoutId)).toEqual([first]);
+    expect((await listJournal(ctx)).map((j) => [j.id, j.setCount])).toEqual([[w2.id, 0], [first, 1]]);
+    // The sets are still stored as entered (WR-20) and shown in the workout's details.
+    expect((await loadWorkout(ctx.db, w2.id)).exercises[0].sets).toHaveLength(2);
+
+    // "Previous" for the next workout comes from the last workout where the exercise was really done.
+    const w3 = await startWorkout(ctx, id);
+    const prev = await previousSets(ctx, [exerciseId], w3.id);
+    expect(prev.get(exerciseId)?.map((s) => [s.weightG, s.reps])).toEqual([[61235, 8]]);
+
+    // Marking the typed set done afterwards (editing the past workout) makes it count.
+    await updateSet(ctx, typed, { done: true });
+    expect((await bestWeightSeries(ctx, exerciseId)).map((p) => p.bestG)).toEqual([61235, 100000]);
+    expect((await listJournal(ctx)).find((j) => j.id === w2.id)?.setCount).toBe(1);
   });
 
   it('AC-3 lb by default; settings persist', async () => {
@@ -410,6 +440,38 @@ describe('export / import (AC-5)', () => {
     await importAll(b, file);
     expect((await listJournal(b)).map((j) => [j.templateName, j.setCount])).toEqual([['Push Day', 1]]);
     expect((await listTemplates(b)).map((t) => t.exercises.length)).toEqual([2]);
+  });
+
+  it('importing over existing data keeps what the file does not have', async () => {
+    const { exportAll, importAll } = await import('./exportImport');
+    const a = await testContext();
+    const w = await startWorkout(a, await pushDay(a));
+    await addSet(a, w.exercises[0].id, 60000);
+    const file = JSON.stringify(await exportAll(a));
+    a.advance(1000);
+    await addSet(a, w.exercises[0].id, 70000); // logged after the export
+    await a.db.run('DELETE FROM sync_outbox');
+    await importAll(a, file);
+    const weights = (await loadWorkout(a.db, w.id)).exercises[0].sets.map((s) => s.weightG);
+    expect(weights).toContain(60000);
+    expect(weights).toContain(70000);
+    const queued = await a.db.all<{ entity: string }>('SELECT DISTINCT entity FROM sync_outbox');
+    expect(queued.map((q) => q.entity)).toContain('workout_set');
+  });
+
+  it('importing on a phone that already has the same exercises reuses them', async () => {
+    const { exportAll, importAll } = await import('./exportImport');
+    const a = await testContext();
+    await logOneWorkout(a, await pushDay(a));
+    const b = await testContext();
+    await logOneWorkout(b, await pushDay(b));
+    await importAll(b, JSON.stringify(await exportAll(a)));
+    const names = (await b.db.all<{ name: string }>('SELECT name FROM exercise WHERE deleted_at IS NULL')).map((e) => e.name.toLowerCase());
+    expect(new Set(names).size).toBe(names.length);
+    expect(await listJournal(b)).toHaveLength(2);
+    expect(await b.db.all('PRAGMA foreign_key_check')).toEqual([]);
+    const versions = await b.db.all<{ version_no: number }>('SELECT version_no FROM template_version');
+    expect(versions.every((v) => v.version_no > 0)).toBe(true);
   });
 
   it('imports the pre-spec app export (weights in lb)', async () => {

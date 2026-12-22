@@ -1,6 +1,7 @@
 // Sync engine (architecture §5): push the outbox, pull other devices' rows, apply them in one transaction.
 import { recordChange, type DataContext, type SyncedEntity } from '../data/context';
 import type { SqlValue } from '../data/db';
+import { renumberVersions, VERSION_SCOPE } from '../data/versions';
 
 export interface Change { entity: SyncedEntity; id: string; updatedAt: string; deleted: boolean; row: Record<string, unknown> | null }
 export interface SyncResponse { accepted: string[]; cursor: number; changes: Change[]; more: boolean }
@@ -11,9 +12,9 @@ const ORDER: SyncedEntity[] = ['exercise', 'template', 'template_version', 'work
   'workout_version', 'setting', 'layout_version'];
 const KEY: Partial<Record<SyncedEntity, string>> = { setting: 'key' };
 const HAS_UPDATED_AT = new Set<SyncedEntity>(['exercise', 'template', 'workout', 'workout_exercise', 'workout_set', 'setting']);
-/** Append-only tables numbered per scope (column, or null for one global scope); see renumberVersions. */
-const VERSION_SCOPE: Partial<Record<SyncedEntity, string | null>> = { template_version: 'template_id', workout_version: 'workout_id', layout_version: null };
 const BATCH = 500;
+/** A push also stops at about this size, so a long history never makes one oversized request. */
+const BATCH_CHARS = 2_000_000;
 
 const keyOf = (e: SyncedEntity) => KEY[e] ?? 'id';
 
@@ -22,19 +23,25 @@ async function getCursor(ctx: DataContext): Promise<number> {
   return row ? Number(row.value) : 0;
 }
 
-/** One push + pull round. Returns how many local and remote changes moved. */
-export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pushed: number; pulled: number }> {
+/** One push + pull round. Returns how many local and remote changes moved, and whether more local changes wait. */
+export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pushed: number; pulled: number; more: boolean }> {
   const outbox = await ctx.db.all<{ seq: number; entity: SyncedEntity; row_id: string }>(
     'SELECT seq, entity, row_id FROM sync_outbox ORDER BY seq LIMIT ?', [BATCH]);
   const seen = new Set<string>();
   const changes: Change[] = [];
+  let lastSeq = 0;
+  let size = 0;
   for (const o of outbox) {
+    if (size > BATCH_CHARS) break;
+    lastSeq = o.seq;
     const k = `${o.entity}:${o.row_id}`;
     if (seen.has(k)) continue;
     seen.add(k);
     const [row] = await ctx.db.all<Record<string, unknown>>(`SELECT * FROM ${o.entity} WHERE ${keyOf(o.entity)} = ?`, [o.row_id]);
     const updatedAt = row ? String(row.updated_at ?? `${String(row.created_at).padStart(13, '0')}-000000-${ctx.deviceId}`) : ctx.hlc.now();
-    changes.push({ entity: o.entity, id: o.row_id, updatedAt, deleted: !row, row: row ?? null });
+    const change = { entity: o.entity, id: o.row_id, updatedAt, deleted: !row, row: row ?? null };
+    changes.push(change);
+    size += JSON.stringify(change).length;
   }
 
   let cursor = await getCursor(ctx);
@@ -48,6 +55,7 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
     if (!res.more) break;
   }
 
+  const more = outbox.length === BATCH || lastSeq < (outbox[outbox.length - 1]?.seq ?? 0);
   await ctx.db.transaction(async (tx) => {
     await tx.exec('PRAGMA defer_foreign_keys = ON');
     const sorted = [...pulled].sort((a, b) => ORDER.indexOf(a.entity) - ORDER.indexOf(b.entity));
@@ -63,10 +71,10 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
       scopes.set(`${c.entity}:${scope}`, { entity: c.entity, scope });
     }
     for (const { entity, scope } of scopes.values()) await renumberVersions(tx, entity, scope);
-    if (outbox.length) await tx.run('DELETE FROM sync_outbox WHERE seq <= ?', [outbox[outbox.length - 1].seq]);
+    if (outbox.length) await tx.run('DELETE FROM sync_outbox WHERE seq <= ?', [lastSeq]);
     await tx.run("INSERT INTO sync_state (key, value) VALUES ('cursor', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [String(cursor)]);
   });
-  return { pushed: changes.length, pulled: pulled.length };
+  return { pushed: changes.length, pulled: pulled.length, more };
 }
 
 /**
@@ -107,21 +115,6 @@ async function repointMergedExercises(ctx: DataContext, tx: DataContext['db']) {
       await tx.run('UPDATE template_version SET exercises_json = ? WHERE id = ?', [v.exercises_json.split(loser).join(winner), v.id]);
     }
   }
-}
-
-/**
- * Numbers the versions of one scope 1..n by creation time (id breaks ties). Two devices that
- * hold the same versions therefore show the same numbers, and the newest is always the highest.
- */
-async function renumberVersions(tx: DataContext['db'], entity: SyncedEntity, scope: string | null) {
-  const column = VERSION_SCOPE[entity];
-  const rows = await tx.all<{ id: string; version_no: number }>(
-    `SELECT id, version_no FROM ${entity}${column ? ` WHERE ${column} = ?` : ''} ORDER BY created_at, id`, column ? [scope] : []);
-  if (rows.every((r, i) => r.version_no === i + 1)) return;
-  // Two passes, so the UNIQUE (scope, version_no) constraint never sees a duplicate.
-  const floor = Math.min(0, ...rows.map((r) => r.version_no)) - 1;
-  for (const [i, r] of rows.entries()) await tx.run(`UPDATE ${entity} SET version_no = ? WHERE id = ?`, [floor - i, r.id]);
-  for (const [i, r] of rows.entries()) await tx.run(`UPDATE ${entity} SET version_no = ? WHERE id = ?`, [i + 1, r.id]);
 }
 
 async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change) {

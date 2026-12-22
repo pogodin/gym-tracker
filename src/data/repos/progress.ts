@@ -1,4 +1,5 @@
 // PR-1..PR-5: per-exercise progress, excluding warm-ups and trashed workouts (PR-4).
+// Only sets marked done count: a set that was pre-filled or typed but never done was not performed.
 import type { DataContext } from '../context';
 import type { WorkoutSet } from '../../domain/model';
 import { toSet, type SetRow } from './rows';
@@ -11,7 +12,7 @@ export async function bestWeightSeries(ctx: DataContext, exerciseId: string, sin
     `SELECT w.id AS workout_id, w.started_at AS date, MAX(s.weight_g) AS best
      FROM workout w JOIN workout_exercise we ON we.workout_id = w.id JOIN workout_set s ON s.workout_exercise_id = we.id
      WHERE we.exercise_id = ? AND w.finished_at IS NOT NULL AND w.deleted_at IS NULL AND we.deleted_at IS NULL
-       AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.weight_g IS NOT NULL AND w.started_at >= ?
+       AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1 AND s.weight_g IS NOT NULL AND w.started_at >= ?
      GROUP BY w.id ORDER BY w.started_at`, [exerciseId, since]);
   return rows.map((r) => ({ workoutId: r.workout_id, date: r.date, bestG: r.best }));
 }
@@ -22,6 +23,7 @@ export async function exercisesWithHistory(ctx: DataContext): Promise<{ id: stri
     `SELECT e.id, e.name, MAX(w.started_at) AS lastDate FROM exercise e
      JOIN workout_exercise we ON we.exercise_id = e.id JOIN workout w ON w.id = we.workout_id
      WHERE w.finished_at IS NOT NULL AND w.deleted_at IS NULL AND we.deleted_at IS NULL
+       AND EXISTS (SELECT 1 FROM workout_set s WHERE s.workout_exercise_id = we.id AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1)
      GROUP BY e.id ORDER BY lastDate DESC`);
 }
 
@@ -33,7 +35,7 @@ export async function exerciseHistory(ctx: DataContext, exerciseId: string): Pro
     `SELECT s.*, w.id AS workout_id, w.started_at AS date FROM workout_set s
      JOIN workout_exercise we ON we.id = s.workout_exercise_id JOIN workout w ON w.id = we.workout_id
      WHERE we.exercise_id = ? AND w.finished_at IS NOT NULL AND w.deleted_at IS NULL AND we.deleted_at IS NULL
-       AND s.deleted_at IS NULL AND s.is_warmup = 0
+       AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1
      ORDER BY w.started_at DESC, s.set_number`, [exerciseId]);
   const out: ExerciseHistoryEntry[] = [];
   for (const r of rows) {

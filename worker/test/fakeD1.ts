@@ -10,15 +10,17 @@ class Stmt {
   private db: Database;
   private sql: string;
   private params: Value[];
-  constructor(db: Database, sql: string, params: Value[] = []) {
+  private onQuery: () => void;
+  constructor(db: Database, sql: string, params: Value[], onQuery: () => void) {
     this.db = db;
     this.sql = sql;
     this.params = params;
+    this.onQuery = onQuery;
   }
   bind(...params: unknown[]) {
-    return new Stmt(this.db, this.sql, params.map((p) => (typeof p === 'boolean' ? (p ? 1 : 0) : (p as Value) ?? null)));
+    return new Stmt(this.db, this.sql, params.map((p) => (typeof p === 'boolean' ? (p ? 1 : 0) : (p as Value) ?? null)), this.onQuery);
   }
-  private rows<T>(): T[] {
+  rows<T>(): T[] {
     const s = this.db.prepare(this.sql);
     try {
       s.bind(this.params);
@@ -29,17 +31,31 @@ class Stmt {
       s.free();
     }
   }
-  async first<T>() { return (this.rows<T>()[0] ?? null) as T | null; }
-  async all<T>() { return { results: this.rows<T>(), success: true }; }
-  async run() { this.rows(); return { success: true }; }
+  async first<T>() { this.onQuery(); return (this.rows<T>()[0] ?? null) as T | null; }
+  async all<T>() { this.onQuery(); return { results: this.rows<T>(), success: true }; }
+  async run() { this.onQuery(); this.rows(); return { success: true }; }
 }
 
-export async function fakeD1(): Promise<D1Database> {
+export async function fakeD1(): Promise<D1Database & { queries: number }> {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   db.exec(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../migrations/0001_init.sql'), 'utf8'));
+  let queries = 0;
   return {
-    prepare: (sql: string) => new Stmt(db, sql),
-    batch: async (stmts: Stmt[]) => Promise.all(stmts.map((s) => s.run())),
-  } as unknown as D1Database;
+    /** Queries as D1 counts them: one per statement run on its own, one per batch. */
+    get queries() { return queries; },
+    prepare: (sql: string) => new Stmt(db, sql, [], () => { queries++; }),
+    batch: async (stmts: Stmt[]) => {
+      queries++;
+      db.exec('BEGIN');
+      try {
+        const out = stmts.map((s) => ({ results: s.rows(), success: true }));
+        db.exec('COMMIT');
+        return out;
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      }
+    },
+  } as unknown as D1Database & { queries: number };
 }

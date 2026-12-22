@@ -43,5 +43,5 @@ flowchart BT
 
 - **The phone works alone.** Every screen reads and writes local SQLite. The cloud is needed only for sync between devices and for the assistant.
 - **One door to the cloud.** The app talks only to the Worker (and to Firebase to sign in). The Claude key and the GitHub token exist only in the Worker.
-- **Identity.** Every install signs in anonymously, so it has a user id for the assistant's daily limit. Sync turns on after the user links Google or email.
+- **Identity.** Every install signs in anonymously, so it has a user id for the assistant's daily limit. Sync turns on after the user links Google or email; the Worker refuses `/sync` from an anonymous login.
 - **Not built yet:** Apple sign-in (waits for the iOS release), crash reporting, and delivery of fulfilled assistant requests (`/ai/pending`).

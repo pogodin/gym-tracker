@@ -4,7 +4,7 @@
 import { useSyncExternalStore } from 'react';
 import type { DataContext } from '../data/context';
 import { apiConfigured, apiFetch, setTokenProvider } from './api';
-import { syncOnce, type SyncResponse } from '../sync/engine';
+import { syncOnce, type SyncResponse, type Transport } from '../sync/engine';
 import * as auth from '../platform/auth';
 import { ensureSignedIn, firebaseEnabled, idToken, onAccountChange, type Account } from '../platform/auth';
 
@@ -27,18 +27,32 @@ let onSynced: () => void = () => {};
 let ctxRef: DataContext | null = null;
 let running: Promise<void> | null = null;
 
+async function send(body: Parameters<Transport>[0]): Promise<SyncResponse> {
+  const post = (freshToken: boolean) => apiFetch('/sync', { method: 'POST', body: JSON.stringify(body) }, freshToken);
+  let res = await post(false);
+  // 403: the token is still the anonymous one from before the user signed in.
+  if (res.status === 403) res = await post(true);
+  if (!res.ok) throw new Error(`sync ${res.status}`);
+  return (await res.json()) as SyncResponse;
+}
+
 /** Runs one sync now (coalesced). Safe to call often: start, resume, after a workout, every few minutes. */
 export function requestSync(): Promise<void> {
   if (!ctxRef || !syncEnabled()) return Promise.resolve();
   const ctx = ctxRef;
   running ??= (async () => {
     try {
-      const r = await syncOnce(ctx, async (body) => {
-        const res = await apiFetch('/sync', { method: 'POST', body: JSON.stringify(body) });
-        if (!res.ok) throw new Error(`sync ${res.status}`);
-        return (await res.json()) as SyncResponse;
-      });
-      if (r.pulled > 0) onSynced();
+      let pulled = 0;
+      try {
+        // A long history (first sign-in, an import) goes up in several batches, all in this run.
+        for (let more = true; more;) {
+          const r = await syncOnce(ctx, send);
+          pulled += r.pulled;
+          more = r.more;
+        }
+      } finally {
+        if (pulled > 0) onSynced();
+      }
     } catch {
       // Offline or server error: the outbox keeps the changes; the next run retries.
     } finally {

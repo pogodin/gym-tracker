@@ -1,5 +1,5 @@
 // One exercise in a workout: set rows (WR-9, WR-10, WR-11), warm-ups (WR-17), plates (WR-18), rest timer (WR-13).
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { WorkoutExercise, WorkoutSet } from '../../domain/model';
 import { fromGrams, toGrams, type WeightUnit } from '../../domain/units';
@@ -194,6 +194,8 @@ export function RestTimerBlock() {
   const run = useAction();
   const remaining = useRestRemaining();
   const [typing, setTyping] = useState<string | null>(null);
+  // Enter and Escape close the field themselves; the blur that follows must not apply the text again.
+  const closed = useRef(false);
   if (remaining === null) return null;
   const remember = (seconds: number) => {
     const exerciseId = rest.exerciseId;
@@ -202,6 +204,8 @@ export function RestTimerBlock() {
   const adjust = (delta: number) => remember(rest.adjust(delta));
   // WR-14: tap the time to type a rest time ("2:30", "3" = 3 min, "90" = 90 s); it is remembered for the exercise.
   const commitTyped = () => {
+    if (closed.current) return;
+    closed.current = true;
     const seconds = typing === null ? null : parseRest(typing);
     setTyping(null);
     if (seconds === null) return;
@@ -216,14 +220,14 @@ export function RestTimerBlock() {
         <>
           {/* The countdown itself is the button's name (screen readers and Android's accessibility
               tree read "2:58"); the hint is its description. */}
-          <button {...tid('rest-timer-value')} aria-describedby="rest-timer-hint" onClick={() => setTyping(formatCountdown(rest.seconds))}
+          <button {...tid('rest-timer-value')} aria-describedby="rest-timer-hint" onClick={() => { closed.current = false; setTyping(formatCountdown(rest.seconds)); }}
             className="flex-1 text-left text-xl font-bold tabular-nums">{formatCountdown(remaining)}</button>
           <span id="rest-timer-hint" className="sr-only">Rest time left. Tap to type a rest time</span>
         </>
       ) : (
         <input {...tid('rest-timer-input')} autoFocus inputMode="decimal" aria-label="Rest time, minutes and seconds" value={typing}
           onFocus={(e) => e.target.select()} onChange={(e) => setTyping(e.target.value)} onBlur={commitTyped}
-          onKeyDown={(e) => { if (e.key === 'Enter') commitTyped(); if (e.key === 'Escape') setTyping(null); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') commitTyped(); if (e.key === 'Escape') { closed.current = true; setTyping(null); } }}
           className="w-0 flex-1 rounded-lg bg-white px-2 py-0.5 text-xl font-bold tabular-nums text-gray-900 dark:bg-gray-800 dark:text-gray-100" />
       )}
       <button {...tid('rest-timer-minus')} aria-label="15 seconds less" onClick={() => adjust(-15)} className="rounded-lg bg-white px-2.5 py-1 text-sm font-semibold dark:bg-gray-800">−15</button>

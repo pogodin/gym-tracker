@@ -53,6 +53,7 @@ The active workout: the user logs weight and reps for each set, marks sets done,
 
 ## Edge cases
 
+- Only sets marked done count in the journal, in progress and as "previous" next time. A set left unmarked is kept as entered but is not a result.
 - Empty workout: only the footer is shown until an exercise is added.
 - Warm-up is disabled until the first working set has a weight. A weight still being typed counts, so tapping Warm-up with the keyboard open works. Number fields select their whole value on focus, so typing replaces it.
 - Leaving the app keeps the workout; it resumes on the next start.
