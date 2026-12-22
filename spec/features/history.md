@@ -1,6 +1,6 @@
 # History and trash (HI)
 
-- **HI-1 (Must)** Journal shows past workouts as a **list** (date, template name, exercises, number of sets **marked done**) or a **month calendar** with workout days highlighted. Tapping a workout opens its details (exercises, sets, duration); sets not marked done are shown dimmed with "not done". *(list exists; calendar from Figma)*
+- **HI-1 (Must)** Journal shows past workouts as a **list** (date, template name, exercises, number of **done** sets, WR-10) or a **month calendar** with workout days highlighted. Tapping a workout opens its details (exercises, sets, duration); sets that are not done are shown dimmed with "not done". *(list exists; calendar from Figma)*
 - **HI-2 (Must)** A finished workout can be edited: change sets, weights, reps, add or remove exercises, change the date.
 - **HI-3 (Must)** Every edit to a finished workout keeps the previous version. Workout details show "Edited" and the list of earlier versions; the user can view and restore one.
 - **HI-4 (Must)** A workout can be deleted; it goes to the trash.

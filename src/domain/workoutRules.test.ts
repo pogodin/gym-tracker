@@ -34,6 +34,7 @@ describe('WR-1..3 planWorkout', () => {
     const planned = planSets(previous);
     expect(planned.map((s) => s.setNumber)).toEqual([1, 2]);
     expect(previousForSet({ setNumber: 2, isWarmup: false }, previous)?.reps).toBe(3);
+    expect(previousForSet({ setNumber: 1, isWarmup: false }, [{ ...set(1, 120, 5), done: false }])).toBeUndefined(); // skipped
     expect(previousForSet({ setNumber: 1, isWarmup: true }, previous)).toBeUndefined();
     expect(previousForSet({ setNumber: 3, isWarmup: false }, previous)).toBeUndefined();
   });

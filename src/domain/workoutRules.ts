@@ -22,7 +22,7 @@ export function planWorkout(
 }
 
 /**
- * WR-1: suggested sets, one per working set of last time, numbered 1..n so that set n lines up with
+ * WR-1: suggested sets, one per working set of last time, done or skipped, numbered 1..n so that set n lines up with
  * `previousForSet`. Warm-up sets are not copied (they are regenerated from the working weight, WR-17).
  */
 export function planSets(previous: WorkoutSet[]): PlannedSet[] {
@@ -30,9 +30,18 @@ export function planSets(previous: WorkoutSet[]): PlannedSet[] {
     .map((s, i) => ({ setNumber: i + 1, weightG: s.weightG, reps: s.reps, durationS: s.durationS }));
 }
 
-/** WR-9: last time's set shown next to a set. By number, so removing a set does not shift the others. */
+/** WR-10: a set is done when its reps (or seconds, for timed exercises) are entered. 0 means it was not performed. */
+export function isPerformed(entered: number | null | undefined): boolean {
+  return (entered ?? 0) > 0;
+}
+
+/**
+ * WR-9: last time's set shown next to a set, if it was done. By number, so removing or skipping a set
+ * does not shift the others.
+ */
 export function previousForSet(set: Pick<WorkoutSet, 'setNumber' | 'isWarmup'>, previous: WorkoutSet[]): WorkoutSet | undefined {
-  return set.isWarmup ? undefined : previous[set.setNumber - 1];
+  const prev = set.isWarmup ? undefined : previous[set.setNumber - 1];
+  return prev?.done ? prev : undefined;
 }
 
 /** WR-4: weight of the exercise's last working set; an explicit weight wins. */

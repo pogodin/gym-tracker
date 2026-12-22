@@ -20,7 +20,7 @@ Every interactive block exposes stable ids. Indexes are 0-based positions on the
 | `start-workout` | central "+" button |
 | `template-item-{name}`, `template-start-{name}`, `template-menu-{name}` | template row, its start button, its menu |
 | `exercise-{i}` / `exercise-{i}-name` | exercise card / its title |
-| `set-{i}-{j}-weight`, `set-{i}-{j}-reps`, `set-{i}-{j}-done`, `set-{i}-{j}-previous`, `set-{i}-{j}-plates` | set row fields |
+| `set-{i}-{j}-weight`, `set-{i}-{j}-reps`, `set-{i}-{j}-done`, `set-{i}-{j}-previous`, `set-{i}-{j}-plates` | set row fields; `-done` is a check mark that exists only once reps are entered |
 | `add-set-{i}`, `add-exercise`, `add-warmup-{i}` | add buttons |
 | `rest-timer`, `rest-timer-plus`, `rest-timer-minus`, `rest-timer-value` | rest timer block |
 | `plate-calculator`, `plate-calculator-per-side` | plate calculator sheet |

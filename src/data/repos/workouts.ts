@@ -1,7 +1,7 @@
 // Logging a workout (WR-*): start/resume, exercises, sets, warm-ups, finish, cancel, auto-finish.
 import type { Db } from '../db';
 import type { ExerciseKind, FinishReason, Workout, WorkoutExercise, WorkoutSet, TrashReason } from '../../domain/model';
-import { nextWorkingSetNumber, planSets, planWorkout, templateDiff, weightForNewSet } from '../../domain/workoutRules';
+import { isPerformed, nextWorkingSetNumber, planSets, planWorkout, templateDiff, weightForNewSet } from '../../domain/workoutRules';
 import { autoFinishTime, shouldAutoFinish } from '../../domain/autoFinish';
 import { recordChange, type DataContext } from '../context';
 import { uuidv7 } from '../ids';
@@ -202,8 +202,9 @@ export async function addSet(ctx: DataContext, workoutExerciseId: string, explic
   });
 }
 
-export type SetPatch = Partial<Pick<WorkoutSet, 'weightG' | 'reps' | 'durationS' | 'done'>>;
+export type SetPatch = Partial<Pick<WorkoutSet, 'weightG' | 'reps' | 'durationS'>>;
 
+/** WR-10: entering reps (or seconds) marks the set done; emptying them clears the mark. */
 export async function updateSet(ctx: DataContext, setId: string, patch: SetPatch) {
   await ctx.db.transaction(async (tx) => {
     const cols: string[] = [];
@@ -211,25 +212,10 @@ export async function updateSet(ctx: DataContext, setId: string, patch: SetPatch
     if ('weightG' in patch) { cols.push('weight_g = ?'); params.push(patch.weightG ?? null); }
     if ('reps' in patch) { cols.push('reps = ?'); params.push(patch.reps ?? null); }
     if ('durationS' in patch) { cols.push('duration_s = ?'); params.push(patch.durationS ?? null); }
-    if ('done' in patch) { cols.push('done = ?'); params.push(patch.done ? 1 : 0); }
+    if ('reps' in patch || 'durationS' in patch) { cols.push('done = ?'); params.push(isPerformed(patch.reps ?? patch.durationS) ? 1 : 0); }
     if (!cols.length) return;
     await tx.run(`UPDATE workout_set SET ${cols.join(', ')}, updated_at = ?, device_id = ? WHERE id = ?`,
       [...params, ctx.hlc.now(), ctx.deviceId, setId]);
-    await recordChange(tx, 'workout_set', setId);
-    await touchWorkout(ctx, tx, await workoutIdOfExercise(tx, await workoutExerciseIdOfSet(tx, setId)));
-  });
-}
-
-/**
- * WR-9, WR-10: mark a set done. Fields still empty are saved with the grey values the row shows
- * (`shown`, from last time). Filled in SQL, so a value typed a moment ago is never overwritten.
- */
-export async function markSetDone(ctx: DataContext, setId: string, shown: Partial<Pick<WorkoutSet, 'weightG' | 'reps' | 'durationS'>> = {}) {
-  await ctx.db.transaction(async (tx) => {
-    await tx.run(
-      `UPDATE workout_set SET done = 1, weight_g = COALESCE(weight_g, ?), reps = COALESCE(reps, ?), duration_s = COALESCE(duration_s, ?),
-         updated_at = ?, device_id = ? WHERE id = ?`,
-      [shown.weightG ?? null, shown.reps ?? null, shown.durationS ?? null, ctx.hlc.now(), ctx.deviceId, setId]);
     await recordChange(tx, 'workout_set', setId);
     await touchWorkout(ctx, tx, await workoutIdOfExercise(tx, await workoutExerciseIdOfSet(tx, setId)));
   });
@@ -323,8 +309,9 @@ export async function applyTemplateChoice(ctx: DataContext, workout: Workout, ch
 }
 
 /**
- * WR-9: for each exercise, the working sets marked done in the most recent finished (not trashed) workout
- * where it has any, other than `excludeWorkoutId`. Sets never marked done were not performed.
+ * WR-1, WR-9: for each exercise, all working sets of the most recent finished (not trashed) workout where at
+ * least one was done, other than `excludeWorkoutId`. Skipped sets are included with `done: false`, so they are
+ * planned again; `previousForSet` leaves them out of "Last time".
  */
 export async function previousSets(ctx: DataContext, exerciseIds: string[], excludeWorkoutId?: string): Promise<Map<string, WorkoutSet[]>> {
   const result = new Map<string, WorkoutSet[]>();
@@ -335,7 +322,7 @@ export async function previousSets(ctx: DataContext, exerciseIds: string[], excl
          AND EXISTS (SELECT 1 FROM workout_set s WHERE s.workout_exercise_id = we.id AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1)
        ORDER BY w.started_at DESC, we.position LIMIT 1`, [exerciseId, excludeWorkoutId ?? '']);
     if (!we) continue;
-    result.set(exerciseId, (await setsOf(ctx.db, we.id)).filter((s) => !s.isWarmup && s.done));
+    result.set(exerciseId, (await setsOf(ctx.db, we.id)).filter((s) => !s.isWarmup));
   }
   return result;
 }

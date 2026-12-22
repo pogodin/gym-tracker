@@ -2,7 +2,7 @@
 
 ## Starting
 
-- **WR-1 (Must)** A new workout from a template has the exercises of that template. Each exercise starts with the sets of the last time it was done, in any workout: the same number of sets, each with its own weight and reps (for example 5, 4, 3). "Done" means a finished workout with at least one working set marked done; only those sets are offered, so a skipped set is not. An exercise added by hand to a live workout starts the same way. If the exercise has no such workout, its sets come from the last completed workout of the template.
+- **WR-1 (Must)** A new workout from a template has the exercises of that template. Each exercise starts with the sets of the last time it was done, in any workout: the same number of sets, each with its own weight and reps (for example 5, 4, 3). "Done" means a finished workout with at least one done set (WR-10). **The number of sets changes only when the user adds or removes a set**: a set skipped last time is offered again. Suggested reps are grey until the user types a number. An exercise added by hand to a live workout starts the same way. If the exercise has no such workout, its sets come from the last completed workout of the template.
 - **WR-2 (Must)** With no previous workout, it takes the template's exercises with no sets. **WR-3 (Must)** With neither, the workout starts empty. *(exists)*
 - **WR-7 (Must)** A workout can also be started without a template (empty workout, add exercises as you go).
 - **WR-8 (Must)** An unfinished workout is resumed, not duplicated, when the user opens the app or taps "+". *(exists)*
@@ -11,8 +11,8 @@
 
 - **WR-4 (Must)** A new set is pre-filled with the weight of the exercise's last set; an explicit weight wins. *(exists)*
 - **WR-5 (Must)** Set numbers continue from the highest existing number. **WR-6 (Must)** Reordering exercises keeps order indexes 0..n-1. *(exists)*
-- **WR-9 (Must)** Each set row shows "Previous" (weight x reps from the last workout of the same exercise), weight and reps. "Previous" does not change when the user types another weight or other reps. Empty fields show previous values as grey placeholders; tapping a field fills it with the placeholder value (Figma behaviour), and marking the set done saves the placeholders of fields left empty.
-- **WR-10 (Must)** A set is marked done with one tap. Exercises and sets can be added and removed during the workout, and exercises can be reordered. Removing a set or an exercise takes effect at once, without a confirmation.
+- **WR-9 (Must)** Each set row shows "Last time" (weight x reps of the same set in the last workout with this exercise; a dash if it was skipped), weight and reps. "Last time" stays in view and does not change when the user types another weight or other reps, so every set can be compared with today's. The weight is pre-filled. The reps field shows the suggestion as a grey placeholder; tapping it does not fill it in.
+- **WR-10 (Must)** A set is done when the user enters its reps (seconds for a timed exercise); there is no separate button. Emptying the field, or typing 0, makes it not done. Changing only the weight does not. Exercises and sets can be added and removed during the workout, and exercises can be reordered. Removing a set or an exercise takes effect at once, without a confirmation.
 - **WR-11 (Must)** Exercises without weight are supported: bodyweight (reps only, optional added weight) and timed (duration instead of reps).
 
 ## Template changes during a workout
@@ -21,7 +21,7 @@
 
 ## Rest timer
 
-- **WR-13 (Must)** Marking a set done starts a rest countdown for that exercise.
+- **WR-13 (Must)** Entering the reps of a set that was not done starts a rest countdown for that exercise.
 - **WR-14 (Must)** The rest time is per exercise: default **3:00** the first time; the user can change it (+/- 15 s or type it: "2:30" or "2.30" is minutes and seconds, a number up to 10 is minutes, a larger number is seconds; a value outside 15 s to 60 min is brought into that range; text that is not a time is ignored), and the app remembers the last used value for that exercise next time.
 - **WR-15 (Must)** When the countdown ends, the phone vibrates and plays a sound, also when the app is in the background or the screen is locked (local notification).
 - **WR-16 (Must)** The timer is a removable UI block: the user can ask the AI to hide it (AI-*).
@@ -34,5 +34,5 @@
 ## Finishing
 
 - **WR-19 (Must)** **Finish** saves the workout with start time, finish time and duration. **Cancel** asks for confirmation and moves the workout to the trash (HI-5), not deleted.
-- **WR-20 (Must)** A workout with no activity for 20 minutes is finished automatically (sets not marked done are kept as entered). The user sees a note about it on the next app open.
+- **WR-20 (Must)** A workout with no activity for 20 minutes is finished automatically (sets that are not done are kept as entered). The user sees a note about it on the next app open.
 - **WR-21 (Should)** The workout screen header shows elapsed time.

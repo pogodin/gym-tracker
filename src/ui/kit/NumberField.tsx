@@ -3,13 +3,14 @@ import { tid } from './tid';
 
 /**
  * Numeric input that commits on blur/Enter. WR-9: when empty, shows `placeholder` in grey and
- * tapping fills it with that value (selected, so typing replaces it).
+ * tapping fills it with that value (selected, so typing replaces it), unless `fillOnFocus` is false:
+ * then only typing enters a value.
  */
-export function NumberField({ value, placeholder, onCommit, onDraft, testId, label, className = '', decimals = true, readOnly }: {
+export function NumberField({ value, placeholder, onCommit, onDraft, testId, label, className = '', decimals = true, readOnly, fillOnFocus = true }: {
   value: number | null; placeholder?: number | null; onCommit: (v: number | null) => void;
   /** Called on every keystroke with the parsed value, before the field commits on blur. */
   onDraft?: (v: number | null) => void; testId?: string;
-  label: string; className?: string; decimals?: boolean; readOnly?: boolean;
+  label: string; className?: string; decimals?: boolean; readOnly?: boolean; fillOnFocus?: boolean;
 }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   const ref = useRef<HTMLInputElement>(null);
@@ -38,6 +39,7 @@ export function NumberField({ value, placeholder, onCommit, onDraft, testId, lab
       ref={ref}
       {...(testId ? tid(testId) : {})}
       aria-label={label}
+      enterKeyHint="done"
       inputMode={decimals ? 'decimal' : 'numeric'}
       readOnly={readOnly}
       className={`w-full min-w-0 rounded-lg bg-gray-100 px-2 py-2 text-center text-base tabular-nums placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-accent-500 dark:bg-gray-800 ${className}`}
@@ -50,7 +52,7 @@ export function NumberField({ value, placeholder, onCommit, onDraft, testId, lab
         // pointer-up and on the next frame, unless the user has already typed.
         selectPending.current = true;
         const input = e.target;
-        if (text === '' && placeholder !== null && placeholder !== undefined) setText(String(placeholder));
+        if (fillOnFocus && text === '' && placeholder !== null && placeholder !== undefined) setText(String(placeholder));
         else input.select();
         requestAnimationFrame(() => { if (selectPending.current && document.activeElement === input) input.select(); });
       }}

@@ -7,7 +7,9 @@ tags: [ai]
 - runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
 - tapOn: { id: "template-start-Push Day" }
 - tapOn: { id: "add-set-0" }
-- tapOn: { id: "set-0-0-done" }
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter                                # reps entered = set done (WR-10)
 - assertVisible: { id: "rest-timer" }
 - tapOn: { id: "assistant-open" }
 - tapOn: { id: "assistant-input" }
@@ -16,11 +18,15 @@ tags: [ai]
 - extendedWaitUntil: { visible: { id: "assistant-reply" }, timeout: 15000 }
 - back
 - tapOn: { id: "add-set-0" }
-- tapOn: { id: "set-0-1-done" }
+- tapOn: { id: "set-0-1-reps" }
+- inputText: "8"
+- pressKey: Enter                                # reps entered = set done (WR-10)
 - assertNotVisible: { id: "rest-timer" }         # AI-2 applied immediately
 - tapOn: { id: "assistant-open" }
 - tapOn: { id: "layout-undo" }
 - back
 - tapOn: { id: "add-set-0" }
-- tapOn: { id: "set-0-2-done" }
+- tapOn: { id: "set-0-2-reps" }
+- inputText: "8"
+- pressKey: Enter                                # reps entered = set done (WR-10)
 - assertVisible: { id: "rest-timer" }            # AI-8 undo

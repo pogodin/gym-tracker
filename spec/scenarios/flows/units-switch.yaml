@@ -9,7 +9,9 @@ tags: [settings]
 - tapOn: { id: "set-0-0-weight" }
 - inputText: "135"
 - assertVisible: "lb"
-- tapOn: { id: "set-0-0-done" }
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter                                # reps entered = set done (WR-10)
 - tapOn: { id: "finish-workout" }
 - tapOn: { id: "profile" }
 - tapOn: { id: "settings-units" }

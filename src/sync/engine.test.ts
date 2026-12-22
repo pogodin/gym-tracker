@@ -33,7 +33,7 @@ describe('sync between two devices (AC-2)', () => {
     const id = await createTemplate(a, 'Push Day', [{ name: 'Bench Press' }]);
     const w = await startWorkout(a, id);
     const s = await addSet(a, w.exercises[0].id, 61235);
-    await updateSet(a, s, { reps: 8, done: true });
+    await updateSet(a, s, { reps: 8 });
     await finishWorkout(a, w.id);
     await setSetting(a, 'unit', 'kg');
     await appendLayout(a, { custom: true }, 'ai');
@@ -122,7 +122,7 @@ describe('sync between two devices (AC-2)', () => {
     for (const [ctx, t] of [[a, ta], [b, tb]] as const) {
       const w = await startWorkout(ctx, t);
       const s = await addSet(ctx, w.exercises[0].id, 60000);
-      await updateSet(ctx, s, { reps: 5, done: true });
+      await updateSet(ctx, s, { reps: 5 });
       await finishWorkout(ctx, w.id);
     }
     // Keep syncing well past the merge: it must settle, not flip between the two ids.
@@ -154,7 +154,7 @@ describe('sync between two devices (AC-2)', () => {
     const t = await createTemplate(a, 'A', [{ name: 'Squat' }]);
     const w = await startWorkout(a, t);
     const s = await addSet(a, w.exercises[0].id, 60000);
-    await updateSet(a, s, { reps: 5, done: true });
+    await updateSet(a, s, { reps: 5 });
     await finishWorkout(a, w.id);
     await syncOnce(a, send);
     await syncOnce(b, send);

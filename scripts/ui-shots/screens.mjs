@@ -27,9 +27,16 @@ async function createProgram(page) {
 }
 
 async function logSet(page, exercise, set, weight, reps) {
-  await id(page, `set-${exercise}-${set}-weight`).fill(String(weight));
-  await id(page, `set-${exercise}-${set}-reps`).fill(String(reps));
-  await id(page, `set-${exercise}-${set}-done`).click();
+  // Typed like a user does: a tap can pre-fill the field, and fill() would add to that value.
+  for (const [field, value] of [['weight', weight], ['reps', reps]]) {
+    await id(page, `set-${exercise}-${set}-${field}`).click();
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(String(value));
+    await page.keyboard.press('Enter');
+  }
+  // The "before" shots may be of a version where a set was marked done with a button.
+  const button = page.locator(`button[id="set-${exercise}-${set}-done"]`);
+  if (await button.count()) await button.click();
 }
 
 /** An app that has been used: one program and three finished workouts with growing weights. The last one skips a set. */
@@ -60,7 +67,7 @@ async function workout(page, url) {
   await logSet(page, 0, 0, 155, 8);
 }
 
-/** WR-1: an exercise done before (5, 4 and 3 reps), added by hand to a new workout. */
+/** WR-1, WR-9: an exercise done before (5, 4 and 3 reps), added by hand; the first set is logged with other numbers. */
 async function repeatedExercise(page, url) {
   const addBench = async () => { await id(page, 'start-workout').click(); await id(page, 'start-empty').click(); await id(page, 'add-exercise').click(); await page.keyboard.type('Bench Press'); };
   await openApp(page, url, NOW - 2 * DAY);
@@ -76,6 +83,9 @@ async function repeatedExercise(page, url) {
   await addBench();
   await text(page, 'Bench Press · Barbell').click();
   await id(page, 'exercise-0').waitFor();
+  // Older versions add the exercise without sets.
+  if (!await id(page, 'set-0-0-reps').isVisible()) await id(page, 'add-set-0').click();
+  await logSet(page, 0, 0, 145, 6);
 }
 
 async function profile(page, url) {
