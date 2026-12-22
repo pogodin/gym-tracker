@@ -4,7 +4,7 @@ import type { DataContext } from '../context';
 
 /** Children before parents so foreign keys hold. The device id stays; the sync cursor resets. */
 const USER_TABLES = ['workout_version', 'workout_set', 'workout_exercise', 'workout', 'template_version', 'template',
-  'exercise', 'setting', 'layout_version', 'sync_outbox'];
+  'exercise', 'setting', 'layout_version', 'sync_outbox', 'exercise_muscles'];
 
 /** Local changes not yet accepted by the server (rows waiting in the outbox). */
 export async function pendingChanges(ctx: DataContext): Promise<number> {

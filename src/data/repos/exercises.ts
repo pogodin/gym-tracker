@@ -5,6 +5,7 @@ import { findInCatalog, suggestFromCatalog } from '../../domain/exerciseCatalog'
 import { recentLoads, REST_DAYS, restMark, restReason, startOfDay, type RestMark, type TrainedExercise } from '../../domain/muscleRest';
 import { recordChange, type DataContext } from '../context';
 import { uuidv7 } from '../ids';
+import { muscleLookup } from './muscles';
 import { toExercise, type ExerciseRow } from './rows';
 
 const COLS = 'id, name, kind, rest_seconds';
@@ -64,9 +65,10 @@ export async function trainedSince(ctx: DataContext, since: number): Promise<Tra
 export async function suggestWithRest(ctx: DataContext, text: string): Promise<ExerciseSuggestion[]> {
   const suggestions = await suggestForPicker(ctx, text);
   if (!suggestions.length) return [];
-  const loads = recentLoads(await trainedSince(ctx, startOfDay(ctx.now(), REST_DAYS)), ctx.now());
+  const musclesOf = await muscleLookup(ctx);
+  const loads = recentLoads(await trainedSince(ctx, startOfDay(ctx.now(), REST_DAYS)), ctx.now(), musclesOf);
   return suggestions.map((s) => {
-    const mark = restMark(s.name, loads);
+    const mark = restMark(s.name, loads, musclesOf);
     return mark ? { ...s, rest: { level: mark.level, reason: restReason(mark) } } : s;
   });
 }

@@ -97,6 +97,11 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 
 Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user's text, the screen, the current layout config and the block catalog to the Worker. The Worker checks the **daily limit (20 per user per day)**, asks Claude for either a list of layout operations or "not possible" (the day for the limit comes from the Worker's clock, not the phone's), **validates** the operations against the block schemas and locked core blocks, and returns them. The app applies them as a new layout version (undo = previous version). Requests that can't be done become **GitHub issues** labeled `ai-request` (anonymous id, no personal data, deduplicated, at most 20 a day for all users together). When a later app version ships the missing block, the app re-runs that user's stored request and applies it for them only.
 
+<!-- spec: covers=worker/src/muscles.ts,src/features/muscles.ts,src/data/repos/muscles.ts,scripts/muscles-eval.ts,.github/workflows/muscles-eval.yml -->
+### Muscles of unknown exercises (TP-8)
+
+`POST /exercises/muscles` takes up to 20 exercise names the app's catalogue lacks and returns what is known at once. For signed-in users it stores new names in D1 as pending and asks Claude Haiku after the response, one call for all of them; the phone collects the answer at its next request (app start, resume, finished workout). The model can answer only with muscles from our list. Limits: 30 new names per person and 500 in total per UTC day. Names go to Anthropic without any user data. Design: [decision 0002](../decisions/0002-exercise-catalogue-and-muscles.md). `muscles-eval.yml` checks the answers of the real model when the prompt or the catalogue changes (about 2 cents a run).
+
 <!-- spec: covers=.github/workflows/ci.yml,.github/workflows/spec-sync.yml,scripts/spec-trace.mjs,scripts/spec-sync.mjs -->
 ## 7. Testing and checks
 

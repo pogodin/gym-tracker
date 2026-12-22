@@ -26,7 +26,7 @@ The part from the issue to the new APK is designed in `docs/architecture/ai-requ
 |---|---|---|---|
 | Unit: layout and blocks | Every block follows its props (color, size, shape, align, visible); recorded answers are valid; removing a core action is rejected | `src/ui/layout/adaptive.test.tsx` | `npx vitest run`, every PR |
 | Unit: Worker | Recorded answers, AI-9 refusal files no issue, AI-5 issue body has no personal data, duplicates add +1, daily limits | `worker/test/worker.test.ts` | every PR |
-| Web end to end | The real app and the real Worker together: UI changes without reload, survives reload, undo; locked block refused with no issue; unmet request files exactly one issue | `scripts/e2e-web/ai-flows.cjs` (`npm run test:e2e:ai`) | locally now; CI with the `.github` bundle |
+| Web end to end | The real app and the real Worker together: UI changes without reload, survives reload, undo; locked block refused with no issue; unmet request files exactly one issue; an unknown exercise gets its muscles from the server (TP-8) | `scripts/e2e-web/ai-flows.cjs` (`npm run test:e2e:ai`) | locally now; CI with the `.github` bundle |
 | Android (Maestro) | The same on the APK in an emulator | `spec/scenarios/flows/` | CI with the `.github` bundle |
 | Live model canary | The real model still answers the recorded requests the same way | planned `ai-request-canary.yml` | nightly, after approval |
 

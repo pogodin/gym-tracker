@@ -71,6 +71,9 @@ CREATE TABLE layout_version (              -- append-only; current = highest ver
 -- local only
 CREATE TABLE sync_outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, entity TEXT NOT NULL, row_id TEXT NOT NULL, op TEXT NOT NULL, payload_json TEXT NOT NULL);
 CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- cursor, device_id, user_id
+CREATE TABLE exercise_muscles (                                        -- server's answers for names outside the catalogue (TP-8)
+  name_key TEXT PRIMARY KEY, status TEXT NOT NULL CHECK (status IN ('done','unclear')),
+  primary_json TEXT NOT NULL, secondary_json TEXT NOT NULL, fetched_at INTEGER NOT NULL);
 ```
 
 Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
@@ -98,8 +101,9 @@ Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
 - Files `src/data/migrations/NNN_name.sql` (+ optional `NNN_name.ts` for data transforms). Runner reads `PRAGMA user_version`, runs each pending step in its own transaction, sets `user_version`. Failure = rollback, so the data stays as it was. There is no copy of the database file and no crash report yet (both planned before the beta); 002 keeps the old app's tables as `legacy_v1_*`.
 - **002_v2** converts today's schema: integer ids → UUIDs, `weight` (lb, as entered today) → `weight_g`, template exercises → `template_version` v1, sessions → `workout` with `template_name` copied, exercise names → `exercise` rows (kind guessed `barbell`, editable).
 - **003_enqueue_all** puts every existing row in the sync outbox, because 002 did not record the rows it converted and they were never uploaded. Rows the server already has are ignored there.
+- **004_exercise_muscles** adds the phone's copy of muscles found by the server. It is not synced and is removed with the user's data.
 - CI: fixture DBs for v1 and every later version are migrated to head and checked against expected rows.
-- D1 has its own migrations in `worker/migrations/` (Wrangler). The Worker's tests run all of them in order.
+- D1 has its own migrations in `worker/migrations/` (Wrangler). `0002_exercise_muscles` holds the muscles of unknown exercise names, one row per name for all users, without a user id, so deleting an account does not touch it. The Worker's tests run all of them in order.
 - A merged migration is never edited: `src/data/migrations.lock.test.ts` compares each file with its recorded hash.
 - A database newer than the app is refused (`NewerDatabaseError`); nothing is written to it.
 

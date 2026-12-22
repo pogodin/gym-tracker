@@ -5,7 +5,7 @@ Explanations (conventions, versioning, sync protocol): [data-model.md](../data-m
 
 ## On the phone (SQLite, the source of truth)
 
-Source: `src/data/migrations/002_v2.ts`, `src/data/migrations/003_enqueue_all.ts`. Solid line: required link. Dotted line: optional link.
+Source: `src/data/migrations/002_v2.ts`, `src/data/migrations/003_enqueue_all.ts`, `src/data/migrations/004_exercise_muscles.ts`. Solid line: required link. Dotted line: optional link.
 
 ```mermaid
 erDiagram
@@ -111,11 +111,18 @@ erDiagram
     TEXT key PK
     TEXT value
   }
+  exercise_muscles {
+    TEXT name_key PK
+    TEXT status
+    TEXT primary_json
+    TEXT secondary_json
+    INTEGER fetched_at
+  }
 ```
 
 ## In the cloud (Cloudflare D1)
 
-Source: `worker/migrations/0001_init.sql`. The Worker stores every synced row as JSON in `row`, keyed by user, entity and id, so it has no per-entity tables.
+Source: `worker/migrations/0001_init.sql`, `worker/migrations/0002_exercise_muscles.sql`. The Worker stores every synced row as JSON in `row`, keyed by user, entity and id, so it has no per-entity tables.
 
 ```mermaid
 erDiagram
@@ -151,5 +158,19 @@ erDiagram
     INTEGER issue_number
     TEXT fulfilled_in_version
     INTEGER created_at
+  }
+  exercise_muscles {
+    TEXT name_key PK
+    INTEGER key_version PK
+    TEXT name
+    TEXT status
+    TEXT primary_json
+    TEXT secondary_json
+    TEXT model
+    INTEGER tries
+    INTEGER claimed_at
+    INTEGER asked
+    INTEGER created_at
+    INTEGER updated_at
   }
 ```

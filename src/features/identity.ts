@@ -62,7 +62,8 @@ export function requestSync(): Promise<void> {
   return running;
 }
 
-export function initIdentity(ctx: DataContext, afterPull: () => void) {
+/** `onReady` runs whenever the app can talk to the server as someone new: at start and after signing in. */
+export function initIdentity(ctx: DataContext, afterPull: () => void, onReady: () => void = () => {}) {
   ctxRef = ctx;
   onSynced = afterPull;
   if (firebaseEnabled()) {
@@ -70,11 +71,12 @@ export function initIdentity(ctx: DataContext, afterPull: () => void) {
     onAccountChange((a) => {
       const wasLinked = account && !account.anonymous;
       setAccount(a);
-      if (a && !a.anonymous && !wasLinked) void requestSync();
+      if (a && !a.anonymous && !wasLinked) { void requestSync(); onReady(); }
     });
-    void ensureSignedIn().then((a) => { setAccount(a); void requestSync(); }).catch(() => setAccount(null));
+    void ensureSignedIn().then((a) => { setAccount(a); void requestSync(); onReady(); }).catch(() => setAccount(null));
   } else if (import.meta.env.VITE_AUTH_MODE === 'test') {
     setTokenProvider(async () => `test:${ctx.deviceId}`);
+    onReady();
   }
 }
 

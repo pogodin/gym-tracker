@@ -1,5 +1,6 @@
 // End-to-end check of the two AI scenarios on the web build against a local Worker (recorded answers):
 //   1. a request the blocks can do changes the UI at once, and undo restores it;
+//   (also: the server finds the muscles of an exercise it did not know, TP-8)
 //   2. a request they cannot do gets an honest answer and files exactly one GitHub issue with no personal data.
 // Run: npx tsx scripts/e2e-web/ai-server.ts 8787 &
 //      VITE_AUTH_MODE=test VITE_AI_MODE=recorded VITE_API_URL=http://localhost:8787 npx vite --port 5174 &
@@ -85,6 +86,33 @@ const flows = {
     expect(c.path.endsWith('/issues') && c.body.labels.includes('ai-request'), 'issue labelled ai-request');
     expect(/heart rate/.test(c.body.body) && /anon-/.test(c.body.body), 'issue has the words and an anonymous id');
     expect(!/e2e-user|test:|@/.test(JSON.stringify(c.body)), 'no user id or email in the issue');
+    await ctx.close();
+  },
+
+  // TP-8: the server finds the muscles in the background; the next app start collects them.
+  async 'unknown-exercise-gets-a-rest-mark'(browser) {
+    const { ctx, page } = await openWorkout(browser);
+    await id(page, 'add-exercise').click();
+    await page.keyboard.type('Zercher Lunge');
+    await page.getByText('Barbell', { exact: true }).first().click();
+    for (const set of [0, 1]) {
+      await id(page, 'add-set-0').click();
+      await id(page, `set-0-${set}-weight`).fill('95');
+      await id(page, `set-0-${set}-reps`).fill('8');
+      await id(page, `set-0-${set}-done`).click();
+    }
+    const asked = page.waitForResponse((r) => r.url().endsWith('/exercises/muscles') && r.request().method() === 'POST');
+    await id(page, 'finish-workout').click();
+    expect((await (await asked).json()).answers[0].status === 'pending', 'a new name is answered as pending');
+    await id(page, 'journal-item-0').waitFor();
+    const collected = page.waitForResponse((r) => r.url().endsWith('/exercises/muscles') && r.request().method() === 'POST');
+    await page.reload();
+    expect((await (await collected).json()).answers[0].status === 'done', 'the next start gets the muscles');
+    await id(page, 'start-workout').click();
+    await id(page, 'start-empty').click();
+    await id(page, 'add-exercise').click();
+    await page.keyboard.type('leg press');
+    await page.getByText('Quads: Zercher Lunge, today').first().waitFor({ timeout: 5000 });
     await ctx.close();
   },
 };

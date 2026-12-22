@@ -25,7 +25,8 @@
     "diagrams": "node scripts/gen-diagrams.mjs",
     "spec:sync": "node scripts/spec-sync.mjs",
     "typecheck": "tsc -b",
-    "test:e2e:ai": "scripts/e2e-web/run-ai.sh"
+    "test:e2e:ai": "scripts/e2e-web/run-ai.sh",
+    "eval:muscles": "tsx scripts/muscles-eval.ts"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.1",

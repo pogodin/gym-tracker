@@ -270,6 +270,9 @@ function words(text: string): string[] {
 
 const singular = (w: string) => (w.length > 2 ? w.replace(/s$/, '') : w);
 
+/** The server stores answers under this key, with this version. Raise it whenever a change below gives any name another key. */
+export const NAME_KEY_VERSION = 1;
+
 /** One key per exercise name: word order, case, punctuation and a plural "s" do not matter. */
 export function exerciseNameKey(name: string): string {
   return words(name).map(singular).sort().join(' ');

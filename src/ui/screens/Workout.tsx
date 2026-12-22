@@ -19,6 +19,7 @@ import { ExerciseCard, RestTimerBlock } from './ExerciseCard';
 import { cardOptions } from './cardOptions';
 import { ExercisePicker } from './ExercisePicker';
 import { requestSync } from '../../features/identity';
+import { requestMuscles } from '../../features/muscles';
 
 export function Workout() {
   const { data: workout, isFetching } = useRead(['active-workout'], getActiveWorkout);
@@ -48,6 +49,7 @@ function LiveWorkout({ workout }: { workout: WorkoutModel }) {
     if (choice) await run((ctx) => applyTemplateChoice(ctx, workout, choice, newName));
     await run((ctx) => finishWorkout(ctx, workout.id));
     void requestSync();
+    void run(requestMuscles);
     stopRest();
     navigate('/', { replace: true });
   };
