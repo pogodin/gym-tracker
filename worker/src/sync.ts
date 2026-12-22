@@ -8,6 +8,8 @@ const APPEND_ONLY = ['template_version', 'workout_version', 'layout_version'];
 export const syncRequest = z.object({
   deviceId: z.string().min(1).max(64),
   cursor: z.number().int().min(0),
+  /** Also return rows this device wrote last. Sent when reading from the beginning: after a sign-out or an app update. */
+  full: z.boolean().optional(),
   changes: z.array(z.object({
     entity: z.enum(SYNCED),
     id: z.string().min(1).max(128),
@@ -19,6 +21,16 @@ export const syncRequest = z.object({
 export type SyncRequest = z.infer<typeof syncRequest>;
 
 export interface PulledChange { entity: string; id: string; updatedAt: string; deleted: boolean; row: Record<string, unknown> | null }
+
+/**
+ * The incoming row plus every stored field it does not mention. An older app sends only the fields it knows,
+ * so without this its edit would erase what a newer app wrote. A field the app does send, null included, wins.
+ */
+const MERGED_PAYLOAD = `(SELECT json_group_object(key, json(value)) FROM (
+    SELECT i.key AS key, excluded.payload_json -> i.fullkey AS value FROM json_each(excluded.payload_json) AS i
+    UNION ALL
+    SELECT o.key, row.payload_json -> o.fullkey FROM json_each(row.payload_json) AS o
+    WHERE o.key NOT IN (SELECT key FROM json_each(excluded.payload_json))))`;
 
 const PAGE = 500;
 /** Largest /sync body. A full batch of 500 rows is normally well under 1 MB. */
@@ -48,7 +60,7 @@ export async function sync(db: D1Database, uid: string, req: SyncRequest) {
                 (SELECT seq FROM user_seq WHERE user_id = ?1) - ?3 + c.key + 1
          FROM json_each(?4) AS c WHERE true
          ON CONFLICT (user_id, entity, id) DO UPDATE SET updated_at = excluded.updated_at, deleted = excluded.deleted,
-           payload_json = excluded.payload_json, device_id = excluded.device_id, server_seq = excluded.server_seq
+           payload_json = CASE WHEN excluded.payload_json IS NULL THEN NULL ELSE ${MERGED_PAYLOAD} END, device_id = excluded.device_id, server_seq = excluded.server_seq
          WHERE excluded.updated_at > row.updated_at AND (excluded.deleted = 1 OR excluded.entity NOT IN (${APPEND_ONLY.map((e) => `'${e}'`).join(', ')}))`)
         .bind(uid, req.deviceId, n - start, json));
     }
@@ -56,7 +68,7 @@ export async function sync(db: D1Database, uid: string, req: SyncRequest) {
   statements.push(
     db.prepare(
       `SELECT entity, id, updated_at, deleted, payload_json, server_seq FROM row
-       WHERE user_id = ?1 AND server_seq > ?2 AND device_id != ?3 ORDER BY server_seq LIMIT ?4`).bind(uid, req.cursor, req.deviceId, PAGE),
+       WHERE user_id = ?1 AND server_seq > ?2 AND (device_id != ?3 OR ?5) ORDER BY server_seq LIMIT ?4`).bind(uid, req.cursor, req.deviceId, PAGE, req.full ? 1 : 0),
     db.prepare('SELECT seq FROM user_seq WHERE user_id = ?1').bind(uid));
 
   const out = await db.batch(statements);

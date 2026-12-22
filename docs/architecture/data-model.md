@@ -99,7 +99,18 @@ Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
 - **002_v2** converts today's schema: integer ids → UUIDs, `weight` (lb, as entered today) → `weight_g`, template exercises → `template_version` v1, sessions → `workout` with `template_name` copied, exercise names → `exercise` rows (kind guessed `barbell`, editable).
 - **003_enqueue_all** puts every existing row in the sync outbox, because 002 did not record the rows it converted and they were never uploaded. Rows the server already has are ignored there.
 - CI: fixture DBs for v1 and every later version are migrated to head and checked against expected rows.
-- D1 has its own migrations in `worker/migrations/` (Wrangler).
+- D1 has its own migrations in `worker/migrations/` (Wrangler). The Worker's tests run all of them in order.
+- A merged migration is never edited: `src/data/migrations.lock.test.ts` compares each file with its recorded hash.
+- A database newer than the app is refused (`NewerDatabaseError`); nothing is written to it.
+
+<!-- spec: covers=src/data/migrations/**,worker/migrations/** -->
+### Changing a schema
+
+Old and new versions of the app and the Worker run at the same time, so a change must work for both.
+
+1. **Add first, remove later.** Add the new field next to the old one and write both. Remove the old one in a later release, once no supported app version uses it. The same goes for changing what a field means, such as its unit.
+2. **A new synced column is nullable, with no default.** Older apps do not send it, and an updated app fills it from the server only where it is empty.
+3. **A rollback returns the code and leaves the database.** We write no undo scripts: they cannot bring back data from a dropped column.
 
 <!-- spec: covers=src/sync/**,worker/src/sync.ts -->
 ## Sync protocol
@@ -109,9 +120,10 @@ POST /sync  { deviceId, cursor, changes: [{entity, id, updatedAt, deletedAt, row
 →          { accepted: [ids], cursor: newCursor, changes: [...rows from other devices since cursor] }
 ```
 
-- D1 table `row(user_id, entity, id, updated_at, deleted_at, payload_json, server_seq)`; primary key `(user_id, entity, id)`. Upsert only if incoming `updated_at` > stored (last writer wins by HLC).
+- D1 table `row(user_id, entity, id, updated_at, deleted_at, payload_json, server_seq)`; primary key `(user_id, entity, id)`. Upsert only if incoming `updated_at` > stored (last writer wins by HLC). Fields the incoming row does not mention keep their stored value, so an older app cannot erase what a newer one wrote; a field sent as null is cleared.
 - Version tables (`template_version`, `workout_version`, `layout_version`) are insert-only, so they never conflict; two devices editing offline both keep their versions.
 - The Worker handles a request in **one D1 batch**: it counts as one query (the free plan allows 50 per request) and is one transaction, so sequence numbers, rows and the returned cursor always agree, even when two devices sync at the same moment. Numbers may have gaps.
 - Pull applies remote rows inside one local transaction per batch. Batches of 500 rows or about 2 MB, repeated in the same run until the outbox is empty. The Worker refuses a body over 8 MB or a single row over 900,000 characters (413).
 - Only a signed-in (linked) account may sync; an anonymous login gets 403. The app then asks once for a fresh token, because the cached one may date from before the sign-in.
+- When the synced tables or columns changed since the last sync (an app update), the app first reads everything once more with `full: true`, and only then pushes. Every read from the beginning (new phone, sign-in after a sign-out, app update) also returns the rows this device wrote itself: a phone that signed out is empty but keeps its device id. Tables an older app does not have are skipped.
 - Sync runs on app start, on resume, after finishing a workout, and every 5 min while open and online.

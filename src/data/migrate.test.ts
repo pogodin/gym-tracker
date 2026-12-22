@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { getVersion, migrate } from './migrate';
+import { getVersion, migrate, NewerDatabaseError } from './migrate';
 import { LATEST_VERSION, migrations } from './migrations';
 import { sql as legacySql } from './migrations/001_legacy';
 import { openTestDb } from './testing/openTestDb';
@@ -54,6 +54,14 @@ describe('migrations', () => {
     // v1 tables are kept as a backup.
     const [{ n }] = await db.all<{ n: number }>('SELECT COUNT(*) AS n FROM legacy_v1_session_sets');
     expect(n).toBe(3);
+  });
+
+  it('refuses a database written by a newer app and leaves it as it is', async () => {
+    const { db } = await openTestDb();
+    await migrate(db);
+    await db.exec(`PRAGMA user_version = ${LATEST_VERSION + 1}`);
+    await expect(migrate(db)).rejects.toThrow(NewerDatabaseError);
+    expect(await getVersion(db)).toBe(LATEST_VERSION + 1);
   });
 
   it('rolls back a failing step and keeps the previous version', async () => {

@@ -1,5 +1,5 @@
 // Minimal D1Database over sql.js for unit tests (prepare/bind/first/all/run/batch).
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import initSqlJs, { type Database } from 'sql.js';
@@ -39,7 +39,9 @@ class Stmt {
 export async function fakeD1(): Promise<D1Database & { queries: number }> {
   const SQL = await initSqlJs();
   const db = new SQL.Database();
-  db.exec(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../migrations/0001_init.sql'), 'utf8'));
+  // Every migration in order, the way `wrangler d1 migrations apply` runs them.
+  const dir = join(dirname(fileURLToPath(import.meta.url)), '../migrations');
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) db.exec(readFileSync(join(dir, file), 'utf8'));
   let queries = 0;
   return {
     /** Queries as D1 counts them: one per statement run on its own, one per batch. */
