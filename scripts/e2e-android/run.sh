@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Runs the acceptance flows (spec/scenarios/flows) with Maestro on a running emulator, against a
+# Worker started for this run (recorded AI answers, a stand-in for GitHub). Flows that fail run once more; one that
+# passes only then is reported as flaky. Usage: scripts/e2e-android/run.sh <apk>
+set -uo pipefail
+APK=${1:?usage: run.sh <apk>}
+cd "$(dirname "$0")/../.."
+SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
+PORT=8787
+FLOWS=/tmp/flows
+
+npx tsx scripts/e2e-web/ai-server.ts "$PORT" > worker.log 2>&1 &
+trap 'kill %1 2>/dev/null || true' EXIT
+curl -fsS --retry 30 --retry-delay 1 --retry-all-errors "http://localhost:$PORT/health" >/dev/null || { echo "::error::The local Worker did not start (not an app bug)"; cat worker.log; exit 1; }
+
+# The flows stay as written. Maestro reads the WebView through Chrome DevTools, because Android leaves
+# nodes added later out of the accessibility tree, and waits for the first screen after a cold launch.
+rm -rf "$FLOWS"; mkdir -p "$FLOWS"
+cp spec/scenarios/flows/*.yaml .github/e2e-diag/_ready.yaml "$FLOWS/"
+sed -i '1i androidWebViewHierarchy: devtools' "$FLOWS"/*.yaml
+sed -i -E 's/^- launchApp: \{ clearState: true \}$/&\n- runFlow: _ready.yaml/' "$FLOWS"/*.yaml
+
+adb reverse "tcp:$PORT" "tcp:$PORT"   # localhost on the phone is this machine
+adb install -r "$APK" || exit 1
+adb shell settings put global hide_error_dialogs 1
+adb shell am force-stop com.google.android.apps.nexuslauncher || true
+sleep 20
+
+failed() { # names of the failed flows in a JUnit report
+  python3 -c "import sys, xml.etree.ElementTree as E; print(' '.join(t.get('name') for t in E.parse(sys.argv[1]).iter('testcase') if t.find('failure') is not None or t.find('error') is not None))" "$1"
+}
+
+ALL=$(ls "$FLOWS"/*.yaml | grep -v '/_')
+echo "### Acceptance flows on the Android emulator" >> "$SUMMARY"
+if maestro test --format junit --output maestro-report.xml --debug-output maestro-debug $ALL; then
+  echo "All $(echo "$ALL" | wc -l) flows passed." >> "$SUMMARY"; exit 0
+fi
+FIRST=$(failed maestro-report.xml)
+[ -n "$FIRST" ] || { echo "::error::Maestro failed without naming a flow"; exit 1; }
+if maestro test --format junit --output maestro-report-retry.xml --debug-output maestro-debug $(printf "$FLOWS/%s.yaml " $FIRST); then
+  echo "::warning::Flaky flows, passed only on the second attempt: $FIRST"
+  echo "**Flaky**, passed only on the second attempt: $FIRST" >> "$SUMMARY"
+  exit 0
+fi
+SECOND=$(failed maestro-report-retry.xml)
+echo "::error::Flows failed twice: $SECOND"
+echo "**Failed twice:** $SECOND. Screenshots are in the maestro-results artifact." >> "$SUMMARY"
+adb logcat -d | grep -E "Capacitor/Console" | grep -iE "error|uncaught|warn" | tail -60
+exit 1
