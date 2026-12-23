@@ -1,6 +1,9 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { casesIn, problems, rulesIn } from './proof.mjs';
+import { casesIn, exec, problems, rulesIn } from './proof.mjs';
 
 // The map is spec/proof/*.yaml. What it is and how to add a case: docs/testing/proof-map.md.
 describe('proof map', () => {
@@ -30,4 +33,12 @@ AA-2:
   ])('refuses %s', (_, yaml, message) => expect(check(yaml)).toContain(message));
   it('refuses a flow that proves nothing', () => expect(check(good, { flows: ['b.yaml'] })).toContain('b.yaml proves no case'));
   it('refuses a test that names an unknown rule', () => expect(check(good, { named: new Map([['ZZ-1', ['b.test.ts']]]) })).toContain('ZZ-1 is named by'));
+  it('stops a run that never ends, with everything it started', async () => {
+    const late = join(mkdtempSync(join(tmpdir(), 'exec-')), 'late');
+    const { code, out } = await exec('bash', ['-c', `(sleep 1; touch '${late}') & wait`], '.', {}, 300);
+    expect(code).toBeNull();
+    expect(out).toContain('did not finish in 0.3 s');
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(existsSync(late)).toBe(false);   // the child was stopped too
+  });
 });

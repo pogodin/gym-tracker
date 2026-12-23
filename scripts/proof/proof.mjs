@@ -102,13 +102,20 @@ function makeCopy(dir) {
   return dir;
 }
 
-function exec(cmd, args, cwd, env = {}) {
+const LIMIT_MS = 5 * 60_000; // one break takes seconds; a break that makes the code loop would otherwise never end
+
+/** Runs a command in its own process group, so that at the time limit everything it started stops too. */
+export function exec(cmd, args, cwd, env = {}, limit = LIMIT_MS) {
   return new Promise((done) => {
-    const p = spawn(cmd, args, { cwd, env: { ...process.env, GITHUB_STEP_SUMMARY: '', ...env } });
+    const p = spawn(cmd, args, { cwd, env: { ...process.env, GITHUB_STEP_SUMMARY: '', ...env }, detached: true });
     let out = '';
+    const stop = setTimeout(() => {
+      out += `\ndid not finish in ${limit / 1000} s: does the break make the code loop forever? Choose another`;
+      process.kill(-p.pid, 'SIGKILL');
+    }, limit);
     p.stdout.on('data', (d) => { out += d; });
     p.stderr.on('data', (d) => { out += d; });
-    p.on('close', (code) => done({ code, out }));
+    p.on('close', (code) => { clearTimeout(stop); done({ code, out }); });
   });
 }
 

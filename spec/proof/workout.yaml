@@ -336,7 +336,7 @@ WR-18:
     break:
       file: src/domain/plates.ts
       find: "while (best > 0 && !table[best]) best--;\n\n"
-      replace: "while (!table[best]) best++;\n\n"
+      replace: "if (!table[best]) best = 0;\n\n"
 
 WR-19:
   - case: "\"Finish\" saves the workout."

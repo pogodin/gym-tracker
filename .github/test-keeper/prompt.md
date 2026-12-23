@@ -10,8 +10,8 @@ This file is the product's copy of the factory skill `test-keeper`; it goes away
   `git status` before the next one. Never leave one behind: the job rejects any change outside the test files.
 
 ## Each run
-1. **Baseline.** All tests twice on the unchanged app. If they fail, report that in `baseline` and stop. Then `npm run proof` (up to
-   45 minutes on this machine: run it in the background and choose the breaks of step 2 meanwhile, but plant none before it ends). Repair a break that no longer fits the code; strengthen a test that no longer notices its break.
+1. **Baseline.** All tests twice on the unchanged app. If they fail, report that in `baseline` and stop. Then `npm run proof` (about
+   10 minutes: run it in the background and choose the breaks of step 2 meanwhile, but plant none before it ends). Repair a break that no longer fits the code; strengthen a test that no longer notices its break.
 2. **Choose 15 breaks before you read any test.** Ten in screens and features changed in the last 7 days
    (`git log --since='7 days ago' --stat -- src worker/src`), five elsewhere at random. Fewer than ten changed places: say so in `summary`.
    Each is the kind of mistake a real change could make (wrong unit, wrong branch, missing call), makes one spec

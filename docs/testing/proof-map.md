@@ -40,7 +40,7 @@ Set `PW_CHROMIUM` to use a preinstalled Chromium. Breaks are planted in a tempor
 ## Adding or repairing a case
 
 1. One case for each part of the rule that can break on its own. Write it as a statement about the app.
-2. Choose a break that a real change could make and that leaves the rest of the app working. `find` must occur exactly once in the file. A break that stops the app from starting is refused.
+2. Choose a break that a real change could make and that leaves the rest of the app working. `find` must occur exactly once in the file. A break that stops the app from starting is refused. So is one that makes the code loop forever: a run is stopped after 5 minutes.
 3. Run it. `NOT PROVEN ... still passes` means that the test is too weak, or that the break changes nothing a user could notice. Find out which before changing either.
 
 Free: adding cases, closing a gap, repairing a break, raising a floor. Sergey decides (`spec-guard`): removing or rewording a case, a lower level, a new gap or manual check, a lower floor.

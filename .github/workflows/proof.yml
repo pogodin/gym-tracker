@@ -18,11 +18,11 @@ permissions:
 jobs:
   proof:
     runs-on: ubuntu-24.04   # Playwright has no Chromium build for 26.04 yet
-    timeout-minutes: 45
+    timeout-minutes: 20
     strategy:
       fail-fast: false   # one run shows every case that is not proven
       matrix:
-        part: [1, 2, 3, 4]   # all breaks take over half an hour on one machine
+        part: [1, 2, 3, 4]   # about 3 minutes each
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0, persist-credentials: false }
