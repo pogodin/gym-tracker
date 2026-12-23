@@ -47,6 +47,9 @@ Every interactive block exposes stable ids. Indexes are 0-based positions on the
 | TP-2, TP-3 | flows/template-versions.yaml |
 | TP-4, HI-4, HI-5 | flows/template-delete-keeps-history.yaml |
 | HI-2, HI-3 | flows/edit-past-workout.yaml |
+| HI-3 (timed exercise) | flows/restore-timed-version.yaml |
+| TP-5 (type of a new exercise) | flows/template-exercise-types.yaml |
+| AI-8 (undo takes back one change) | flows/ai-undo-one-change.yaml |
 | AC-3 | rules/units.json, flows/units-switch.yaml |
 | AI-4, AI-5 | flows/ai-unmet-request.yaml + Worker test (issue body has no personal data) |
 | AI-7, AI-9 | Worker validator tests (ops touching data or locked blocks are rejected) |

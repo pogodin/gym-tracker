@@ -56,3 +56,20 @@ describe('access to /sync (AC-1)', () => {
     expect(await stored(e)).toBe(0);
   });
 });
+
+describe('who may add names to the shared muscle table (TP-8)', () => {
+  const ask = async (e: Env, bearer: string) => {
+    const res = await app.request('/exercises/muscles', {
+      method: 'POST', headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ names: ['Zercher Lunge'] }),
+    }, e);
+    const { results } = await e.DB.prepare('SELECT name FROM exercise_muscles').all<{ name: string }>();
+    return [res.status, results.map((r) => r.name)];
+  };
+
+  it('an anonymous login gets an answer but its new name is not stored; after linking to Google it is', async () => {
+    const e = { ...await prod(), AI_MODE: 'recorded' };
+    expect(await ask(e, await token('anon1', 'anonymous', {}))).toEqual([200, []]);
+    expect(await ask(e, await token('anon1', 'anonymous', { 'google.com': ['1'] }))).toEqual([200, ['Zercher Lunge']]);
+  });
+});
