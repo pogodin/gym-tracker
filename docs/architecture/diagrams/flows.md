@@ -5,7 +5,7 @@ Hand-written; the marker above each section names the code it describes ([how th
 <!-- spec: covers=src/sync/**,worker/src/sync.ts,src/features/identity.ts -->
 ## 1. A sync round
 
-Runs on start, on resume, after a workout and every five minutes, only for a linked (non-anonymous) account. Code: `src/sync/engine.ts`, `worker/src/sync.ts`.
+Runs on start, on resume, after a workout, every five minutes and on "Sync now", only for a linked (non-anonymous) account. Code: `src/sync/engine.ts`, `worker/src/sync.ts`.
 
 ```mermaid
 sequenceDiagram

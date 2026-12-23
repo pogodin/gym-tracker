@@ -25,7 +25,7 @@ export const syncEnabled = () => apiConfigured() && !!account && !account.anonym
 
 let onSynced: () => void = () => {};
 let ctxRef: DataContext | null = null;
-let running: Promise<void> | null = null;
+let running: Promise<boolean> | null = null;
 
 async function send(body: Parameters<Transport>[0]): Promise<SyncResponse> {
   const post = (freshToken: boolean) => apiFetch('/sync', { method: 'POST', body: JSON.stringify(body) }, freshToken);
@@ -36,9 +36,12 @@ async function send(body: Parameters<Transport>[0]): Promise<SyncResponse> {
   return (await res.json()) as SyncResponse;
 }
 
-/** Runs one sync now (coalesced). Safe to call often: start, resume, after a workout, every few minutes. */
-export function requestSync(): Promise<void> {
-  if (!ctxRef || !syncEnabled()) return Promise.resolve();
+/**
+ * Runs one sync now (coalesced). Safe to call often: start, resume, after a workout, every few minutes.
+ * Never throws: false means it did not finish (offline, server error, not signed in).
+ */
+export function requestSync(): Promise<boolean> {
+  if (!ctxRef || !syncEnabled()) return Promise.resolve(false);
   const ctx = ctxRef;
   running ??= (async () => {
     try {
@@ -53,8 +56,10 @@ export function requestSync(): Promise<void> {
       } finally {
         if (pulled > 0) onSynced();
       }
+      return true;
     } catch {
       // Offline or server error: the outbox keeps the changes; the next run retries.
+      return false;
     } finally {
       running = null;
     }

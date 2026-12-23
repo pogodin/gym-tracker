@@ -89,6 +89,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 - **Conflicts**: last writer wins per row by clock. Version snapshots are append-only, so an older edit is never lost, only superseded and still visible in version history.
 - **App versions differ between phones**: the server keeps stored fields that an older app does not send, an older app skips tables it does not have, and an app that was updated reads everything once more to pick up what it skipped.
 - New device / reinstall: full pull, then normal sync.
+- **A failed sync** (offline, server error) is silent in the background: the outbox keeps the changes and the next run retries. Only "Sync now" (Profile → Account) tells the user, because they asked.
 - **Sign-out** (decided 2026-12-22): sync first, then sign out and remove all user data and the sync position from the phone (`signOutAccount` in `src/features/account.ts`); the data stays in the account. If changes could not be saved (offline), the user is asked before they are lost. So one phone holds one account's data at a time, and the next account pulls from the beginning.
 - Account delete (AC-6), in this order: Worker deletes all D1 rows for the uid, the app deletes the local data, then the Firebase user. If the first step fails nothing is deleted; if only the last one fails (Firebase asks for a recent sign-in) the user is told the data is gone and how to remove the sign-in itself (`src/features/account.ts`).
 

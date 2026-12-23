@@ -7,7 +7,7 @@ import type { Account } from '../../platform/auth';
 
 const identity = vi.hoisted(() => ({
   account: null as Account | null,
-  requestSync: vi.fn(async () => {}),
+  requestSync: vi.fn(async () => true),
   continueWithGoogle: vi.fn(async (): Promise<Account | null> => null),
 }));
 vi.mock('../../features/identity', () => ({
@@ -69,11 +69,22 @@ describe('account buttons (AC-1)', () => {
     expect(identity.requestSync).not.toHaveBeenCalled();
   });
 
-  it('"Sync now" starts a sync', async () => {
+  it('"Sync now" runs a sync and says so when it is done', async () => {
     await show(linked);
     await press('Account');
     expect(identity.requestSync).not.toHaveBeenCalled();
     await press('Sync now');
-    expect(identity.requestSync).toHaveBeenCalled();
+    expect(identity.requestSync).toHaveBeenCalledTimes(1);
+    expect(onMessage).toHaveBeenCalledWith('Synced.');
+    expect(dialog()).toBeNull();
+  });
+
+  it('"Sync now" never says "Synced." when the sync failed, for example offline', async () => {
+    identity.requestSync.mockResolvedValueOnce(false);
+    await show(linked);
+    await press('Account');
+    await press('Sync now');
+    expect(onMessage).not.toHaveBeenCalled();
+    expect(dialog()?.textContent).toContain('Could not sync');
   });
 });
