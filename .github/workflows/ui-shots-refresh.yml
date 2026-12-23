@@ -12,6 +12,7 @@ permissions:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    environment: { name: factory, deployment: false }   # its keys open only for runs from main
     timeout-minutes: 45   # may wait for pictures that are being taken right now
     steps:
       - uses: actions/checkout@v7

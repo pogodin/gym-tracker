@@ -54,6 +54,7 @@ jobs:
       (github.event.pull_request.user.login == 'pogodin' || github.event.pull_request.user.login == 'dependabot[bot]') &&
       vars.FACTORY_AGENTS != 'off'
     runs-on: ubuntu-latest
+    environment: { name: factory, deployment: false }   # its keys open only for runs from main
     timeout-minutes: 80   # up to 25 for the pictures, up to 45 for the other checks
     env:
       GH_TOKEN: ${{ github.token }}
@@ -224,6 +225,7 @@ jobs:
       github.event.label.name == 'decision:approved' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    environment: { name: factory, deployment: false }   # its keys open only for runs from main
     timeout-minutes: 40
     env:
       GH_TOKEN: ${{ github.token }}

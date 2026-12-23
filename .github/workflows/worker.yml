@@ -15,6 +15,7 @@ concurrency: { group: worker-deploy, cancel-in-progress: false }
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment: { name: factory, deployment: false }   # its keys open only for runs from main
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: 339083714f495cd22be859989f67bc22
