@@ -72,7 +72,10 @@ def trees(x):
         for v in x.values(): yield from trees(v)
     elif isinstance(x, list):
         for v in x: yield from trees(v)
-for f in glob.glob('maestro-debug/**/commands*.json', recursive=True, include_hidden=True):
+files = [f for f in glob.glob('maestro-debug/**/*', recursive=True, include_hidden=True) if not f.endswith('.png')]
+print('REPORT FILES', *files, sep='\n  ')
+for f in files:
+    if not f.endswith('.json'): continue
     for t in trees(json.load(open(f))):
         print('SCREEN', f)
         for n in nodes(t): print('  ', json.dumps(n, ensure_ascii=False))

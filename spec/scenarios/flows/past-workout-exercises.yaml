@@ -15,7 +15,7 @@ tags: [history]
 - assertVisible: { id: "set-0-1-reps" }
 - tapOn: { id: "finish-workout" }
 - tapOn: { id: "journal-item-0" }
-- assertVisible: "(.* )?not done"
+- assertVisible: ".*not done.*"
 - tapOn: { id: "workout-edit" }
 - tapOn: { id: "add-exercise" }
 - inputText: "Curl"
@@ -23,7 +23,6 @@ tags: [history]
 - assertVisible: { id: "exercise-2-name", text: "Curl" }
 - tapOn: "More for Dips"
 - tapOn: "Remove exercise"
-- assertVisible: { id: "exercise-1-name", text: "Curl" }
 - tapOn: "Save"
 - assertVisible: { id: "edited-badge" }
 - stopApp

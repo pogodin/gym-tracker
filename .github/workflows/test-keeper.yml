@@ -86,7 +86,7 @@ jobs:
           git checkout -q -b "$branch"
           git commit -qm "Add tests for gaps found by the test keeper"
           git -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push -q origin "$branch"
-          printf 'Tests for gaps the weekly test keeper found. Each was seen to fail on a planted break, according to the keeper; the numbers and the breaks are in its report ([run](%s)).\n\nOnly tests change. The new tests, the unit tests and all browser flows passed on the unchanged app in that run.\n' "$RUN" > /tmp/body.md
+          printf 'Tests for gaps the weekly test keeper found. Each was seen to fail on a planted break, according to the keeper; the numbers and the breaks are in its report ([run](%s)).\n\nOnly tests change. The new tests, the unit tests and all browser flows passed on the unchanged app in that run.\n\nNo spec impact: only tests were added, the app works as before.\n\nNo visible change: only tests were added.\n' "$RUN" > /tmp/body.md
           url=$(gh api "repos/$REPO/pulls" -f title="Add tests for gaps found by the test keeper" -f head="$branch" -f base=main -F body=@/tmp/body.md --jq .html_url)
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Publish the numbers
