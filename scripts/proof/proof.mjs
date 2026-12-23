@@ -210,6 +210,8 @@ async function main(args) {
   let chosen = cases.filter((c) => BREAKABLE.includes(c.level));
   if (args[0] === '--changed') chosen = changedSince(args[1], chosen);
   else if (args.length) chosen = chosen.filter((c) => args.includes(c.rule));
+  const [part, parts] = (process.env.PROOF_PART || '1/1').split('/').map(Number); // CI shares the breaks out over machines
+  chosen = chosen.filter((_, i) => i % parts === part - 1);
   if (!chosen.length) { console.log('No case to prove.'); return 0; }
   const bad = await prove(chosen);
   const line = `${chosen.length - bad.length} of ${chosen.length} planted breaks were noticed.`;

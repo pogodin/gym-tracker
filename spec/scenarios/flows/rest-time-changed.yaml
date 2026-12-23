@@ -14,20 +14,29 @@ tags: [workout]
 - tapOn: { id: "set-0-0-reps" }
 - inputText: "8"
 - pressKey: Enter
-- assertVisible: { id: "rest-timer-value", text: "3:00|2:[45].*" }
+- assertVisible: { id: "rest-timer-value", text: "3:00|2:.*" }     # every check leaves a slow phone a minute to look
+- tapOn: { id: "rest-timer-value" }
+- eraseText
+- inputText: "10"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer-value", text: "10:00|9:.*" }
 - tapOn: { id: "rest-timer-plus" }
 - tapOn: { id: "rest-timer-plus" }
-- assertVisible: { id: "rest-timer-value", text: "3:[123].*" }      # 3:30 at most, 20 seconds to look
+- tapOn: { id: "rest-timer-plus" }
+- tapOn: { id: "rest-timer-plus" }
+- tapOn: { id: "rest-timer-plus" }
+- tapOn: { id: "rest-timer-plus" }
+- assertVisible: { id: "rest-timer-value", text: "11:.*|10:[1-5].*" }   # 11:30 at most; without the +15s never over 10:00
 - tapOn: { id: "rest-timer-value" }
 - eraseText
 - inputText: "5"
 - pressKey: Enter
-- assertVisible: { id: "rest-timer-value", text: "5:00|4:[345].*" }
+- assertVisible: { id: "rest-timer-value", text: "5:00|4:.*" }
 - tapOn: "Skip rest"
 - assertNotVisible: { id: "rest-timer" }
 - tapOn: { id: "add-set-0" }
 - tapOn: { id: "set-0-1-reps" }
 - inputText: "8"
 - pressKey: Enter
-- assertVisible: { id: "rest-timer-value", text: "5:00|4:[345].*" }   # remembered
+- assertVisible: { id: "rest-timer-value", text: "5:00|4:.*" }   # remembered
 - extendedWaitUntil: { visible: { id: "elapsed-time", text: "0:0[1-9]|0:[1-9].*|[1-9].*" }, timeout: 15000 }

@@ -26,7 +26,7 @@ HI-4:
 
 - **`npm test`**: every Must rule has a case, every case has a test that exists, every flow proves something, no test names an unknown rule.
 - **On a pull request** (`proof` workflow): the breaks of the cases it adds or edits, and of cases whose test file it touches.
-- **Every night**: all breaks, about 10 minutes. A failure opens an issue labelled `proof-map`. Usually a refactor moved the line that the break replaces.
+- **Every night**: all breaks, shared out over four machines (`PROOF_PART=2/4` runs the second part). A failure opens an issue labelled `proof-map`. Usually a refactor moved the line that the break replaces.
 - **Coverage floors**: `npm test` fails when the unit tests run less of the logic than `scripts/proof/coverage-floors.json` says. Screens have no floor: flows cover them.
 
 ```bash
