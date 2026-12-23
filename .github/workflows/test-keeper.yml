@@ -61,6 +61,7 @@ jobs:
     needs: keep
     if: always() && needs.keep.result != 'skipped'
     runs-on: ubuntu-latest
+    environment: { name: factory, deployment: false }   # its keys open only for runs from main
     timeout-minutes: 10
     permissions: { contents: read, issues: write }
     steps:
