@@ -38,6 +38,10 @@ Escalate (verdict "escalate") when the PR, even if well made:
 - changes how any screen looks, down to wording or colour (there are pictures in ./ui-pictures): nobody but Sergey
   can approve an interface change, and only with its before/after pictures in front of him;
 - carries a gate:* label, or the deterministic checks forced escalation.
+Changes to the escalation rules (.github/ai-review/escalate.py) are "this reviewer", with one exception: when the
+prompt says they were proven from main, judge them as code and approve a sound refinement. Still escalate if the
+change recognises particular pull requests or test cases (names, numbers, SHAs, fixture text), adds a new kind of
+rule rather than refining one, removes a signal, or does more than its description says.
 Do not escalate: bug fixes, refactors, tests, implementation that follows the spec, dependency patch
 bumps, docs that decide nothing.
 

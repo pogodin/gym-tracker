@@ -257,7 +257,10 @@ case "$verdict" in
     if wait_for_ci; then
       # Success goes on before the merge: branch protection may require the ai-review status.
       status success "AI approved"
-      if ! merge; then
+      if merge; then
+        # A rule change that skipped Sergey is listed in his digest with its revert link.
+        [ -z "${RULES_CHANGED:-}" ] || label_add "rules:changed-without-sergey"
+      else
         status error "AI approved, merge failed"
         printf 'AI review approved and checks passed, but the merge failed (see the workflow log). A new push re-runs the review.%s' "$footer" | comment
         exit 1
