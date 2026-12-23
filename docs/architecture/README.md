@@ -103,7 +103,7 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 
 `POST /exercises/muscles` takes up to 20 exercise names the app's catalogue lacks and returns what is known at once. For signed-in users it stores new names in D1 as pending and asks Claude Haiku after the response, one call for all of them; the phone collects the answer at its next request (app start, resume, finished workout). The model can answer only with muscles from our list. Limits: 30 new names per person and 500 in total per UTC day. Names go to Anthropic without any user data. Design: [decision 0002](../decisions/0002-exercise-catalogue-and-muscles.md). `muscles-eval.yml` checks the answers of the real model when the prompt or the catalogue changes (about 2 cents a run).
 
-<!-- spec: covers=.github/workflows/ci.yml,.github/workflows/spec-sync.yml,scripts/spec-trace.mjs,scripts/spec-sync.mjs -->
+<!-- spec: covers=.github/workflows/ci.yml,.github/workflows/spec-sync.yml,scripts/spec-sync.mjs -->
 ## 7. Testing and checks
 
 | Layer | Tool | Runs |
@@ -113,7 +113,8 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 | Layout ops & AI output validation | Vitest with recorded AI answers (no live LLM in CI) | every PR |
 | Worker | Vitest + `@cloudflare/vitest-pool-workers` (local D1) | every PR |
 | Import boundaries | ESLint `no-restricted-imports` (section 3) | every PR |
-| Spec in step with code | rule trace and generated diagrams in `npm test`; spec-sync links ([diagrams/README.md](diagrams/README.md)) in the `spec-sync` workflow; Dependabot's version updates get the "no spec impact" line from the workflow | every PR |
+| Spec in step with code | generated diagrams in `npm test`; spec-sync links ([diagrams/README.md](diagrams/README.md)) in the `spec-sync` workflow; Dependabot's version updates get the "no spec impact" line from the workflow | every PR |
+| Every rule has a proof | [proof map](../testing/proof-map.md): each case of a rule names its test and a planted break the test must notice; `proof.yml` plants them. Unit tests have coverage floors for the logic folders | every PR (changed cases), every night (all) |
 | End-to-end | **Maestro** flows in `spec/scenarios/flows/` on Android emulator (test build, `e2e-android.yml`); the iOS simulator is planned | every PR |
 | Release check | the exact APK people install, on an Android emulator: real sign-in, a workout, a second phone, account deletion ([spec/scenarios/release](../../spec/scenarios/release/README.md)) | every PR (blocks the merge), and `main` before publishing |
 | What the PR changes on screen | before/after screenshots of every changed screen for the decision card ([ui-screenshots.md](../testing/ui-screenshots.md)) | every PR that can change a screen |

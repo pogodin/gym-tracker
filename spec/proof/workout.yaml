@@ -1,0 +1,402 @@
+# Which test proves each case of the rules in ../features/workout.md, and the break it must notice. docs/testing/proof-map.md
+
+WR-1:
+  - case: "A workout starts with last time's sets."
+    level: flow
+    check: spec/scenarios/flows/previous-sets.yaml
+    break:
+      file: src/data/repos/workouts.ts
+      find: "for (const s of p.sets) await insertSet"
+      replace: "for (const s of p.sets.slice(0, 1)) await insertSet"
+  - case: "The last time counts in any workout, not only of this template."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-1 a template takes the sets from the last time the exercise was done, even in another workout"
+    break:
+      file: src/domain/workoutRules.ts
+      find: "previous.get(exerciseId) ?? lastById.get(exerciseId) ?? []"
+      replace: "lastById.get(exerciseId) ?? []"
+  - case: "A skipped set is offered again."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-1 a skipped set is offered again; only removing a set changes the count"
+    break:
+      file: src/domain/workoutRules.ts
+      find: "previous.filter((s) => !s.isWarmup)\n"
+      replace: "previous.filter((s) => !s.isWarmup && s.done)\n"
+  - case: "An exercise added by hand arrives with last time's sets too."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-1 an exercise added by hand arrives with the weight and reps of each set from last time"
+    break:
+      file: src/data/repos/workouts.ts
+      find: "if (finished_at === null) {"
+      replace: "if (finished_at !== null) {"
+
+WR-2:
+  - case: "The first workout of a template has its exercises, without sets."
+    level: unit
+    check: src/domain/workoutRules.test.ts
+    test: "WR-2 template exercises with no sets when there is no previous workout"
+    break:
+      file: src/domain/workoutRules.ts
+      find: "const ids = templateExerciseIds ?? (last"
+      replace: "const ids = (last"
+
+WR-3:
+  - case: "With neither, the workout is empty."
+    level: unit
+    check: src/domain/workoutRules.test.ts
+    test: "WR-3 empty with neither"
+    break:
+      file: src/domain/workoutRules.ts
+      find: "(last ?? []).map((e) => e.exerciseId);"
+      replace: "(last ?? [{ exerciseId: '', sets: [] }]).map((e) => e.exerciseId);"
+
+WR-4:
+  - case: "A new set takes the last set's weight."
+    level: unit
+    check: src/domain/workoutRules.test.ts
+    test: "takes the last working set weight; explicit wins; warm-ups ignored"
+    break:
+      file: src/domain/workoutRules.ts
+      find: "working[working.length - 1].weightG : null"
+      replace: "working[0].weightG : null"
+  - case: "A weight given explicitly wins."
+    level: unit
+    check: src/domain/workoutRules.test.ts
+    test: "takes the last working set weight; explicit wins; warm-ups ignored"
+    break:
+      file: src/domain/workoutRules.ts
+      find: "if (explicit !== undefined && explicit !== null) return explicit;"
+      replace: ""
+
+WR-5:
+  - case: "Numbers continue from the highest one."
+    level: unit
+    check: src/domain/workoutRules.test.ts
+    test: "continues from the highest working set number, keeping gaps"
+    break:
+      file: src/domain/workoutRules.ts
+      find: ".reduce((max, s) => Math.max(max, s.setNumber), 0) + 1"
+      replace: ".length + 1"
+
+WR-6:
+  - case: "After a move the positions are still 0 to n-1."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-10/WR-6 reorder and remove keep positions 0..n-1"
+    break:
+      file: src/data/repos/workouts.ts
+      find: "      [position, ctx.hlc.now(), ctx.deviceId, id]);"
+      replace: "      [position + 1, ctx.hlc.now(), ctx.deviceId, id]);"
+
+WR-7:
+  - case: "\"Empty workout\" starts one."
+    level: flow
+    check: spec/scenarios/flows/empty-workout-reorder-remove.yaml
+    break:
+      file: src/ui/screens/Start.tsx
+      find: "onClick={() => start(null)}"
+      replace: "onClick={() => navigate('/')}"
+
+WR-8:
+  - case: "The app reopens with the unfinished workout."
+    level: flow
+    check: spec/scenarios/flows/empty-workout-reorder-remove.yaml
+    break:
+      file: src/features/start.ts
+      find: "return hasActiveWorkout && pathname === '/';"
+      replace: "return hasActiveWorkout && pathname === '-';"
+  - case: "Starting again continues it instead of making a second one."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-3/WR-7 empty workout; WR-8 resumes instead of duplicating"
+    break:
+      file: src/data/repos/workouts.ts
+      find: "if (active) return active.id;"
+      replace: ""
+
+WR-9:
+  - case: "\"Last time\" shows the weight and reps of the same set."
+    level: flow
+    check: spec/scenarios/flows/previous-sets.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "{prev ? fmtSet(prev, unit) || '–' : '–'}</div>"
+      replace: "{'–'}</div>"
+  - case: "A tap on the grey suggestion fills it in."
+    level: flow
+    check: spec/scenarios/flows/previous-sets.yaml
+    break:
+      file: src/ui/kit/NumberField.tsx
+      find: "if (text === '' && placeholder !== null && placeholder !== undefined) change(String(placeholder));\n        else input"
+      replace: "input"
+  - case: "Typing other numbers does not change \"Last time\"."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-9 changing a suggested set leaves last time as it was"
+    break:
+      file: src/data/repos/workouts.ts
+      find: "AND w.finished_at IS NOT NULL AND w.deleted_at IS NULL AND w.id != ?"
+      replace: "AND w.deleted_at IS NULL AND ? IS NOT NULL"
+
+WR-10:
+  - case: "Entering reps marks a set done."
+    level: flow
+    check: spec/scenarios/flows/workout-from-template.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "{s.done && <span"
+      replace: "{!s.done && <span"
+  - case: "Emptying the field or typing 0 makes it not done."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-10 entering reps marks a set done, emptying them or typing 0 clears it; a new weight alone does not"
+    break:
+      file: src/domain/workoutRules.ts
+      find: "return (entered ?? 0) > 0;"
+      replace: "return (entered ?? 0) >= 0;"
+  - case: "An exercise can be moved."
+    level: flow
+    check: spec/scenarios/flows/empty-workout-reorder-remove.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "moveWorkoutExercise(ctx, workoutId, index, index + 1)"
+      replace: "moveWorkoutExercise(ctx, workoutId, index, index)"
+  - case: "An exercise can be removed."
+    level: flow
+    check: spec/scenarios/flows/empty-workout-reorder-remove.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "void run((ctx) => removeWorkoutExercise(ctx, we.id));"
+      replace: "void removeWorkoutExercise;"
+  - case: "A set can be removed."
+    level: flow
+    check: spec/scenarios/flows/empty-workout-reorder-remove.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "void run((ctx) => removeSet(ctx, s.id));"
+      replace: "void s; void removeSet;"
+
+WR-11:
+  - case: "A timed exercise records seconds."
+    level: flow
+    check: spec/scenarios/flows/timed-and-bodyweight.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "...(timed ? { durationS: n } : { reps: n })"
+      replace: "...(timed && n === -1 ? { durationS: n } : { reps: n })"
+  - case: "A bodyweight set is saved without a weight."
+    level: flow
+    check: spec/scenarios/flows/timed-and-bodyweight.yaml
+    break:
+      file: src/ui/screens/History.tsx
+      find: "? String(fromGrams(s.weightG, unit)) : 'BW'"
+      replace: "? String(fromGrams(s.weightG, unit)) : '0'"
+
+WR-12:
+  - case: "\"Update template\" changes the template."
+    level: flow
+    check: spec/scenarios/flows/template-change-prompt.yaml
+    break:
+      file: src/ui/screens/Workout.tsx
+      find: "onClick={() => done('update')}"
+      replace: "onClick={() => done('once')}"
+  - case: "\"Save as new template\" makes a second one."
+    level: flow
+    check: spec/scenarios/flows/template-change-save-as-new.yaml
+    break:
+      file: src/ui/screens/Workout.tsx
+      find: "onClick={() => done('new')}"
+      replace: "onClick={() => done('once')}"
+  - case: "\"Only this time\" leaves the template alone."
+    level: flow
+    check: spec/scenarios/flows/template-change-only-this-time.yaml
+    break:
+      file: src/ui/screens/Workout.tsx
+      find: "onClick={() => done('once')}"
+      replace: "onClick={() => done('update')}"
+
+WR-13:
+  - case: "Entering reps starts the countdown."
+    level: flow
+    check: spec/scenarios/flows/workout-from-template.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "if (options.startRest &&"
+      replace: "if (!options.startRest &&"
+
+WR-14:
+  - case: "3:00 the first time."
+    level: unit
+    check: spec/scenarios/rules/rest-timer.json
+    test: "first time"
+    break:
+      file: src/domain/restTimer.ts
+      find: "DEFAULT_REST_SECONDS = 180"
+      replace: "DEFAULT_REST_SECONDS = 120"
+  - case: "\"+15\" adds 15 seconds."
+    level: flow
+    check: spec/scenarios/flows/rest-time-changed.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "onClick={() => adjust(15)}"
+      replace: "onClick={() => adjust(0)}"
+  - case: "A typed time is used."
+    level: flow
+    check: spec/scenarios/flows/rest-time-changed.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "    rest.setTotal(seconds);\n"
+      replace: ""
+  - case: "The last value is remembered for the exercise."
+    level: flow
+    check: spec/scenarios/flows/rest-time-changed.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "updateExercise(ctx, exerciseId, { restSeconds: seconds })"
+      replace: "updateExercise(ctx, exerciseId, {})"
+  - case: "A number up to 10 is minutes, a larger one seconds."
+    level: unit
+    check: src/domain/restTimer.test.ts
+    test: "reads a small bare number as minutes and a larger one as seconds"
+    break:
+      file: src/domain/restTimer.ts
+      find: "n <= 10 ? n * 60 : n"
+      replace: "n <= 9 ? n * 60 : n"
+  - case: "The result stays between 15 seconds and 60 minutes."
+    level: unit
+    check: src/domain/restTimer.test.ts
+    test: "keeps the result between 15 seconds and 60 minutes"
+    break:
+      file: src/domain/restTimer.ts
+      find: "return Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, seconds));"
+      replace: "return seconds;"
+  - case: "Text that is not a time is ignored."
+    level: unit
+    check: src/domain/restTimer.test.ts
+    test: "rejects what is not a time, so the old value stays"
+    break:
+      file: src/domain/restTimer.ts
+      find: "if (Number(parts[2]) > 59) return null;"
+      replace: ""
+
+WR-15:
+  - case: "Sound and vibration when the countdown ends, also on a locked phone."
+    level: manual
+    reason: "an emulator has no speaker or motor to observe; checked on a real phone"
+
+WR-16:
+  - case: "The assistant can hide the timer."
+    level: flow
+    check: spec/scenarios/flows/ai-remove-rest-timer.yaml
+    break:
+      file: src/ui/layout/blocks.ts
+      find: "{ position: z.enum(['top', 'bottom']).optional() }),"
+      replace: "{ position: z.enum(['top', 'bottom']).optional() }, true),"
+
+WR-17:
+  - case: "Four steps, rounded to weights that can be loaded."
+    level: unit
+    check: spec/scenarios/rules/warmup.json
+    test: "225 lb"
+    break:
+      file: src/domain/warmup.ts
+      find: "pct: 0.7,"
+      replace: "pct: 0.75,"
+  - case: "Steps below the bar are skipped."
+    level: unit
+    check: spec/scenarios/rules/warmup.json
+    test: "light weight skips steps below the bar"
+    break:
+      file: src/domain/warmup.ts
+      find: "    if (raw < config.bar) continue;\n    const weight = nearestLoadable(raw, config);\n    if (weight <= config.bar) continue;\n"
+      replace: "    const weight = nearestLoadable(raw, config);\n"
+  - case: "They come before the first working set."
+    level: flow
+    check: spec/scenarios/flows/warmup-and-plates.yaml
+    break:
+      file: src/data/repos/workouts.ts
+      find: "const SET_ORDER = 'is_warmup DESC,"
+      replace: "const SET_ORDER = 'is_warmup,"
+
+WR-18:
+  - case: "The calculator opens with the plates for this weight."
+    level: flow
+    check: spec/scenarios/flows/warmup-and-plates.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "load.perSide.join(' + ')"
+      replace: "load.perSide.slice(1).join(' + ')"
+  - case: "A weight that cannot be loaded gives the closest lower one."
+    level: unit
+    check: spec/scenarios/rules/plate-calculator.json
+    test: "182 lb not exact"
+    break:
+      file: src/domain/plates.ts
+      find: "while (best > 0 && !table[best]) best--;\n\n"
+      replace: "if (!table[best]) best = 0;\n\n"
+
+WR-19:
+  - case: "\"Finish\" saves the workout."
+    level: flow
+    check: spec/scenarios/flows/workout-from-template.yaml
+    break:
+      file: src/ui/screens/Workout.tsx
+      find: "await run((ctx) => finishWorkout(ctx, workout.id));"
+      replace: "void finishWorkout; await run((ctx) => cancelWorkout(ctx, workout.id));"
+  - case: "\"Cancel\" moves it to the trash."
+    level: flow
+    check: spec/scenarios/flows/cancelled-workout-restored.yaml
+    break:
+      file: src/data/repos/workouts.ts
+      find: "trash_reason = 'cancelled',"
+      replace: "trash_reason = 'deleted',"
+  - case: "Start, finish and duration are stored."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-19 finish records duration; cancel sends to the trash"
+    break:
+      file: src/data/repos/workouts.ts
+      find: "[at ?? ctx.now(), reason,"
+      replace: "[at ?? 0, reason,"
+
+WR-20:
+  - case: "After 20 idle minutes the workout ends at its last activity."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-20 auto-finishes after 20 idle minutes at the last activity time"
+    break:
+      file: src/domain/autoFinish.ts
+      find: "20 * 60 * 1000"
+      replace: "40 * 60 * 1000"
+  - case: "The next time the app opens, a note says so."
+    level: unit
+    check: src/ui/screens/dates.test.tsx
+    test: "WR-20: a workout left open is finished on the next start, and the journal says so until it is read"
+    break:
+      file: src/ui/screens/Journal.tsx
+      find: "{settings.autoFinishedNotice && ("
+      replace: "{!settings && ("
+
+WR-22:
+  - case: "Numbers typed just before the phone closes the app are there on reopening."
+    level: device
+    check: spec/scenarios/flows/app-closed-while-typing.yaml
+  - case: "A suggestion that was filled in and emptied stays a suggestion."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-22/WR-1 a suggestion that was filled in and emptied again is kept as a suggestion"
+    break:
+      file: src/data/repos/workouts.ts
+      find: "patch.done !== false && isPerformed"
+      replace: "isPerformed"
+  - case: "A weight is stored while it is typed, before the field is left."
+    level: unit
+    check: src/ui/screens/Workout.test.tsx
+    test: "WR-22: a weight is stored while it is typed, before the field is left"
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "keep(s, { weightG });"
+      replace: ""

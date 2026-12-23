@@ -44,6 +44,30 @@ class Weakening(unittest.TestCase):
         self.assertTrue(guard.judge('M', 'spec/scenarios/rules/r.json', CASES, CASES.replace('"expected": 2', '"expected": 3')))
         self.assertTrue(guard.judge('M', 'spec/scenarios/rules/r.json', CASES, CASES.replace('WR-1', 'WR-2')))
 
+    def test_proof_map(self):
+        proof = '''WR-1:
+  - { case: One., level: flow, check: a, break: { file: b, find: c, replace: d } }
+  - { case: Two., level: gap, reason: not built }
+'''
+        change = lambda old, new: guard.judge('M', 'spec/proof/w.yaml', proof, proof.replace(old, new))
+        self.assertEqual(change('find: c', 'find: x'), [])
+        self.assertEqual(change('level: gap, reason: not built', 'level: unit, check: a'), [])
+        self.assertEqual(guard.judge('M', 'spec/proof/w.yaml', proof, proof + '  - { case: Three., level: unit }\n'), [])
+        self.assertEqual(guard.judge('A', 'spec/proof/n.yaml', None, 'WR-2:\n  - { case: New., level: flow }\n'), [])
+        self.assertTrue(change('case: One.', 'case: Less.'))
+        self.assertTrue(change('level: flow', 'level: unit'))
+        self.assertTrue(change('level: flow', 'level: manual'))
+        self.assertTrue(change('level: gap', 'level: manual'))
+        self.assertTrue(change('  - { case: Two., level: gap, reason: not built }\n', ''))
+        self.assertTrue(guard.judge('M', 'spec/proof/w.yaml', proof, proof + '  - { case: Three., level: gap }\n'))
+        self.assertTrue(guard.judge('D', 'spec/proof/w.yaml', proof, None))
+
+    def test_coverage_floors(self):
+        floor = lambda new: guard.judge('M', guard.FLOORS, '{"src/a/**": 90}', new)
+        self.assertEqual(floor('{"src/a/**": 91, "src/b/**": 10}'), [])
+        self.assertTrue(floor('{"src/a/**": 89}'))
+        self.assertTrue(floor('{}'))
+
     def test_always_sergey(self):
         self.assertTrue(guard.judge('A', 'spec/features/new.md', None, 'x'))
         self.assertTrue(guard.judge('M', 'spec/README.md', 'a', 'b'))

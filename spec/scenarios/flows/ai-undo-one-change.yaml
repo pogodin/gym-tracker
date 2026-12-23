@@ -1,0 +1,39 @@
+# AI-8: "Undo last change" takes back only the last change; an earlier one stays until it is undone too.
+# Runs with AI_MODE=recorded on the Worker.
+appId: com.gymtracker.app
+tags: [ai]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "assistant-open" }
+- tapOn: { id: "assistant-input" }
+- inputText: "remove the rest timer"
+- tapOn: { id: "assistant-send" }
+- extendedWaitUntil: { visible: "Done: the rest timer is hidden.*", timeout: 15000 }
+- tapOn: { id: "assistant-input" }
+- inputText: "make the app green"
+- tapOn: { id: "assistant-send" }
+- extendedWaitUntil: { visible: "Done: the app is green now.*", timeout: 15000 }
+- tapOn: { id: "layout-undo" }                   # takes back the color only
+- extendedWaitUntil: { visible: "Undone\\.", timeout: 5000 }
+- stopApp
+- launchApp
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- assertVisible: { id: "set-0-0-done" }
+- assertNotVisible: { id: "rest-timer" }         # the first change is still there
+- tapOn: { id: "assistant-open" }
+- tapOn: { id: "layout-undo" }                   # now the first change
+- extendedWaitUntil: { visible: "Undone\\.", timeout: 5000 }
+- back
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-1-reps" }
+- inputText: "8"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer" }

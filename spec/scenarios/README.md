@@ -1,13 +1,13 @@
 # Acceptance scenarios
 
-Builders add scenarios, cases and steps together with their code, without asking. Removing or weakening one needs the label `gate:spec` and Sergey ([what counts as weakening](../../docs/testing/test-keeper.md)). A new scenario counts only when it was seen to fail on a planted break: change one line of the app, run it, undo.
+Builders add scenarios, cases and steps together with their code, without asking. Removing or weakening one needs the label `gate:spec` and Sergey ([what counts as weakening](../../docs/testing/test-keeper.md)). A new scenario counts only when it was seen to fail on a planted break; the break goes into the [proof map](../proof) and CI plants it.
 
 Three kinds:
 - **`rules/*.json`: tests-as-data** for business rules. Each file names its rule ID and lists input → expected cases. A Vitest suite in `src/domain/` must load every file here and run every case; CI fails if a file has no runner.
 - **`flows/*.yaml`: Maestro end-to-end flows**, run on an Android emulator for PRs to `main` (an iOS simulator is planned). The app runs signed out (anonymous) against a Worker started for that run from the PR's own code, with `AI_MODE=recorded` (recorded model answers, no live LLM), so runs are repeatable.
 - **`release/*.yaml`: the release check**, run on the exact APK people install, with real sign-in and sync to a second phone ([release/README.md](release/README.md)). It blocks every PR, and publishing.
 
-Writing flows: Maestro matches `id` and visible text as a **full-match regex** (escape `(`, `)`, `+`). On Android the WebView's accessibility tree joins the texts of one line or one button into a single node, so a value that shares a line with other text needs a pattern such as `"(.* )?145( .*)?"`, or an `id`. Android also keeps the old `id` of an element that is already on screen when its `id` changes (rows that change places, a template renamed in place): restart the app (`stopApp`, `launchApp`) before looking for the new one. A label that is only spoken (`aria-label`) is not found on an element that appeared later: give the element an `id`.
+Writing flows: Maestro matches `id` and visible text as a **full-match regex** (escape `(`, `)`, `+`). On Android the WebView's accessibility tree joins the texts of one line or one button into a single node, so a value that shares a line with other text needs a pattern such as `"(.* )?145( .*)?"`, or an `id`. Android also keeps the old `id` of an element that is already on screen when its `id` changes (rows that change places, a template renamed in place): restart the app (`stopApp`, `launchApp`) before looking for the new one. A label that is only spoken (`aria-label`) is not found on an element that appeared later: give the element an `id`. A step takes up to several seconds on the emulator, so a check of a running timer leaves at least a minute to look.
 
 Sync across devices (AC-2) is checked by Worker and data-layer tests (two simulated devices) and by the release check (a second, empty phone). Migrations are checked by data-layer tests on fixture DBs.
 
@@ -31,25 +31,4 @@ Every interactive block exposes stable ids. Indexes are 0-based positions on the
 
 ## Coverage
 
-| Rule | Covered by |
-|---|---|
-| WR-1..WR-6 | unit tests in `src/domain/workoutRules.test.ts` (exist) |
-| WR-9, WR-10, WR-13, WR-19 | flows/workout-from-template.yaml |
-| WR-1, WR-9 (sets of last time) | flows/previous-sets.yaml |
-| WR-22 | flows/app-closed-while-typing.yaml |
-| WR-12 | flows/template-change-prompt.yaml |
-| WR-14 | rules/rest-timer.json |
-| WR-15 | Gate 3 on real phones (locked-screen alert) |
-| WR-16, AI-2, AI-8 | flows/ai-remove-rest-timer.yaml |
-| WR-17 | rules/warmup.json, flows/warmup-and-plates.yaml |
-| WR-18 | rules/plate-calculator.json, flows/warmup-and-plates.yaml |
-| WR-20 | domain unit test with a fake clock |
-| TP-2, TP-3 | flows/template-versions.yaml |
-| TP-4, HI-4, HI-5 | flows/template-delete-keeps-history.yaml |
-| HI-2, HI-3 | flows/edit-past-workout.yaml |
-| AC-3 | rules/units.json, flows/units-switch.yaml |
-| AI-4, AI-5 | flows/ai-unmet-request.yaml + Worker test (issue body has no personal data) |
-| AI-7, AI-9 | Worker validator tests (ops touching data or locked blocks are rejected) |
-| AC-1, AC-2, AC-6, PR-1 | release/ (AC-1 with email; Google's own window stays manual) |
-| AI-10 | Worker quota test (21st request in a local day is refused) |
-| Others (HI-1, PR-*, AC-1/2/4/5/6/8, AI-1/3/6) | flows added during the build, before Gate 3 |
+Which scenario or test proves which rule: [the proof map](../proof), explained in [docs/testing/proof-map.md](../../docs/testing/proof-map.md). A new scenario needs a case there.

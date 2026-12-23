@@ -1,0 +1,129 @@
+# Which test proves each case of the rules in ../features/history.md, and the break it must notice. docs/testing/proof-map.md
+
+HI-1:
+  - case: "The list shows date, template, exercises and the number of done sets, newest first."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "HI-1 journal lists finished workouts newest first with date, template name, exercises and set count"
+    break:
+      file: src/data/repos/history.ts
+      find: "ORDER BY w.started_at DESC`"
+      replace: "ORDER BY w.started_at`"
+  - case: "The calendar marks days with workouts and opens them."
+    level: unit
+    check: src/ui/screens/dates.test.tsx
+    test: "HI-1: the calendar marks the days with workouts and opens them"
+    break:
+      file: src/ui/screens/Journal.tsx
+      find: "const has = byDay.has(keyOf(day));"
+      replace: "const has = byDay.has(keyOf(day) + 'x');"
+  - case: "The details show which sets were not done."
+    level: flow
+    check: spec/scenarios/flows/past-workout-exercises.yaml
+    break:
+      file: src/ui/screens/History.tsx
+      find: "{!s.done && !s.isWarmup && <span"
+      replace: "{!s.done && s.isWarmup && <span"
+
+HI-2:
+  - case: "The weight of a set in a finished workout can be changed."
+    level: flow
+    check: spec/scenarios/flows/edit-past-workout.yaml
+    break:
+      file: src/ui/screens/History.tsx
+      find: "await run((ctx) => endEdit(ctx, w.id, token));"
+      replace: "await run(async (ctx) => { await endEdit(ctx, w.id, token); await restoreWorkoutVersion(ctx, w.id, 1); });"
+  - case: "An exercise can be added to a finished workout."
+    level: flow
+    check: spec/scenarios/flows/past-workout-exercises.yaml
+    break:
+      file: src/ui/screens/History.tsx
+      find: "void run((ctx) => addWorkoutExercise(ctx, w.id, n, kind));"
+      replace: "void n; void kind; void addWorkoutExercise;"
+  - case: "The date can be changed."
+    level: unit
+    check: src/ui/screens/dates.test.tsx
+    test: "HI-2: a finished workout moves to another date"
+    break:
+      file: src/ui/screens/History.tsx
+      find: "changeWorkoutDate(ctx, w.id, s.getTime())"
+      replace: "changeWorkoutDate(ctx, w.id, w.startedAt)"
+  - case: "Changing the date keeps the duration."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "HI-2 change date keeps duration"
+    break:
+      file: src/data/repos/history.ts
+      find: "finished_at = finished_at + ?"
+      replace: "finished_at = finished_at + 0 * ?"
+
+HI-3:
+  - case: "An earlier version can be restored."
+    level: flow
+    check: spec/scenarios/flows/edit-past-workout.yaml
+    break:
+      file: src/ui/screens/History.tsx
+      find: "await run((ctx) => restoreWorkoutVersion(ctx, id, v.versionNo));"
+      replace: "void v; void run; void restoreWorkoutVersion;"
+  - case: "Every edit keeps the previous version; no edit leaves none."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "HI-2/HI-3 edits keep the previous version; no-op edits leave no version"
+    break:
+      file: src/data/repos/history.ts
+      find: "if (now !== v.snapshot_json) return;"
+      replace: ""
+  - case: "A restored version keeps the seconds of a timed exercise."
+    level: flow
+    check: spec/scenarios/flows/restore-timed-version.yaml
+    break:
+      file: src/data/repos/history.ts
+      find: "s.weightG, s.reps, s.durationS, s.done ? 1 : 0, ctx.hlc.now()"
+      replace: "s.weightG, s.reps, null, s.done ? 1 : 0, ctx.hlc.now()"
+
+HI-4:
+  - case: "A deleted workout leaves the journal."
+    level: flow
+    check: spec/scenarios/flows/deleted-workout-restored-or-gone.yaml
+    break:
+      file: src/ui/screens/History.tsx
+      find: "await run((ctx) => trashWorkout(ctx, w.id));"
+      replace: "void trashWorkout;"
+
+HI-5:
+  - case: "A restored workout is back in the journal with its sets."
+    level: flow
+    check: spec/scenarios/flows/deleted-workout-restored-or-gone.yaml
+    break:
+      file: src/ui/screens/Profile.tsx
+      find: "(t.kind === 'workout' ? restoreWorkout(ctx, t.id)"
+      replace: "(t.kind === 'workout' ? deleteWorkoutForever(ctx, t.id)"
+  - case: "A cancelled workout can be restored."
+    level: flow
+    check: spec/scenarios/flows/cancelled-workout-restored.yaml
+    break:
+      file: src/ui/screens/Workout.tsx
+      find: "await run((ctx) => cancelWorkout(ctx, workout.id)); navigate"
+      replace: "await run((ctx) => ctx.db.run('DELETE FROM workout WHERE id = ?', [workout.id])); void cancelWorkout; navigate"
+  - case: "A restored template is back with its exercises."
+    level: flow
+    check: spec/scenarios/flows/template-delete-keeps-history.yaml
+    break:
+      file: src/ui/screens/Profile.tsx
+      find: ": restoreTemplate(ctx, t.id)));"
+      replace: ": deleteTemplateForever(ctx, t.id)));"
+  - case: "\"Delete forever\" removes the item for good."
+    level: flow
+    check: spec/scenarios/flows/deleted-workout-restored-or-gone.yaml
+    break:
+      file: src/ui/screens/Profile.tsx
+      find: "(t.kind === 'workout' ? deleteWorkoutForever(ctx, t.id)"
+      replace: "(t.kind === 'workout' ? Promise.resolve()"
+  - case: "Items are removed after 30 days, not earlier."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "HI-4/HI-5 trash, restore, delete forever, 30-day purge"
+    break:
+      file: src/data/repos/history.ts
+      find: "export const TRASH_DAYS = 30;"
+      replace: "export const TRASH_DAYS = 60;"

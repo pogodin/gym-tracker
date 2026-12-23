@@ -1,0 +1,252 @@
+# Which test proves each case of the rules in ../features/account-settings.md, and the break it must notice. docs/testing/proof-map.md
+
+AC-1:
+  - case: "Signing in with Google shows the account and starts a sync."
+    level: unit
+    check: src/features/identity.test.ts
+    test: "after linking with Google the account is linked and a sync runs"
+    break:
+      file: src/features/identity.ts
+      find: "if (result && !result.anonymous && !wasLinked) void requestSync();"
+      replace: "void wasLinked;"
+  - case: "Signing in with email works on the app people install, after a workout was logged signed out."
+    level: release
+    check: spec/scenarios/release/1-workout-and-sign-in.yaml
+  - case: "Google's own sign-in window lets the user in."
+    level: manual
+    reason: "the window belongs to Google, which keeps robots out; look at it when sign-in code changes"
+  - case: "Signing in with Apple."
+    level: gap
+    reason: "not built: it comes with the iPhone version, which needs a paid Apple account"
+  - case: "The server refuses to sync for people who have not signed in."
+    level: unit
+    check: worker/test/access.test.ts
+    test: "an anonymous login is refused and nothing is stored"
+    break:
+      file: worker/src/index.ts
+      find: "if (c.get('anonymous')) return c.json({ error: 'sign in to sync' }, 403);"
+      replace: ""
+  - case: "Signing out removes this person's data from the phone."
+    level: unit
+    check: src/features/account.test.ts
+    test: "saves to the account, signs out, then removes the data from the phone"
+    break:
+      file: src/features/account.ts
+      find: "  await steps.signOut();\n  await steps.wipeLocalData();"
+      replace: "  await steps.signOut();"
+  - case: "Signing out does nothing while changes could not be saved."
+    level: unit
+    check: src/features/account.test.ts
+    test: "does nothing when changes could not be saved, and says how many"
+    break:
+      file: src/features/account.ts
+      find: "if (pending > 0) return"
+      replace: "if (pending > 1000) return"
+
+AC-2:
+  - case: "A second device gets templates, workouts, settings and the personal interface."
+    level: unit
+    check: src/sync/engine.test.ts
+    test: "a new device gets templates, workouts, settings and the personal layout"
+    break:
+      file: src/sync/engine.ts
+      find: "for (const c of sorted) await"
+      replace: "for (const c of sorted.slice(0, -1)) await"
+  - case: "Signing in again on an emptied phone brings everything back."
+    level: unit
+    check: src/sync/engine.test.ts
+    test: "signing out and in again on the same phone brings everything back"
+    break:
+      file: src/sync/engine.ts
+      find: "...(full ? { full: true } : {})"
+      replace: ""
+  - case: "An older edit does not overwrite a newer one."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "a second device pulls what the first pushed; last writer wins per row"
+    break:
+      file: worker/src/sync.ts
+      find: "WHERE excluded.updated_at > row.updated_at AND"
+      replace: "WHERE"
+  - case: "One account never receives the rows of another."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "version rows are append-only; users are isolated; deletes sync as tombstones"
+    break:
+      file: worker/src/sync.ts
+      find: "WHERE user_id = ?1 AND server_seq > ?2"
+      replace: "WHERE ?1 = ?1 AND server_seq > ?2"
+  - case: "On the app people install, an empty phone shows the workout of the first one."
+    level: release
+    check: spec/scenarios/release/2-second-phone.yaml
+
+AC-3:
+  - case: "A new user sees pounds."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "AC-3 lb by default; settings persist"
+    break:
+      file: src/data/repos/settings.ts
+      find: "unit: 'lb',"
+      replace: "unit: 'kg',"
+  - case: "Switching to kg converts what was logged before."
+    level: flow
+    check: spec/scenarios/flows/units-switch.yaml
+    break:
+      file: src/ui/screens/Profile.tsx
+      find: "run((ctx) => setSetting(ctx, 'unit', v))"
+      replace: "run((ctx) => setSetting(ctx, 'unit', v === 'kg' ? 'lb' : v))"
+  - case: "A weight typed in kg is stored as kg."
+    level: flow
+    check: spec/scenarios/flows/weight-entered-in-kg.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "onCommit={(v) => patch(s, { weightG: v === null ? null : toGrams(v, unit) })}"
+      replace: "onCommit={(v) => patch(s, { weightG: v === null ? null : toGrams(v, 'lb') })}"
+  - case: "Weights are converted and rounded exactly."
+    level: unit
+    check: spec/scenarios/rules/units.json
+    test: "enter 100 kg"
+    break:
+      file: src/domain/units.ts
+      find: "'lb' ? GRAMS_PER_LB : 1000"
+      replace: "'lb' ? GRAMS_PER_LB : 1001"
+
+AC-4:
+  - case: "The chosen theme is kept."
+    level: flow
+    check: spec/scenarios/flows/theme-and-plates.yaml
+    break:
+      file: src/ui/screens/Profile.tsx
+      find: "run((ctx) => setSetting(ctx, 'theme', v))"
+      replace: "void v"
+  - case: "A new user follows the phone."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "AC-4 theme follows the phone by default; the choice persists"
+    break:
+      file: src/data/repos/settings.ts
+      find: "theme: 'system',"
+      replace: "theme: 'light',"
+  - case: "Light and dark ignore what the phone prefers."
+    level: unit
+    check: src/domain/progress.test.ts
+    test: "AC-4 light and dark ignore the phone; system follows it"
+    break:
+      file: src/domain/theme.ts
+      find: "(theme === 'system' && systemPrefersDark)"
+      replace: "systemPrefersDark"
+
+AC-5:
+  - case: "The exported file holds the data and another phone can import it."
+    level: unit
+    check: src/features/files.test.ts
+    test: "AC-5: a file exported on one phone brings the data to another"
+    break:
+      file: src/features/files.ts
+      find: "JSON.stringify(file)"
+      replace: "JSON.stringify(file ? {} : {})"
+  - case: "Items that are not in the file stay."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "importing over existing data keeps what the file does not have"
+    break:
+      file: src/data/repos/exportImport.ts
+      find: "`INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ON CONFLICT(${key}) DO UPDATE SET ${updates.join(', ')}`"
+      replace: "`INSERT OR REPLACE INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`"
+  - case: "An exercise with the same name is reused."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "importing on a phone that already has the same exercises reuses them"
+    break:
+      file: src/data/repos/exportImport.ts
+      find: "if (twin) {"
+      replace: "if (twin && !id) {"
+  - case: "A file that is not an export is refused."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "rejects other files and changes nothing"
+    break:
+      file: src/data/repos/exportImport.ts
+      find: "else throw new Error('This file is not a Gym Tracker export.');"
+      replace: ""
+  - case: "An imported template keeps the exercises the phone already has."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "an imported template keeps its exercises when the phone already has them under another id"
+    break:
+      file: src/data/repos/exportImport.ts
+      find: "if (t === 'template_version') for (const"
+      replace: "if (t === 'template') for (const"
+
+AC-6:
+  - case: "Order: cloud, phone, login."
+    level: unit
+    check: src/features/account.test.ts
+    test: "deletes cloud data, then local data, then the sign-in, then signs out"
+    break:
+      file: src/features/account.ts
+      find: "  await steps.deleteCloudData();\n  await steps.wipeLocalData();"
+      replace: "  await steps.wipeLocalData();\n  await steps.deleteCloudData();"
+  - case: "If the cloud data cannot be deleted, nothing changes."
+    level: unit
+    check: src/features/account.test.ts
+    test: "changes nothing when the cloud copy cannot be deleted (offline)"
+    break:
+      file: src/features/account.ts
+      find: "  await steps.deleteCloudData();"
+      replace: "  await steps.deleteCloudData().catch(() => {});"
+  - case: "If only the login cannot be deleted, the app says so."
+    level: unit
+    check: src/features/account.test.ts
+    test: "never leaves data on the phone after the cloud copy is gone, even if the sign-in cannot be removed"
+    break:
+      file: src/features/account.ts
+      find: "    return 'login_left';"
+      replace: "    return 'deleted';"
+  - case: "Everything of this user is removed from the phone."
+    level: unit
+    check: src/data/repos/account.test.ts
+    test: "removes templates, workouts, settings and the outbox but keeps the device id"
+    break:
+      file: src/data/repos/account.ts
+      find: "'exercise', 'setting',"
+      replace: "'exercise',"
+  - case: "Everything of this user is removed from the server."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "AC-6 deleting the account removes all its rows"
+    break:
+      file: worker/src/sync.ts
+      find: "    db.prepare('DELETE FROM row WHERE user_id = ?').bind(uid),\n"
+      replace: ""
+  - case: "On the app people install, the account is deleted after a confirmation."
+    level: release
+    check: spec/scenarios/release/3-delete-account.yaml
+
+AC-7:
+  - case: "No text in another alphabet."
+    level: unit
+    check: src/ui/english.test.ts
+    test: "AC-7: the interface has no text in another alphabet"
+    break:
+      file: src/ui/screens/Workout.tsx
+      find: ">Finish</button>"
+      replace: ">Закончить</button>"
+
+AC-8:
+  - case: "The bar weight set by the user is used by the plate calculator."
+    level: flow
+    check: spec/scenarios/flows/theme-and-plates.yaml
+    break:
+      file: src/ui/screens/Profile.tsx
+      find: "void run((ctx) => setSetting(ctx, 'plates', { ...settings.plates, [unit]: { bar: b, plates: list } }));"
+      replace: "void list;"
+  - case: "Pounds and kilograms have their own bar and plates."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "AC-8 bar weight and available plates are editable per unit and persist"
+    break:
+      file: src/data/repos/settings.ts
+      find: "kg: { ...DEFAULT_PLATES.kg,"
+      replace: "kg: { ...DEFAULT_PLATES.lb,"

@@ -1,0 +1,32 @@
+# HI-1, HI-2, WR-20: a finished workout shows which sets were not done; exercises can be added to it and removed.
+appId: com.gymtracker.app
+tags: [history]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Push Day" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- tapOn: { id: "add-set-0" }                     # this one is never done
+- assertVisible: { id: "set-0-1-reps" }
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "journal-item-0" }
+- assertVisible: ".*not done.*"
+- tapOn: { id: "workout-edit" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Curl"
+- tapOn: "Dumbbell / machine"
+- assertVisible: { id: "exercise-2-name", text: "Curl" }
+- tapOn: "More for Dips"
+- tapOn: "Remove exercise"
+- tapOn: "Save"
+- assertVisible: { id: "edited-badge" }
+- stopApp
+- launchApp
+- tapOn: { id: "journal-item-0" }
+- assertVisible: "Curl"
+- assertNotVisible: "Dips"

@@ -16,7 +16,8 @@ flowchart LR
 
 `spec-guard` (`.github/spec-guard/guard.py`, run from the base commit) lets anyone add scenarios, cases and steps. These need the label `gate:spec`, which leads to Sergey:
 
-- anything in `spec/` outside `spec/scenarios/`;
+- anything in `spec/` outside `spec/scenarios/` and `spec/proof/`;
+- in the [proof map](proof-map.md): a case removed, reworded, proven on a lower level or left without a test; a coverage floor lowered;
 - a scenario or case removed or renamed;
 - a check in a flow removed, changed, moved or made optional. Restarting the app counts as a check;
 - a flow added to `scripts/flows/device-only.json`, the list that the browser skips.

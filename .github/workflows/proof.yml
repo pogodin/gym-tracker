@@ -1,0 +1,56 @@
+name: proof
+# Plants the breaks of the proof map (spec/proof) in a copy of the app and checks that the named test notices each one.
+# A pull request runs only the cases it added or edited; every night all of them run. docs/testing/proof-map.md
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '47 2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: proof-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: ubuntu-24.04   # Playwright has no Chromium build for 26.04 yet
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false   # one run shows every case that is not proven
+      matrix:
+        part: [1, 2, 3, 4]   # about 3 minutes each
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Plant the breaks
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          PROOF_PART: ${{ matrix.part }}/4
+        run: if [ -n "$BASE" ]; then npm run proof -- --changed "$BASE"; else npm run proof; fi
+
+  report:
+    # Nobody looks at a nightly run, so a failure becomes an issue. One open issue at a time.
+    needs: proof
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { issues: write }
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          text="A test no longer notices the break planted for it, or the break no longer fits the code. The list is in the summary of the [run]($RUN). How to repair a case: docs/testing/proof-map.md"
+          open=$(gh api "repos/$REPO/issues?state=open&labels=proof-map" --jq '.[0].number // empty')
+          if [ -n "$open" ]; then gh api "repos/$REPO/issues/$open/comments" -f body="$text" > /dev/null
+          else gh api "repos/$REPO/issues" -f title="Nightly proof run failed" -f body="$text" -f 'labels[]=proof-map' -f 'labels[]=problem' > /dev/null; fi

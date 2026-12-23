@@ -1,0 +1,7 @@
+{
+  "src/domain/**": 97,
+  "src/data/repos/**": 94,
+  "src/sync/**": 96,
+  "src/features/**": 64,
+  "worker/src/**": 93
+}

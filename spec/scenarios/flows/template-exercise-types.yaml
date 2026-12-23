@@ -1,0 +1,33 @@
+# TP-5, WR-11: the type picked for a new exercise in the template editor is saved and decides what a workout records.
+appId: com.gymtracker.app
+tags: [templates]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: "New template"
+- tapOn: { id: "template-name-input" }
+- inputText: "Core"
+- tapOn: { id: "add-exercise" }
+- inputText: "Plank"
+- tapOn: "Timed"
+- tapOn: { id: "add-exercise" }
+- inputText: "Dips"
+- tapOn: "Bodyweight"
+- tapOn: "Save"
+- assertVisible: { id: "template-item-Core" }
+- stopApp
+- launchApp
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "template-item-Core" }
+- assertVisible: "(.* )?Type: Timed"
+- assertVisible: "(.* )?Type: Bodyweight"
+- back
+- tapOn: { id: "template-start-Core" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "45"
+- pressKey: Enter
+- assertVisible: { id: "set-0-0-done" }
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "journal-item-0" }
+- assertVisible: ".*45 s.*"                      # seconds, not 45 reps

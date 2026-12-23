@@ -42,7 +42,7 @@ jobs:
           claude_args: |
             --model ${{ env.KEEPER_MODEL }}
             --append-system-prompt-file .github/test-keeper/prompt.md
-            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npx vitest run:*),Bash(npm run test:e2e:flows:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git diff:*),Bash(git checkout -- src worker/src)"
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npx vitest run:*),Bash(npm run test:e2e:flows:*),Bash(npm run proof:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git diff:*),Bash(git checkout -- src worker/src)"
             --json-schema '{"type":"object","required":["baseline","breaks","changes","not_closed","bugs","summary","summary_ru"],"properties":{"baseline":{"type":"string"},"breaks":{"type":"array","maxItems":20,"items":{"type":"object","required":["what","file","noticed_by"],"properties":{"what":{"type":"string"},"file":{"type":"string"},"noticed_by":{"type":"string","description":"the test or flow that failed on this break before you added any; empty if none did"}}}},"changes":{"type":"object","required":["total","with_test"],"properties":{"total":{"type":"integer"},"with_test":{"type":"integer"}}},"not_closed":{"type":"array","maxItems":20,"items":{"type":"string"}},"bugs":{"type":"array","maxItems":10,"items":{"type":"string"}},"summary":{"type":"string"},"summary_ru":{"type":"string"}}}'
       - name: Only tests may change
         run: bash .github/test-keeper/path-guard.sh
@@ -51,7 +51,7 @@ jobs:
       - name: Package the change
         id: pack
         run: |
-          git add -A src worker/test spec/scenarios
+          git add -A src worker/test spec/scenarios spec/proof
           git diff --cached --binary HEAD > change.patch
           if [ -s change.patch ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v7
@@ -86,7 +86,7 @@ jobs:
           git checkout -q -b "$branch"
           git commit -qm "Add tests for gaps found by the test keeper"
           git -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push -q origin "$branch"
-          printf 'Tests for gaps the weekly test keeper found. Each was seen to fail on a planted break, according to the keeper; the numbers and the breaks are in its report ([run](%s)).\n\nOnly tests change. The new tests, the unit tests and all browser flows passed on the unchanged app in that run.\n' "$RUN" > /tmp/body.md
+          printf 'Tests for gaps the weekly test keeper found. Each was seen to fail on a planted break, according to the keeper; the numbers and the breaks are in its report ([run](%s)).\n\nOnly tests change. The new tests, the unit tests and all browser flows passed on the unchanged app in that run.\n\nNo spec impact: only tests were added, the app works as before.\n\nNo visible change: only tests were added.\n' "$RUN" > /tmp/body.md
           url=$(gh api "repos/$REPO/pulls" -f title="Add tests for gaps found by the test keeper" -f head="$branch" -f base=main -F body=@/tmp/body.md --jq .html_url)
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Publish the numbers

@@ -4,9 +4,11 @@
 Accepted by Sergey on 2026-12-23. CI runs this file from the base commit, never from the pull request.
 Usage: guard.py BASE HEAD   Exit 1 and one line per finding when the change needs the label gate:spec.
 
-Free: new files under spec/scenarios, new cases in rules/*.json, new steps in a flow, Markdown there.
-Sergey: spec/ outside scenarios; a scenario or case removed; a check removed, changed, reordered or made optional;
-a flow added to the list of flows the browser skips; the guard and ci.yml themselves.
+Free: new files under spec/scenarios, new cases in rules/*.json, new steps in a flow, Markdown there; in spec/proof new
+cases with a test, a gap that got its test, another test or break for a case (CI plants the break again); a higher floor.
+Sergey: spec/ outside scenarios and proof; a scenario or case removed; a check removed, changed, reordered or made optional;
+a flow added to the list of flows the browser skips; a case removed, reworded, proven on a lower level, or handed to a
+person or to the list of gaps; a coverage floor lowered or removed; the guard and ci.yml themselves.
 A changed tap or input is not caught here: the reviewer looks at it.
 """
 import json, subprocess, sys
@@ -15,8 +17,11 @@ import yaml
 CHECKS = ('assert', 'extendedWaitUntil', 'launchApp', 'stopApp', 'runFlow')   # restarting the app is how a flow proves that data was saved
 CONDITIONAL = ('optional', 'when')
 DEVICE_ONLY = 'scripts/flows/device-only.json'
+FLOORS = 'scripts/proof/coverage-floors.json'
+# How much a proof is worth: a real screen or phone more than a calculation, a promise to look by hand nothing.
+RANK = {'gap': 0, 'manual': 0, 'unit': 1, 'flow': 2, 'device': 2, 'release': 2}
 OWN = ('.github/workflows/ci.yml', '.github/spec-guard/')
-PATHS = ('spec/', DEVICE_ONLY, *OWN)
+PATHS = ('spec/', DEVICE_ONLY, FLOORS, *OWN)
 
 
 def git(*args):
@@ -77,12 +82,29 @@ def weaker_cases(old, new):
     return out
 
 
+def weaker_proof(old, new):
+    read = lambda text: {(rule, c['case']): c['level'] for rule, cases in (yaml.safe_load(text or '') or {}).items() for c in cases or []}
+    old, new = read(old), read(new)
+    out = [f'case removed or reworded: {r} "{c}"' for r, c in old if (r, c) not in new]
+    for (r, c), level in new.items():
+        if RANK[level] < RANK.get(old.get((r, c)), 1):
+            out.append(f'case without a test: {r} "{c}"' if RANK[level] == 0 else f'case proven on a lower level: {r} "{c}"')
+    # A gap may become a manual check only by Sergey's decision too: both rank 0, but the promise differs.
+    out += [f'gap turned into a check by hand: {r} "{c}"' for (r, c), level in new.items() if level == 'manual' and old.get((r, c)) == 'gap']
+    return out
+
+
 def judge(status, path, old, new):
     if path == DEVICE_ONLY:
         if status == 'D':
             return ['list removed']
         added = sorted(set(json.loads(new)) - set(json.loads(old or '{}')))
         return [f'the browser would skip {n}' for n in added]
+    if path == FLOORS:
+        old, new = json.loads(old or '{}'), json.loads(new or '{}')
+        return [f'coverage floor of {d} lowered' for d, floor in old.items() if new.get(d, 0) < floor]
+    if path.startswith('spec/proof/') and path.endswith('.yaml'):
+        return weaker_proof(old, new)
     if path.startswith(OWN):
         return ['the check itself']
     if not path.startswith('spec/scenarios/'):

@@ -22,7 +22,7 @@ Gaps found while reading spec, docs and code side by side:
 | # | Gap | Why it matters |
 |---|---|---|
 | G1 | Closed: `spec/scenarios/flows/*.yaml` run in CI on the Android emulator and in the browser ([flows in the browser](../testing/flows-in-browser.md)). Before, only a hand-translated Playwright copy existed, run locally. | The holdout that judges builders is not enforced, and the copy can drift from the YAML. |
-| G2 | The rule coverage table in `spec/scenarios/README.md` is hand-written. Counting only real checks (tests, rule tables, flows), 8 Must rules had none; 6 are closed since, 2 remain (`AC-7`, `AI-6`); see the generated [spec trace](../spec-trace.md). | Nobody notices when a rule loses its check. |
+| G2 | The rule coverage table in `spec/scenarios/README.md` is hand-written. Counting only real checks (tests, rule tables, flows), 8 Must rules had none. *(Closed: the [proof map](../testing/proof-map.md) lists the cases of every rule and the gaps left.)* | Nobody notices when a rule loses its check. |
 | G3 | Architecture says import boundaries are enforced by `eslint-plugin-boundaries`. The plugin is not installed. *(Closed: enforced with ESLint `no-restricted-imports`.)* | Layers can blur silently. |
 | G4 | Architecture describes `src/ui/blocks/<name>/` (one folder per block). Code has one file, `src/ui/layout/blocks.ts`. | Docs and code disagree one day after approval. This is the drift problem in miniature. |
 | G5 | Two places for screen specs (`docs/screens/`, planned `spec/screens/`) and two sets of Maestro flows (`e2e/maestro/`, `spec/scenarios/flows/`). | Agents and people read the wrong one. |
@@ -114,7 +114,7 @@ What changes compared to today:
 
 **4.1 One spec change = one small PR with four parts.** Rules with IDs (`features/*.md`), acceptance scenarios, updated diagrams, and a decision card (Was / Now / Why / Trade-offs / Alternatives) with a picture. Sergey reads only the card. Small PRs keep the card honest: one feature, one approval.
 
-**4.2 Rules get a lifecycle, tracked by a script.** `proposed → accepted → built → verified`. A script (`scripts/spec-trace`) scans `spec/features` for rule IDs and tests, rule files and flows for references, and writes `spec/TRACE.md`: rule → checks → status. CI fails when a **Must** rule has no check, or a test names a rule that does not exist. This replaces the hand-written coverage table (G2) and becomes the "spec map" on the dashboard.
+**4.2 Rules get a lifecycle, tracked by a script.** `proposed → accepted → built → verified`. A script (`scripts/spec-trace`) scans `spec/features` for rule IDs and tests, rule files and flows for references, and writes `spec/TRACE.md`: rule → checks → status. CI fails when a **Must** rule has no check, or a test names a rule that does not exist. This replaces the hand-written coverage table (G2) and becomes the "spec map" on the dashboard. *(Replaced on 2026-12-23 by the [proof map](../testing/proof-map.md): naming a rule is not enough, the test must fail on a planted break.)*
 
 **4.3 How scenarios are created.** Three sources, always written by an agent that is not the builder:
 
@@ -313,7 +313,7 @@ The decision card Sergey sees is the short form of this file and links to it. To
 
 Each is one small PR, in this order. Steps 1 to 5 need no product decisions.
 
-1. `spec-trace` script, generated `spec/TRACE.md`, CI check; done in `scripts/spec-trace.mjs` and `docs/spec-trace.md` (written locally by `npm run spec:trace`, not committed). Still open: the 2 remaining gaps listed there (`AC-7`, `AI-6`), and replace the hand-written table in `spec/scenarios/README.md` (needs `gate:spec`) (G2).
+1. Done as `spec-trace`, replaced on 2026-12-23 by the [proof map](../testing/proof-map.md) (G2).
 2. Web runner that reads the Maestro YAML directly, in CI on every PR; Maestro on an Android emulator nightly (G1).
 3. Remove drift: install and configure boundary lint or correct the architecture text; align the blocks description with the code; retire `docs/screens/` and `e2e/maestro/`; refresh the README (G3 to G5).
 4. Diagram set v1: done for views 1 to 4 and 6 in [docs/architecture/diagrams/](../architecture/diagrams/README.md), with generators for views 2 and 3 and the diagram map. Still open: view 5 (screen map) and teaching the AI reviewer to check the diagram map.
