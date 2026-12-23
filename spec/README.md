@@ -2,7 +2,8 @@
 
 The spec is the source of truth for gym-tracker. Code is derived from it; if they disagree, the spec wins and is fixed first.
 
-- Changes to `spec/` go only through a pull request labeled **`gate:spec`**, which Sergey approves by merging. CI (`spec-guard` in `.github/workflows/ci.yml`) fails any other PR that touches this folder, so builder agents cannot change the checks they are judged by.
+- What the product promises (everything here outside `scenarios/`) changes only through a pull request labeled **`gate:spec`**, which Sergey approves on the dashboard.
+- Scenarios may be **added** by anyone, together with the code. Removing or weakening one needs `gate:spec` too. CI (`spec-guard`) tells the two apart: [how](../docs/testing/test-keeper.md).
 - Layout:
   - `features/`: features and business rules with IDs (for example `WR-1`), linked from unit tests. Start at [features/README.md](features/README.md).
   - `backlog-v2.md`: ideas left out of v1.

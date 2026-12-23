@@ -33,3 +33,4 @@ test-results/
 # Generated on demand by "npm run spec:trace"; not committed (see docs/architecture/diagrams/README.md)
 docs/spec-trace.md
 flow-failures/
+__pycache__/

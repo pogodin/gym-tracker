@@ -21,23 +21,28 @@ jobs:
         run: npm run build
 
   spec-guard:
-    # Checker separate from doer: only a gate:spec PR may change spec/.
+    # Agents add scenarios freely; what the product promises, and weakening a scenario, need gate:spec (Sergey).
+    # What counts as weakening: .github/spec-guard/guard.py
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - name: Block spec/ changes outside gate:spec
+      - name: Tests of the guard
+        run: python3 -m unittest discover -s .github/spec-guard
+      - name: Block weaker promises outside gate:spec
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           HAS_GATE_SPEC: ${{ contains(github.event.pull_request.labels.*.name, 'gate:spec') }}
         run: |
-          # Three dots: only what this branch changed, not what main gained since it was cut.
-          changed=$(git diff --name-only "$BASE...$HEAD" -- spec/ .github/workflows/ci.yml)
-          if [ -z "$changed" ]; then echo "spec/ untouched"; exit 0; fi
-          echo "Changed protected files:"; echo "$changed"
+          if [ "$HAS_GATE_SPEC" = "true" ]; then echo "gate:spec PR: allowed"; exit 0; fi
+          # The guard comes from the base commit: a pull request is not judged by its own copy.
+          guard=$(mktemp -d)/guard.py
+          git show "$BASE:.github/spec-guard/guard.py" > "$guard" || { echo "::error::no guard on the base commit"; exit 1; }
+          if python3 -I "$guard" "$BASE" "$HEAD"; then exit 0; fi
+          changed=$(git diff --name-only "$BASE...$HEAD" -- spec/ .github/workflows/ci.yml .github/spec-guard/ scripts/flows/device-only.json)
           # Dependabot may change action versions in ci.yml: "uses:" lines and nothing else.
           if [ "$AUTHOR" = "dependabot[bot]" ] && [ "$changed" = ".github/workflows/ci.yml" ]; then
             lines=$(git diff -U0 "$BASE...$HEAD" -- .github/workflows/ci.yml | grep -E '^[+-]' | grep -vE '^(---|\+\+\+) ')
@@ -46,6 +51,5 @@ jobs:
             if [ -z "$other" ] && [ "$(names -)" = "$(names +)" ]; then echo "Only action versions changed: allowed"; exit 0; fi
             echo "More than action versions changed:"; echo "$lines"
           fi
-          if [ "$HAS_GATE_SPEC" = "true" ]; then echo "gate:spec PR: allowed"; exit 0; fi
-          echo "::error::spec/ and the CI definition can change only in a PR labeled gate:spec."
+          echo "::error::This removes or changes something that was promised or checked. It needs the label gate:spec and Sergey's approval."
           exit 1
