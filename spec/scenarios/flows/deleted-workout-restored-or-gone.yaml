@@ -1,0 +1,42 @@
+# HI-4, HI-5: a deleted workout goes to the trash, can be restored with its sets, or deleted forever.
+appId: com.gymtracker.app
+tags: [history]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Push Day" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter                                # reps entered = set done (WR-10)
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "journal-item-0" }
+- tapOn: "Delete workout"
+- tapOn: "Move to trash"
+- assertVisible: { id: "start-workout" }
+- assertNotVisible: { id: "journal-item-0" }     # HI-4
+- tapOn: { id: "profile" }
+- tapOn: { id: "trash" }
+- assertVisible: "Workout · deleted.*"
+- tapOn: { id: "trash-restore-0" }
+- assertNotVisible: { id: "trash-item-0" }
+- back
+- back
+- tapOn: { id: "journal-item-0" }
+- assertVisible: "135 lb"                        # HI-5 restored with its sets
+- tapOn: "Delete workout"
+- tapOn: "Move to trash"
+- tapOn: { id: "profile" }
+- tapOn: { id: "trash" }
+- tapOn: "Delete"
+- assertVisible: "Delete forever\\?"
+- tapOn: "Delete forever"
+- assertNotVisible: { id: "trash-item-0" }
+- stopApp
+- launchApp
+- assertNotVisible: { id: "journal-item-0" }
+- tapOn: { id: "profile" }
+- tapOn: { id: "trash" }
+- assertVisible: "The trash is empty."

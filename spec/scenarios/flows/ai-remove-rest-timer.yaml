@@ -30,3 +30,18 @@ tags: [ai]
 - inputText: "8"
 - pressKey: Enter                                # reps entered = set done (WR-10)
 - assertVisible: { id: "rest-timer" }            # AI-8 undo
+- tapOn: { id: "assistant-open" }
+- tapOn: { id: "assistant-input" }
+- inputText: "remove the rest timer"
+- tapOn: { id: "assistant-send" }
+- extendedWaitUntil: { visible: "Done: the rest timer is hidden.*", timeout: 15000 }
+- back
+- extendedWaitUntil: { notVisible: { id: "rest-timer" }, timeout: 5000 }
+- tapOn: { id: "assistant-open" }
+- tapOn: { id: "layout-reset" }
+- back
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-3-reps" }
+- inputText: "8"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer" }            # AI-8 reset

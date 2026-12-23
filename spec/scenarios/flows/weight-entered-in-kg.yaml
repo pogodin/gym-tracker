@@ -1,0 +1,27 @@
+# AC-3: a weight typed in kg is saved as kg, and shown converted after switching to lb.
+appId: com.gymtracker.app
+tags: [settings]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "profile" }
+- tapOn: { id: "settings-units" }
+- tapOn: "kg"
+- back
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-start-Push Day" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "100"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "5"
+- pressKey: Enter                                # reps entered = set done (WR-10)
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "journal-item-0" }
+- assertVisible: "100 kg"
+- back
+- tapOn: { id: "profile" }
+- tapOn: { id: "settings-units" }
+- tapOn: "lb.*"
+- back
+- tapOn: { id: "journal-item-0" }
+- assertVisible: "220.5 lb"
