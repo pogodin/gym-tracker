@@ -12,6 +12,9 @@ tags: [templates]
 - inputText: "Chest Day"
 - tapOn: "Save"
 - assertNotVisible: { id: "template-item-Push Day" }
+- stopApp                                        # Android can keep the old id of a row renamed in place
+- launchApp
+- tapOn: { id: "start-workout" }
 - tapOn: { id: "template-start-Chest Day" }
 - assertVisible: { id: "exercise-0-name", text: "Dips" }
 - assertVisible: { id: "exercise-1-name", text: "Bench Press" }

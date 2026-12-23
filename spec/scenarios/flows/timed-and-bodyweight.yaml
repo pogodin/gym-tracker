@@ -21,5 +21,5 @@ tags: [workout]
 - pressKey: Enter
 - tapOn: { id: "finish-workout" }
 - tapOn: { id: "journal-item-0" }
-- assertVisible: "(.* )?60 s"
-- assertVisible: "(.* )?BW( .*)?"
+- assertVisible: ".*60 s.*"              # Android may join a line's parts into one text
+- assertVisible: ".*BW.*"

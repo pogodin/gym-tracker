@@ -16,6 +16,8 @@ tags: [workout]
 - tapOn: "Bodyweight"
 - tapOn: "More for Squat"
 - tapOn: "Move down"
+- stopApp                                        # Android keeps the old ids of rows that change places
+- launchApp
 - assertVisible: { id: "exercise-0-name", text: "Row" }
 - assertVisible: { id: "exercise-1-name", text: "Squat" }
 - tapOn: "More for Dips"
