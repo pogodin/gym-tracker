@@ -6,7 +6,7 @@ Workout tracker for iPhone and Android (React + TypeScript + Capacitor + SQLite)
 
 | Path | What it is |
 |---|---|
-| `spec/` | The spec: source of truth, protected (changes only via `gate:spec` PRs) |
+| `spec/` | The spec: source of truth. Agents add scenarios freely; promises, and weaker scenarios, change only via `gate:spec` PRs |
 | `docs/product/` | Product requirements and the review of the existing code |
 | `docs/screens/` | Screen specs (format to be moved into `spec/screens/`) |
 | `src/domain/` | Pure business rules with unit tests (rule IDs `WR-n`) |

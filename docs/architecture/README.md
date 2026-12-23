@@ -108,7 +108,7 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 
 | Layer | Tool | Runs |
 |---|---|---|
-| Business rules | Vitest; **tests-as-data** tables in `spec/scenarios/rules/*.json` (protected) | every PR |
+| Business rules | Vitest; **tests-as-data** tables in `spec/scenarios/rules/*.json` (cases may be added, not weakened) | every PR |
 | Migrations | Vitest + sql.js on fixture DBs | every PR |
 | Layout ops & AI output validation | Vitest with recorded AI answers (no live LLM in CI) | every PR |
 | Worker | Vitest + `@cloudflare/vitest-pool-workers` (local D1) | every PR |
@@ -119,7 +119,7 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 | What the PR changes on screen | before/after screenshots of every changed screen for the decision card ([ui-screenshots.md](../testing/ui-screenshots.md)) | every PR that can change a screen |
 | Real phones | a person, only what a machine cannot check: Google's own sign-in window, locked-screen sound and vibration | Gate 3 |
 
-Builders can't edit `spec/` (spec-guard), so the scenarios are a holdout they are judged by. Existing `e2e/maestro/` flows are retired once `spec/scenarios/flows/` passes.
+Builders add scenarios with their code; what the product promises, and removing or weakening a scenario, is Sergey's (`spec-guard`). A weekly test keeper breaks the app in new ways and adds the tests that were missing ([test-keeper.md](../testing/test-keeper.md)). Existing `e2e/maestro/` flows are retired once `spec/scenarios/flows/` passes.
 
 <!-- spec: covers=.github/workflows/worker.yml,.github/workflows/android.yml,worker/wrangler.toml -->
 ## 8. Environments and deploy

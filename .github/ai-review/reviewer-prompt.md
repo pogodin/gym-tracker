@@ -29,12 +29,25 @@ Spec sync (the spec must stay true to the code; contract in https://github.com/p
 - New behaviour (a new module, workflow or screen) that no spec item describes is a "minor" finding:
   name the document where it belongs.
 
+Tests (rules: docs/testing/test-keeper.md):
+- A PR that adds or changes what a user sees or does must bring a flow in `spec/scenarios/flows/` (or a step in one)
+  for each separate thing it promises; a calculation needs a unit test. Missing: a "major" finding. A refactor that
+  changes no behaviour needs none.
+- The description says on which planted break each new test was seen to fail. Not said, or a break so broad that any
+  test would notice it: a "minor" finding.
+- A new flow reads the result back from another screen or after a restart, not from a message, and its expected
+  value was not already on the screen. A flow whose first comment names a rule it does not check: "major".
+- An edited flow must not have become easier to pass through a changed tap, input or added step. `spec-guard` sees only
+  removed and changed checks. If it has: "major".
+- Decisions and calculations inside a screen component, where no unit test reaches them: "minor".
+
 ## Step 2: does Sergey need to decide?
 Escalate (verdict "escalate") when the PR, even if well made:
 - changes architecture: a new library with real weight, backend, storage, sync, analytics, AI
   provider or paid service; a change to the data model or how data flows;
 - changes what the user can do in a way the spec or screen specs do not already describe;
-- changes `spec/`, CI, permissions, privacy, cost;
+- changes what the product promises (`spec/` outside `spec/scenarios/`), weakens or removes a scenario, or changes
+  permissions, privacy or cost. Added scenarios and tests are not his decision;
 - changes how any screen looks, down to wording or colour (there are pictures in ./ui-pictures): nobody but Sergey
   can approve an interface change, and only with its before/after pictures in front of him;
 - carries a gate:* label, or the deterministic checks forced escalation.
