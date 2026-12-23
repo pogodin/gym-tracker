@@ -1,0 +1,3 @@
+{
+  "app-closed-while-typing": "The browser's stand-in database saves to its store after the write, so killing the page right after typing loses it. The phone's own SQLite does not have that gap."
+}
