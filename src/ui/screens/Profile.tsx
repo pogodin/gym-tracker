@@ -5,11 +5,10 @@ import { useAction, useLayout, useRead, useSettings } from '../../features/data'
 import { setSetting, type Theme } from '../../data/repos/settings';
 import { deleteWorkoutForever, listTrash, restoreWorkout, TRASH_DAYS, type TrashItem } from '../../data/repos/history';
 import { deleteTemplateForever, restoreTemplate } from '../../data/repos/templates';
-import { exportAll, importAll } from '../../data/repos/exportImport';
 import { resetToDefault, undoLastChange } from '../../features/assistant';
 import { DEFAULT_PLATES } from '../../domain/plates';
 import type { WeightUnit } from '../../domain/units';
-import { saveJsonFile, pickJsonFile } from '../../features/files';
+import { exportToFile, importFromFile } from '../../features/files';
 import { Page, Empty } from '../kit/Page';
 import { tid } from '../kit/tid';
 import { Confirm, Sheet } from '../kit/Sheet';
@@ -81,15 +80,12 @@ export function Profile() {
       <Sheet open={sheet === 'data'} onClose={() => setSheet(null)} title="Your data">
         <div className="flex flex-col gap-2">
           <button className="rounded-xl bg-accent-600 py-3 font-semibold text-white" onClick={async () => {
-            const file = await run(exportAll);
-            await saveJsonFile(`gym-tracker-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(file));
+            await run(exportToFile);
             setSheet(null);
           }}>Export all data</button>
           <button className="rounded-xl bg-gray-100 py-3 font-semibold dark:bg-gray-800" onClick={async () => {
-            const json = await pickJsonFile();
-            if (!json) return;
             try {
-              await run((ctx) => importAll(ctx, json));
+              if (!await importFromFile(run)) return;
               setMessage('Import finished.');
             } catch (e) {
               setMessage(e instanceof Error ? e.message : 'Import failed.');

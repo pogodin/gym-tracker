@@ -26,8 +26,8 @@ flowchart TD
   data -->|1| domain
   data_repos -->|23| data
   data_repos -->|16| domain
-  features -->|6| data
-  features -->|7| data_repos
+  features -->|7| data
+  features -->|8| data_repos
   features -->|1| domain
   features -->|6| platform
   features -->|1| sync
@@ -37,7 +37,7 @@ flowchart TD
   ui_kit -->|1| domain
   ui_kit -->|2| ui_layout
   ui_layout -->|2| ui
-  ui_screens -->|19| data_repos
+  ui_screens -->|18| data_repos
   ui_screens -->|15| domain
   ui_screens -->|25| features
   ui_screens -->|49| ui_kit
@@ -54,8 +54,8 @@ flowchart TD
 | data | domain | 1 | yes |
 | data/repos | data | 23 | yes |
 | data/repos | domain | 16 | yes |
-| features | data | 6 | yes |
-| features | data/repos | 7 | yes |
+| features | data | 7 | yes |
+| features | data/repos | 8 | yes |
 | features | domain | 1 | yes |
 | features | platform | 6 | yes |
 | features | sync | 1 | yes |
@@ -65,7 +65,7 @@ flowchart TD
 | ui/kit | domain | 1 | yes |
 | ui/kit | ui/layout | 2 | yes |
 | ui/layout | ui | 2 | yes |
-| ui/screens | data/repos | 19 | yes |
+| ui/screens | data/repos | 18 | yes |
 | ui/screens | domain | 15 | yes |
 | ui/screens | features | 25 | yes |
 | ui/screens | ui/kit | 49 | yes |

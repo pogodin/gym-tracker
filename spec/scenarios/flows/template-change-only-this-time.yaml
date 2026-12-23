@@ -1,0 +1,19 @@
+# WR-12: "Only this time" leaves the template as it was; the workout keeps the added exercise.
+appId: com.gymtracker.app
+tags: [workout, templates]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Pull Day", EX1: "Deadlift", EX2: "Row" } }
+- tapOn: { id: "template-start-Pull Day" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Curl"
+- tapOn: "Dumbbell / machine"
+- tapOn: { id: "finish-workout" }
+- tapOn: "Only this time"
+- tapOn: { id: "journal-item-0" }
+- assertVisible: "Curl"
+- back
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "template-item-Pull Day" }
+- assertVisible: "Deadlift"
+- assertNotVisible: "Curl"

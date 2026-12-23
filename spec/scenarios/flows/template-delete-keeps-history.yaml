@@ -23,3 +23,8 @@ tags: [templates, history]
 - assertVisible: "Arms"
 - tapOn: { id: "trash-restore-0" }
 - assertNotVisible: { id: "trash-item-0" }
+- back
+- back
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "template-item-Arms" }            # HI-5 the template is back with its exercises
+- assertVisible: "Curl"

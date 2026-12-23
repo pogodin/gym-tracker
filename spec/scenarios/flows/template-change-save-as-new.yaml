@@ -1,0 +1,20 @@
+# WR-12: "Save as new template" creates a second template and leaves the first as it was.
+appId: com.gymtracker.app
+tags: [workout, templates]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Pull Day", EX1: "Deadlift", EX2: "Row" } }
+- tapOn: { id: "template-start-Pull Day" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Curl"
+- tapOn: "Dumbbell / machine"
+- tapOn: { id: "finish-workout" }
+- tapOn: "Save as new template"
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "template-item-Pull Day" }
+- assertVisible: "Deadlift"
+- assertNotVisible: "Curl"
+- back
+- tapOn: { id: "template-item-Pull Day .new." }
+- assertVisible: "Deadlift"
+- assertVisible: "Curl"
