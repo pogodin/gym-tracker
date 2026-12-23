@@ -1,0 +1,228 @@
+# Which test proves each case of the rules in ../features/ai-assistant.md, and the break it must notice. docs/testing/proof-map.md
+
+AI-1:
+  - case: "Shape and position in the layout change what is on the screen."
+    level: unit
+    check: src/ui/layout/adaptive.test.tsx
+    test: "recorded \"make the finish button round\" changes the button shape on screen"
+    break:
+      file: src/ui/layout/resolve.ts
+      find: "props: props.success ? props.data : {}"
+      replace: "props: {}"
+  - case: "Hidden blocks disappear and added ones appear."
+    level: unit
+    check: src/ui/layout/adaptive.test.tsx
+    test: "hidden blocks disappear, and an added block appears"
+    break:
+      file: src/ui/layout/Slot.tsx
+      find: ".filter((b) => b.props.visible !== false)"
+      replace: ""
+  - case: "A block that does not exist is refused."
+    level: unit
+    check: src/ui/layout/layout.test.ts
+    test: "rejects unknown blocks, wrong slots and bad props"
+    break:
+      file: src/ui/layout/schema.ts
+      find: "if (!meta) { problems.push({ path, message: `unknown block ${b.block}` }); return; }"
+      replace: "if (!meta) return;"
+  - case: "A broken layout never leaves a screen empty."
+    level: unit
+    check: src/ui/layout/layout.test.ts
+    test: "a broken config never blanks a screen"
+    break:
+      file: src/ui/layout/resolve.ts
+      find: "if (!Array.isArray(raw)) return fallback;"
+      replace: "if (!Array.isArray(raw)) return [];"
+
+AI-2:
+  - case: "A change that is possible is visible at once."
+    level: flow
+    check: spec/scenarios/flows/ai-remove-rest-timer.yaml
+    break:
+      file: src/ui/screens/Assistant.tsx
+      find: "run((ctx) => applyAssistantOps(ctx, answer.ops, answer.requestId))"
+      replace: "run(async () => true)"
+
+AI-3:
+  - case: "A change reaches the user's other devices."
+    level: unit
+    check: src/sync/engine.test.ts
+    test: "a new device gets templates, workouts, settings and the personal layout"
+    break:
+      file: src/data/repos/layout.ts
+      find: "    await recordChange(tx, 'layout_version', row.id);\n"
+      replace: ""
+  - case: "Everybody starts with a complete default layout."
+    level: unit
+    check: src/ui/layout/layout.test.ts
+    test: "default layout is valid and places every block it uses in an allowed slot"
+    break:
+      file: src/ui/layout/blocks.ts
+      find: "block('period-selector', ['analytics.header']"
+      replace: "block('period-selector', ['analytics.body']"
+
+AI-4:
+  - case: "The user reads the assistant's honest answer."
+    level: flow
+    check: spec/scenarios/flows/ai-unmet-request.yaml
+    break:
+      file: src/ui/screens/Assistant.tsx
+      find: "add({ from: 'assistant', text: answer.summary });\n    } else if (answer.kind === 'limit')"
+      replace: "add({ from: 'assistant', text: 'Done.' });\n    } else if (answer.kind === 'limit')"
+  - case: "It says \"sent\" only when the request was passed on."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "AI-4: when the request could not be filed, the answer does not claim it was sent"
+    break:
+      file: worker/src/ai.ts
+      find: "if (filed) return about"
+      replace: "if (filed || summary) return about"
+
+AI-5:
+  - case: "A request nobody can fulfil yet is filed on GitHub."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "AI-4/AI-5: unmet request is answered honestly and filed"
+    break:
+      file: worker/src/index.ts
+      find: "if (answer.kind === 'cannot' && answer.noIssue) {"
+      replace: "if (answer.kind === 'cannot') {"
+  - case: "The issue names an anonymous id and the user's words."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "issue body has no personal data: words, screen, versions, anonymous id only"
+    break:
+      file: worker/src/issues.ts
+      find: "`**User:** anon-${anon}`"
+      replace: "`**User:** ${anon}`"
+  - case: "Text from the app cannot mention people."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "text from the app cannot mention people or break out of its line"
+    break:
+      file: worker/src/issues.ts
+      find: "text.replace(/[\\r\\n`]+/g, ' ')"
+      replace: "text"
+  - case: "The same request within 7 days becomes a \"+1\"."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "files once, then +1 for the same request within 7 days, max 5 per user per day"
+    break:
+      file: worker/src/issues.ts
+      find: "now - WEEK_MS"
+      replace: "now"
+  - case: "At most 5 a day per user."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "files once, then +1 for the same request within 7 days, max 5 per user per day"
+    break:
+      file: worker/src/issues.ts
+      find: "mine < MAX_ISSUES_PER_DAY &&"
+      replace: "mine < 1000 &&"
+  - case: "At most 20 a day for everybody."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "files at most 20 a day for all users together"
+    break:
+      file: worker/src/issues.ts
+      find: "all < MAX_ISSUES_PER_DAY_ALL"
+      replace: "all < 1000"
+
+AI-6:
+  - case: "A new block reaches the user who asked for it."
+    level: gap
+    reason: "delivery of a fulfilled request (/ai/pending) is still being built"
+
+AI-7:
+  - case: "The server refuses anything but the layout."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "AI-7: requests carrying anything but the layout are refused"
+    break:
+      file: src/ui/layout/schema.ts
+      find: "z.array(blockInstance))),\n}).strict();"
+      replace: "z.array(blockInstance))),\n});"
+
+AI-8:
+  - case: "\"Undo last change\" brings the block back."
+    level: flow
+    check: spec/scenarios/flows/ai-remove-rest-timer.yaml
+    break:
+      file: src/ui/screens/Assistant.tsx
+      find: "const v = await run(undoLastChange); add"
+      replace: "const v = undoLastChange; add"
+  - case: "\"Reset layout\" brings the default back."
+    level: flow
+    check: spec/scenarios/flows/ai-remove-rest-timer.yaml
+    break:
+      file: src/ui/screens/Assistant.tsx
+      find: "await run(resetToDefault); add"
+      replace: "void resetToDefault; add"
+  - case: "Undo can walk back several changes."
+    level: unit
+    check: src/ui/layout/layout.test.ts
+    test: "undo walks back, reset returns to default, nothing is overwritten"
+    break:
+      file: src/data/repos/layout.ts
+      find: "if (v.source === 'undo') { if (stack.length > 1) stack.pop(); }\n    else"
+      replace: ""
+
+AI-9:
+  - case: "A core action can be neither removed nor hidden."
+    level: unit
+    check: src/ui/layout/layout.test.ts
+    test: "AI-9: removing or hiding a core action is rejected"
+    break:
+      file: src/ui/layout/schema.ts
+      find: "if (!present.get(meta.id))"
+      replace: "if (!present.has(meta.id))"
+  - case: "The finish button is a core action."
+    level: unit
+    check: src/ui/layout/layout.test.ts
+    test: "AI-9: removing or hiding a core action is rejected"
+    break:
+      file: src/ui/layout/blocks.ts
+      find: "'Finishes and saves the workout', {}, true)"
+      replace: "'Finishes and saves the workout')"
+  - case: "The server refuses such an answer of the model."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "AI-9: an answer that removes a core action is rejected and becomes \"cannot\""
+    break:
+      file: worker/src/ai.ts
+      find: "return problems.length ? problems"
+      replace: "return problems.length > 100 ? problems"
+
+AI-10:
+  - case: "The 21st request of a day is refused, with the time it works again."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "AI-10: the 21st request in a local day is refused with the time it is available again"
+    break:
+      file: worker/src/ai.ts
+      find: "<= DAILY_LIMIT"
+      replace: "<= 1000"
+  - case: "Changing the phone's date gives no extra requests."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "AI-10: the day comes from the server clock, so a changed phone date gives no extra requests"
+    break:
+      file: worker/src/ai.ts
+      find: "Math.min(720, Math.max(-840, tzOffsetMin));\n  return new Date(now"
+      replace: "tzOffsetMin;\n  return new Date(now"
+  - case: "There is a daily total for everybody."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "the assistant pauses for everybody once the day has used its tokens"
+    break:
+      file: worker/src/ai.ts
+      find: " && (row?.tokens ?? 0) < GLOBAL_DAILY_TOKENS"
+      replace: ""
+  - case: "The assistant works without signing in."
+    level: unit
+    check: worker/test/access.test.ts
+    test: "AI-10: the assistant answers people who have not signed in"
+    break:
+      file: worker/src/index.ts
+      find: "  if (layoutTooLarge(req.layoutConfig)) return tooLarge(c);"
+      replace: "  if (c.get('anonymous')) return c.json({ error: 'sign in' }, 403);"

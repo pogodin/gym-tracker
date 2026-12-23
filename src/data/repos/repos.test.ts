@@ -439,6 +439,18 @@ describe('progress (PR) and settings (AC)', () => {
     expect((await exerciseHistory(ctx, exerciseId)).map((h) => h.sets.length)).toEqual([1, 1]);
   });
 
+  it('PR-1/PR-4 the heaviest of several sets counts, a warm-up never does', async () => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, await pushDay(ctx));
+    const [bench] = w.exercises;
+    for (const weightG of [50000, 70000, 60000]) await updateSet(ctx, await addSet(ctx, bench.id, weightG), { reps: 5 });
+    await setWarmups(ctx, bench.id, [{ weightG: 90000, reps: 1 }]);
+    const warmup = (await loadWorkout(ctx.db, w.id)).exercises[0].sets[0];
+    await updateSet(ctx, warmup.id, { reps: 1 });
+    await finishWorkout(ctx, w.id);
+    expect((await bestWeightSeries(ctx, bench.exercise.id)).map((p) => p.bestG)).toEqual([70000]);
+  });
+
   it('PR-1/HI-1/WR-9 only done sets count: a suggested set, or one with only a weight typed, is not a result', async () => {
     const ctx = await testContext();
     const id = await pushDay(ctx);

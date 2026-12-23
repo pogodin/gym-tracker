@@ -1,6 +1,6 @@
 # Acceptance scenarios
 
-Builders add scenarios, cases and steps together with their code, without asking. Removing or weakening one needs the label `gate:spec` and Sergey ([what counts as weakening](../../docs/testing/test-keeper.md)). A new scenario counts only when it was seen to fail on a planted break: change one line of the app, run it, undo.
+Builders add scenarios, cases and steps together with their code, without asking. Removing or weakening one needs the label `gate:spec` and Sergey ([what counts as weakening](../../docs/testing/test-keeper.md)). A new scenario counts only when it was seen to fail on a planted break; the break goes into the [proof map](../proof) and CI plants it.
 
 Three kinds:
 - **`rules/*.json`: tests-as-data** for business rules. Each file names its rule ID and lists input → expected cases. A Vitest suite in `src/domain/` must load every file here and run every case; CI fails if a file has no runner.
@@ -31,25 +31,4 @@ Every interactive block exposes stable ids. Indexes are 0-based positions on the
 
 ## Coverage
 
-| Rule | Covered by |
-|---|---|
-| WR-1..WR-6 | unit tests in `src/domain/workoutRules.test.ts` (exist) |
-| WR-9, WR-10, WR-13, WR-19 | flows/workout-from-template.yaml |
-| WR-1, WR-9 (sets of last time) | flows/previous-sets.yaml |
-| WR-22 | flows/app-closed-while-typing.yaml |
-| WR-12 | flows/template-change-prompt.yaml |
-| WR-14 | rules/rest-timer.json |
-| WR-15 | Gate 3 on real phones (locked-screen alert) |
-| WR-16, AI-2, AI-8 | flows/ai-remove-rest-timer.yaml |
-| WR-17 | rules/warmup.json, flows/warmup-and-plates.yaml |
-| WR-18 | rules/plate-calculator.json, flows/warmup-and-plates.yaml |
-| WR-20 | domain unit test with a fake clock |
-| TP-2, TP-3 | flows/template-versions.yaml |
-| TP-4, HI-4, HI-5 | flows/template-delete-keeps-history.yaml |
-| HI-2, HI-3 | flows/edit-past-workout.yaml |
-| AC-3 | rules/units.json, flows/units-switch.yaml |
-| AI-4, AI-5 | flows/ai-unmet-request.yaml + Worker test (issue body has no personal data) |
-| AI-7, AI-9 | Worker validator tests (ops touching data or locked blocks are rejected) |
-| AC-1, AC-2, AC-6, PR-1 | release/ (AC-1 with email; Google's own window stays manual) |
-| AI-10 | Worker quota test (21st request in a local day is refused) |
-| Others (HI-1, PR-*, AC-1/2/4/5/6/8, AI-1/3/6) | flows added during the build, before Gate 3 |
+Which scenario or test proves which rule: [the proof map](../proof), explained in [docs/testing/proof-map.md](../../docs/testing/proof-map.md). A new scenario needs a case there.

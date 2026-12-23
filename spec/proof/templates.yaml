@@ -1,0 +1,159 @@
+# Which test proves each case of the rules in ../features/templates.md, and the break it must notice. docs/testing/proof-map.md
+
+TP-1:
+  - case: "A new template keeps the exercises added to it."
+    level: flow
+    check: spec/scenarios/flows/workout-from-template.yaml
+    break:
+      file: src/ui/screens/Templates.tsx
+      find: "setExercises([...exercises, { name: n, kind }]);"
+      replace: "void n; void kind;"
+  - case: "Renaming is saved."
+    level: flow
+    check: spec/scenarios/flows/template-rename-reorder.yaml
+    break:
+      file: src/ui/screens/Templates.tsx
+      find: "saveTemplate(ctx, id!, name, exercises)"
+      replace: "saveTemplate(ctx, id!, t!.name, exercises)"
+  - case: "Reordering is saved."
+    level: flow
+    check: spec/scenarios/flows/template-rename-reorder.yaml
+    break:
+      file: src/ui/screens/Templates.tsx
+      find: "Math.min(next.length, i + d)"
+      replace: "Math.min(next.length, i)"
+  - case: "An exercise can be removed."
+    level: flow
+    check: spec/scenarios/flows/template-versions.yaml
+    break:
+      file: src/ui/screens/Templates.tsx
+      find: "exercises.filter((_, j) => j !== i)"
+      replace: "exercises.filter((_, j) => j !== i || i >= 0)"
+
+TP-2:
+  - case: "\"Duplicate\" makes a copy."
+    level: flow
+    check: spec/scenarios/flows/template-versions.yaml
+    break:
+      file: src/ui/screens/Start.tsx
+      find: "run((ctx) => duplicateTemplate(ctx, menu.id))"
+      replace: "void duplicateTemplate"
+  - case: "Changing the copy leaves the original alone."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "TP-2 duplicate is independent"
+    break:
+      file: src/data/repos/templates.ts
+      find: "return copyId;"
+      replace: "return id;"
+
+TP-3:
+  - case: "An earlier version can be restored, as a new one."
+    level: flow
+    check: spec/scenarios/flows/template-versions.yaml
+    break:
+      file: src/ui/screens/Templates.tsx
+      find: "await run((ctx) => restoreTemplateVersion(ctx, id, v.versionNo));"
+      replace: "void v; void run; void restoreTemplateVersion;"
+  - case: "The list says what changed."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "describes renames and reorders"
+    break:
+      file: src/data/repos/templates.ts
+      find: "parts.push('reordered');"
+      replace: ""
+
+TP-4:
+  - case: "Workouts done with a deleted template stay, with its name."
+    level: flow
+    check: spec/scenarios/flows/template-delete-keeps-history.yaml
+    break:
+      file: src/ui/screens/Start.tsx
+      find: "void run((ctx) => trashTemplate(ctx, t.id));"
+      replace: "void run(async (ctx) => { await trashTemplate(ctx, t.id); await ctx.db.run('DELETE FROM workout WHERE template_id = ?', [t.id]); });"
+
+TP-5:
+  - case: "Typing suggests exercises the user already has."
+    level: flow
+    check: spec/scenarios/flows/exercise-suggestions.yaml
+    break:
+      file: src/data/repos/exercises.ts
+      find: "const own = await suggestExercises(ctx, text, limit);"
+      replace: "const own = await suggestExercises(ctx, text, 0);"
+  - case: "\"squat\" and \"Squat\" are one exercise."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "TP-1/TP-5 creates a template and reuses exercises case-insensitively"
+    break:
+      file: src/data/repos/exercises.ts
+      find: "FROM exercise WHERE name = ? AND"
+      replace: "FROM exercise WHERE name = ? COLLATE BINARY AND"
+  - case: "The same exercise made on two devices becomes one."
+    level: unit
+    check: src/sync/engine.test.ts
+    test: "the same exercise created offline on both devices is merged"
+    break:
+      file: src/sync/engine.ts
+      find: "|| c.entity === 'template_version')) await repointMergedExercises(ctx, tx);"
+      replace: "|| c.entity === 'template_version')) void repointMergedExercises;"
+
+TP-6:
+  - case: "An exercise is found by another common name."
+    level: flow
+    check: spec/scenarios/flows/exercise-suggestions.yaml
+    break:
+      file: src/domain/exerciseCatalog.ts
+      find: "if (e === exact) return 0;\n    if (matches(typed, e.name)) return words(e.name)[0].startsWith(typed[0]) ? 1 : 2;\n    return e.aliases.some((a) => matches(typed, a)) ? 3 : 4;"
+      replace: "if (matches(typed, e.name)) return words(e.name)[0].startsWith(typed[0]) ? 1 : 2;\n    return 4;"
+  - case: "The user's own exercises come first, and none is offered twice."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "TP-6 suggests the user's exercises first, then the catalogue, without offering one exercise twice"
+    break:
+      file: src/data/repos/exercises.ts
+      find: "fromCatalog.filter((c) => !has.has(c.name))"
+      replace: "fromCatalog"
+  - case: "Popular exercises come first among equals."
+    level: unit
+    check: src/domain/exerciseCatalog.test.ts
+    test: "suggests by the start of any word: names before aliases, popular exercises first"
+    break:
+      file: src/domain/exerciseCatalog.ts
+      find: "b.e.popularity - a.e.popularity"
+      replace: "a.e.popularity - b.e.popularity"
+  - case: "About 200 exercises, of every kind of equipment."
+    level: unit
+    check: src/domain/exerciseCatalog.test.ts
+    test: "covers the popular exercises, and each muscle is the main target of at least two"
+    break:
+      file: src/domain/exerciseCatalog.ts
+      find: "const byKey = new Map"
+      replace: "EXERCISE_CATALOG.length = 100;\nconst byKey = new Map"
+
+TP-7:
+  - case: "A muscle trained today is marked in the list of exercises."
+    level: flow
+    check: spec/scenarios/flows/exercise-suggestions.yaml
+    break:
+      file: src/ui/screens/ExercisePicker.tsx
+      find: "{s.rest && ("
+      replace: "{s.rest && name === '-' && ("
+  - case: "The mark lasts two days."
+    level: unit
+    check: src/domain/muscleRest.test.ts
+    test: "marks a similar exercise for two calendar days, and not on the third"
+    break:
+      file: src/domain/muscleRest.ts
+      find: "{ rest: 2, light: 1 }"
+      replace: "{ rest: 3, light: 1 }"
+
+TP-8:
+  - case: "Muscles of an unknown exercise come from the server."
+    level: unit
+    check: src/data/repos/muscles.test.ts
+    test: "an exercise outside the catalogue gives and gets rest marks once its muscles are known"
+    break:
+      file: src/data/repos/exercises.ts
+      find: "restMark(s.name, loads, musclesOf)"
+      replace: "restMark(s.name, loads)"

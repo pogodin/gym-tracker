@@ -26,11 +26,11 @@ let db: Db;
 let host: HTMLElement;
 let root: Root;
 
-/** A workout with one bench press set of `weight` lb, `ago` ms before now. */
-async function log(ago: number, weight: number, finish = true) {
+/** A workout with one set (bench press unless said otherwise) of `weight` lb, `ago` ms before now. */
+async function log(ago: number, weight: number, finish = true, exercise = 'Bench Press') {
   const ctx = await createContext(db, () => NOW - ago);
   const w = await startWorkout(ctx, null);
-  const set = await addSet(ctx, await addWorkoutExercise(ctx, w.id, 'Bench Press', 'barbell'));
+  const set = await addSet(ctx, await addWorkoutExercise(ctx, w.id, exercise, 'barbell'));
   await updateSet(ctx, set, { weightG: toGrams(weight, 'lb'), reps: 5 });
   if (finish) await finishWorkout(ctx, w.id);
   return w.id;
@@ -104,4 +104,19 @@ it('HI-2: a finished workout moves to another date', async () => {
   await see('Dec 10');
   const [row] = await db.all<{ started_at: number }>('SELECT started_at FROM workout WHERE id = ?', [recent]);
   expect(new Date(row.started_at).getDate()).toBe(10);
+});
+
+it('PR-1: until the user picks, the three exercises done last are shown; a fourth cannot be picked', async () => {
+  await log(9 * DAY, 200, true, 'Squat');
+  await log(8 * DAY, 90, true, 'Row');
+  await log(7 * DAY, 60, true, 'Curl');
+  await show('/', <Analytics />);
+  const charts = () => [...host.querySelectorAll('section a')].map((a) => a.textContent);
+  await vi.waitFor(async () => { await act(async () => {}); expect(charts()).toEqual(['Bench Press', 'Curl', 'Row']); });
+  await press('Exercises');
+  await press('Squat');
+  expect(charts()).toEqual(['Bench Press', 'Curl', 'Row']);
+  await press('✓ Row');
+  await press('Squat');
+  expect(charts()).toEqual(['Bench Press', 'Curl', 'Squat']);
 });

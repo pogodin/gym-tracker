@@ -10,7 +10,8 @@ This file is the product's copy of the factory skill `test-keeper`; it goes away
   `git status` before the next one. Never leave one behind: the job rejects any change outside the test files.
 
 ## Each run
-1. **Baseline.** All tests twice on the unchanged app. If they fail, report that in `baseline` and stop.
+1. **Baseline.** All tests twice on the unchanged app. If they fail, report that in `baseline` and stop. Then `npm run proof` (about
+   10 minutes; run it in the background if your tool call would time out). Repair a break that no longer fits the code; strengthen a test that no longer notices its break.
 2. **Choose 15 breaks before you read any test.** Ten in screens and features changed in the last 7 days
    (`git log --since='7 days ago' --stat -- src worker/src`), five elsewhere at random. Fewer than ten changed places: say so in `summary`.
    Each is the kind of mistake a real change could make (wrong unit, wrong branch, missing call), makes one spec
@@ -19,7 +20,8 @@ This file is the product's copy of the factory skill `test-keeper`; it goes away
    A result that surprises you is run again before it counts.
 4. **Close the gaps nobody noticed**, worst first: lost or changed user data, then core actions, then the rest. A rule a user
    can see or do gets a flow in `spec/scenarios/flows/`; a calculation gets a unit test. Plant the break again and see
-   the new test fail, then undo it and see it pass.
+   the new test fail, then undo it and see it pass. Add the case with its break to `spec/proof/` (how: `docs/testing/proof-map.md`),
+   and check it with `npm run proof -- RULE`.
    Stop closing gaps when about 60 minutes are gone; list the rest in `not_closed`.
 5. **Count the last 7 days' commits** that changed behaviour in `src/` or `worker/src/`, and how many of them added or
    changed a test or a scenario.
@@ -31,7 +33,7 @@ This file is the product's copy of the factory skill `test-keeper`; it goes away
 - Use the ids listed in `spec/scenarios/README.md`, and only steps that other flows use.
 
 ## Limits
-- You may change only `spec/scenarios/` and test files (`*.test.ts`, `*.test.tsx`). If a gap needs an id or a change in the app, put
+- You may change only `spec/scenarios/`, `spec/proof/` and test files (`*.test.ts`, `*.test.tsx`). If a gap needs an id or a change in the app, put
   it in `not_closed`.
 - Only add. Do not remove, loosen or reorder existing checks, raise timeouts or add retries.
 - A break that shows that the unchanged app is already wrong goes into `bugs`. Do not write a test that accepts the bug.

@@ -1,0 +1,120 @@
+# Which test proves each case of the rules in ../features/progress.md, and the break it must notice. docs/testing/proof-map.md
+
+PR-1:
+  - case: "The chart shows the heaviest set of each workout."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "PR-1/PR-4 the heaviest of several sets counts, a warm-up never does"
+    break:
+      file: src/data/repos/progress.ts
+      find: "MAX(s.weight_g) AS best"
+      replace: "MIN(s.weight_g) AS best"
+  - case: "The user picks which exercises are shown."
+    level: flow
+    check: spec/scenarios/flows/progress-charts.yaml
+    break:
+      file: src/ui/screens/Analytics.tsx
+      find: "setChosen(on ?"
+      replace: "setChosen(options.length ? chosen : on ?"
+  - case: "Without a choice, the three exercises done last are shown."
+    level: unit
+    check: src/ui/screens/dates.test.tsx
+    test: "PR-1: until the user picks, the three exercises done last are shown; a fourth cannot be picked"
+    break:
+      file: src/data/repos/progress.ts
+      find: "ORDER BY lastDate DESC"
+      replace: "ORDER BY lastDate"
+  - case: "At most three can be picked."
+    level: unit
+    check: src/ui/screens/dates.test.tsx
+    test: "PR-1: until the user picks, the three exercises done last are shown; a fourth cannot be picked"
+    break:
+      file: src/ui/screens/Analytics.tsx
+      find: "disabled={!on && selected.length >= 3}"
+      replace: ""
+
+PR-2:
+  - case: "The chosen period decides which workouts count."
+    level: unit
+    check: src/ui/screens/dates.test.tsx
+    test: "PR-2: the period decides which workouts count"
+    break:
+      file: src/ui/screens/Analytics.tsx
+      find: "onClick={() => setPeriod(p.id)}"
+      replace: "onClick={() => setPeriod(period)}"
+  - case: "The screen opens with 3 months."
+    level: unit
+    check: src/ui/screens/dates.test.tsx
+    test: "PR-2: the period decides which workouts count"
+    break:
+      file: src/ui/screens/Analytics.tsx
+      find: "useState<PeriodId>('3m')"
+      replace: "useState<PeriodId>('week')"
+  - case: "Six periods, in order."
+    level: unit
+    check: src/domain/progress.test.ts
+    test: "PR-2 offers Week, Month, 3M, 6M, 1Y, Max in that order"
+    break:
+      file: src/domain/progress.ts
+      find: "{ id: '6m', label: '6M', days: 182 }, "
+      replace: ""
+  - case: "Each period has the right length."
+    level: unit
+    check: src/domain/progress.test.ts
+    test: "PR-2 each period starts the right number of days back; Max has no lower bound"
+    break:
+      file: src/domain/progress.ts
+      find: "days: 91"
+      replace: "days: 90"
+
+PR-3:
+  - case: "The card shows the change over the period."
+    level: flow
+    check: spec/scenarios/flows/progress-charts.yaml
+    break:
+      file: src/ui/screens/Analytics.tsx
+      find: "const { current, change } = periodSummary(values);"
+      replace: "const { current } = periodSummary(values); const change = 0 as number;"
+  - case: "The change is the last result minus the first."
+    level: unit
+    check: src/domain/progress.test.ts
+    test: "PR-3 current best is the latest point; change is latest minus first"
+    break:
+      file: src/domain/progress.ts
+      find: "(current - values[0])"
+      replace: "(values[0] - current)"
+
+PR-4:
+  - case: "Warm-up sets do not count."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "PR-1/PR-4 the heaviest of several sets counts, a warm-up never does"
+    break:
+      file: src/data/repos/progress.ts
+      find: "AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1 AND s.weight_g IS NOT NULL"
+      replace: "AND s.deleted_at IS NULL AND s.done = 1 AND s.weight_g IS NOT NULL"
+  - case: "Sets that were only suggested do not count."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "PR-1/HI-1/WR-9 only done sets count"
+    break:
+      file: src/data/repos/progress.ts
+      find: "AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1 AND s.weight_g IS NOT NULL"
+      replace: "AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.weight_g IS NOT NULL"
+  - case: "Workouts in the trash do not count."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "PR-1/PR-4 best working weight per workout, no warm-ups, no trashed workouts"
+    break:
+      file: src/data/repos/progress.ts
+      find: "WHERE we.exercise_id = ? AND w.finished_at IS NOT NULL AND w.deleted_at IS NULL AND we.deleted_at IS NULL\n       AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1 AND s.weight_g"
+      replace: "WHERE we.exercise_id = ? AND w.finished_at IS NOT NULL AND we.deleted_at IS NULL\n       AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1 AND s.weight_g"
+
+PR-5:
+  - case: "Tapping an exercise shows its past sets."
+    level: flow
+    check: spec/scenarios/flows/progress-charts.yaml
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "onClick={() => navigate(`/exercise/${we.exercise.id}`)}"
+      replace: "onClick={() => void navigate}"
