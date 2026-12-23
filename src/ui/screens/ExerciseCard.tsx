@@ -121,7 +121,7 @@ export function ExerciseCard({ we, index, count, workoutId, previous, unit, plat
           const weight = s.weightG === null ? null : fromGrams(s.weightG, unit);
           return (
             <Fragment key={s.id}>
-              <button className={`text-center font-semibold ${s.isWarmup ? 'text-orange-500' : 'text-gray-600 dark:text-gray-300'}`} onClick={() => setSetMenuFor(s)}
+              <button {...tid(`${id}-options`)} className={`text-center font-semibold ${s.isWarmup ? 'text-orange-500' : 'text-gray-600 dark:text-gray-300'}`} onClick={() => setSetMenuFor(s)}
                 aria-label={`Set ${s.isWarmup ? 'W' : s.setNumber} options`}>
                 {s.isWarmup ? 'W' : s.setNumber}
               </button>

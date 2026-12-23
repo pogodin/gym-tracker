@@ -31,7 +31,7 @@ tags: [workout]
 - pressKey: Enter
 - tapOn: { id: "add-set-0" }
 - assertVisible: { id: "set-0-1-reps" }
-- tapOn: "Set 2 options"
+- tapOn: { id: "set-0-1-options" }
 - tapOn: "Remove set"
 - assertNotVisible: { id: "set-0-1-reps" }
 - stopApp
