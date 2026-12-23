@@ -21,7 +21,7 @@ Gaps found while reading spec, docs and code side by side:
 
 | # | Gap | Why it matters |
 |---|---|---|
-| G1 | `spec/scenarios/flows/*.yaml` do not run in CI. Only a hand-translated Playwright copy exists (`scripts/e2e-web/spec-flows.cjs`), run locally. | The holdout that judges builders is not enforced, and the copy can drift from the YAML. |
+| G1 | Closed: `spec/scenarios/flows/*.yaml` run in CI on the Android emulator and in the browser ([flows in the browser](../testing/flows-in-browser.md)). Before, only a hand-translated Playwright copy existed, run locally. | The holdout that judges builders is not enforced, and the copy can drift from the YAML. |
 | G2 | The rule coverage table in `spec/scenarios/README.md` is hand-written. Counting only real checks (tests, rule tables, flows), 8 Must rules had none; 6 are closed since, 2 remain (`AC-7`, `AI-6`); see the generated [spec trace](../spec-trace.md). | Nobody notices when a rule loses its check. |
 | G3 | Architecture says import boundaries are enforced by `eslint-plugin-boundaries`. The plugin is not installed. *(Closed: enforced with ESLint `no-restricted-imports`.)* | Layers can blur silently. |
 | G4 | Architecture describes `src/ui/blocks/<name>/` (one folder per block). Code has one file, `src/ui/layout/blocks.ts`. | Docs and code disagree one day after approval. This is the drift problem in miniature. |
