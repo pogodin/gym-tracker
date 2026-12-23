@@ -558,6 +558,18 @@ describe('export / import (AC-5)', () => {
     expect(versions.every((v) => v.version_no > 0)).toBe(true);
   });
 
+  it('an imported template keeps its exercises when the phone already has them under another id', async () => {
+    const { exportAll, importAll } = await import('./exportImport');
+    const a = await testContext();
+    const pull = await createTemplate(a, 'Pull Day', [{ name: 'Deadlift' }, { name: 'Curl' }]);
+    const b = await testContext();
+    await createTemplate(b, 'Mine', [{ name: 'curl' }]);
+    await importAll(b, JSON.stringify(await exportAll(a)));
+    expect((await getTemplate(b, pull)).exercises.map((e) => e.name)).toEqual(['Deadlift', 'curl']);
+    const started = await startWorkout(b, pull);
+    expect(started.exercises.map((e) => e.exercise.name)).toEqual(['Deadlift', 'curl']);
+  });
+
   it('imports the pre-spec app export (weights in lb)', async () => {
     const ctx = await testContext();
     const { importAll } = await import('./exportImport');

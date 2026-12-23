@@ -392,3 +392,11 @@ WR-22:
       file: src/data/repos/workouts.ts
       find: "patch.done !== false && isPerformed"
       replace: "isPerformed"
+  - case: "A weight is stored while it is typed, before the field is left."
+    level: unit
+    check: src/ui/screens/Workout.test.tsx
+    test: "WR-22: a weight is stored while it is typed, before the field is left"
+    break:
+      file: src/ui/screens/ExerciseCard.tsx
+      find: "keep(s, { weightG });"
+      replace: ""

@@ -170,6 +170,14 @@ AC-5:
       file: src/data/repos/exportImport.ts
       find: "else throw new Error('This file is not a Gym Tracker export.');"
       replace: ""
+  - case: "An imported template keeps the exercises the phone already has."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "an imported template keeps its exercises when the phone already has them under another id"
+    break:
+      file: src/data/repos/exportImport.ts
+      find: "if (t === 'template_version') for (const"
+      replace: "if (t === 'template') for (const"
 
 AC-6:
   - case: "Order: cloud, phone, login."

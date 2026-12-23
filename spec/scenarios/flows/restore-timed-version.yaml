@@ -1,0 +1,35 @@
+# HI-3, WR-11: restoring an earlier version of a workout brings back the seconds of a timed exercise.
+appId: com.gymtracker.app
+tags: [history]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Plank"
+- tapOn: "Timed"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "60"
+- pressKey: Enter
+- assertVisible: { id: "set-0-0-done" }
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "journal-item-0" }
+- tapOn: { id: "workout-edit" }
+- tapOn: { id: "set-0-0-reps" }
+- eraseText
+- inputText: "90"
+- pressKey: Enter
+- tapOn: "Save"
+- assertVisible: { id: "edited-badge" }
+- assertVisible: ".*90 s.*"
+- assertNotVisible: ".*60 s.*"
+- tapOn: { id: "workout-versions" }
+- tapOn: "Version 1"
+- tapOn: "Restore"
+- assertVisible: { id: "edited-badge" }          # back on the details screen
+- stopApp
+- launchApp
+- tapOn: { id: "journal-item-0" }
+- assertVisible: ".*60 s.*"                      # Android may join a line's parts into one text
+- assertNotVisible: ".*90 s.*"

@@ -166,6 +166,13 @@ AI-8:
       file: src/data/repos/layout.ts
       find: "if (v.source === 'undo') { if (stack.length > 1) stack.pop(); }\n    else"
       replace: ""
+  - case: "\"Undo last change\" takes back one change, not all of them."
+    level: flow
+    check: spec/scenarios/flows/ai-undo-one-change.yaml
+    break:
+      file: src/ui/screens/Assistant.tsx
+      find: "await run(undoLastChange); add"
+      replace: "await run(resetToDefault); add"
 
 AI-9:
   - case: "A core action can be neither removed nor hidden."

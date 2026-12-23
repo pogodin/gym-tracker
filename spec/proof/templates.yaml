@@ -97,6 +97,13 @@ TP-5:
       file: src/sync/engine.ts
       find: "|| c.entity === 'template_version')) await repointMergedExercises(ctx, tx);"
       replace: "|| c.entity === 'template_version')) void repointMergedExercises;"
+  - case: "A new exercise in a template gets the type that was picked."
+    level: flow
+    check: spec/scenarios/flows/template-exercise-types.yaml
+    break:
+      file: src/ui/screens/Templates.tsx
+      find: "onPick={(n, kind) => { setExercises([...exercises, { name: n, kind }])"
+      replace: "onPick={(n) => { setExercises([...exercises, { name: n, kind: 'barbell' }])"
 
 TP-6:
   - case: "An exercise is found by another common name."
@@ -157,3 +164,19 @@ TP-8:
       file: src/data/repos/exercises.ts
       find: "restMark(s.name, loads, musclesOf)"
       replace: "restMark(s.name, loads)"
+  - case: "After a workout the app asks for the muscles of unknown exercises."
+    level: unit
+    check: src/ui/screens/Workout.test.tsx
+    test: "TP-8: finishing a workout asks the server for the muscles of an unknown exercise and keeps the answer"
+    break:
+      file: src/ui/screens/Workout.tsx
+      find: "void run(requestMuscles);"
+      replace: "void requestMuscles;"
+  - case: "People who have not signed in cannot add names to the shared table."
+    level: unit
+    check: worker/test/access.test.ts
+    test: "an anonymous login gets an answer but its new name is not stored; after linking to Google it is"
+    break:
+      file: worker/src/index.ts
+      find: "c.get('uid'), !c.get('anonymous') && !testRun"
+      replace: "c.get('uid'), !testRun"

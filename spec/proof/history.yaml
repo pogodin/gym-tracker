@@ -73,6 +73,13 @@ HI-3:
       file: src/data/repos/history.ts
       find: "if (now !== v.snapshot_json) return;"
       replace: ""
+  - case: "A restored version keeps the seconds of a timed exercise."
+    level: flow
+    check: spec/scenarios/flows/restore-timed-version.yaml
+    break:
+      file: src/data/repos/history.ts
+      find: "s.weightG, s.reps, s.durationS, s.done ? 1 : 0, ctx.hlc.now()"
+      replace: "s.weightG, s.reps, null, s.done ? 1 : 0, ctx.hlc.now()"
 
 HI-4:
   - case: "A deleted workout leaves the journal."
