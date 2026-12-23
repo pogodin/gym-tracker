@@ -1,0 +1,30 @@
+# AC-4, AC-8, WR-18: theme, and bar and plates, are saved; the plate calculator uses them.
+appId: com.gymtracker.app
+tags: [settings]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "profile" }
+- tapOn: { id: "settings-theme" }
+- tapOn: "Dark"
+- tapOn: { id: "settings-plates" }
+- tapOn: "Bar weight"
+- eraseText
+- inputText: "35"
+- tapOn: "Save"
+- stopApp
+- launchApp
+- tapOn: { id: "profile" }
+- assertVisible: "(Theme ?)?Dark"
+- assertVisible: "(Bar and plates ?)?35 lb bar"
+- back
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "125"
+- pressKey: Enter
+- tapOn: { id: "set-0-0-plates" }
+- assertVisible: { id: "plate-calculator-per-side", text: "45" }   # with a 45 lb bar it would be 35 + 5

@@ -1,0 +1,48 @@
+# TP-5, TP-6, TP-7: suggestions from the catalogue and from own exercises; a rest mark for a muscle trained today.
+appId: com.gymtracker.app
+tags: [templates]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "RDL"
+- tapOn: "Romanian Deadlift · .*"               # TP-6 found by another name
+- assertVisible: { id: "exercise-0-name", text: "Romanian Deadlift" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-1" }
+- tapOn: { id: "set-1-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-1-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- tapOn: { id: "add-set-1" }
+- tapOn: { id: "set-1-1-reps" }
+- inputText: "8"
+- pressKey: Enter
+- tapOn: { id: "add-set-1" }
+- tapOn: { id: "set-1-2-reps" }
+- inputText: "8"
+- pressKey: Enter
+- tapOn: { id: "add-exercise" }
+- inputText: "My Own Lift"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-2" }
+- tapOn: { id: "set-2-0-weight" }
+- inputText: "50"
+- tapOn: { id: "set-2-0-reps" }
+- inputText: "5"
+- pressKey: Enter
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench"
+- assertVisible: "(.* )?Chest: Bench Press, today"   # TP-7
+- tapOn: { id: "exercise-name-input" }
+- eraseText
+- inputText: "my own"
+- tapOn: "My Own Lift · .*"                      # TP-5
+- assertVisible: { id: "exercise-0-name", text: "My Own Lift" }

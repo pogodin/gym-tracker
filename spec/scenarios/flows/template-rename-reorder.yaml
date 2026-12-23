@@ -1,0 +1,17 @@
+# TP-1: exercises of a template are reordered, and it is renamed.
+appId: com.gymtracker.app
+tags: [templates]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Dips" } }
+- tapOn: { id: "template-menu-Push Day" }
+- tapOn: "Edit"
+- tapOn: "Move Bench Press down"
+- tapOn: { id: "template-name-input" }
+- eraseText
+- inputText: "Chest Day"
+- tapOn: "Save"
+- assertNotVisible: { id: "template-item-Push Day" }
+- tapOn: { id: "template-start-Chest Day" }
+- assertVisible: { id: "exercise-0-name", text: "Dips" }
+- assertVisible: { id: "exercise-1-name", text: "Bench Press" }

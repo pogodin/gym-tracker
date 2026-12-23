@@ -1,0 +1,40 @@
+# WR-7, WR-6, WR-10: a workout without a template; exercises are reordered and removed, a set is removed.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Squat"
+- tapOn: "Barbell"
+- tapOn: { id: "add-exercise" }
+- inputText: "Row"
+- tapOn: "Barbell"
+- tapOn: { id: "add-exercise" }
+- inputText: "Dips"
+- tapOn: "Bodyweight"
+- tapOn: "More for Squat"
+- tapOn: "Move down"
+- assertVisible: { id: "exercise-0-name", text: "Row" }
+- assertVisible: { id: "exercise-1-name", text: "Squat" }
+- tapOn: "More for Dips"
+- tapOn: "Remove exercise"
+- assertNotVisible: { id: "exercise-2-name" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- tapOn: { id: "add-set-0" }
+- assertVisible: { id: "set-0-1-reps" }
+- tapOn: "Set 2 options"
+- tapOn: "Remove set"
+- assertNotVisible: { id: "set-0-1-reps" }
+- stopApp
+- launchApp                                      # all of it was saved
+- assertVisible: { id: "exercise-0-name", text: "Row" }
+- assertVisible: { id: "exercise-1-name", text: "Squat" }
+- assertNotVisible: { id: "exercise-2-name" }
+- assertNotVisible: { id: "set-0-1-reps" }
