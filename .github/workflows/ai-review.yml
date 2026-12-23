@@ -95,14 +95,34 @@ jobs:
           git fetch -q --no-tags origin "+$HEAD_SHA:refs/remotes/pr/head"
           python3 -c 'import yaml' 2>/dev/null || pip install -q --user pyyaml==6.0.2   # without it every workflow change escalates
           labels=$(gh api repos/$REPO/issues/$PR/labels --jq '[.[].name]|join(",")')
+          # A change to the escalation rules may skip Sergey only if main's prove_rules.py shows that every past
+          # decision of his and every invariant still reaches him. The PR's escalate.py runs only inside a container
+          # with no network and no environment (factory/review-policy.md, "Changes to the escalation rules").
+          proof=""
+          if git diff --name-only "origin/$BASE_REF...refs/remotes/pr/head" | grep -qxF .github/ai-review/escalate.py; then
+            git fetch -q --no-tags origin '+refs/pull/*/head:refs/pull/*/head' || true   # heads of past PRs that never merged
+            git show refs/remotes/pr/head:.github/ai-review/escalate.py > "$RUNNER_TEMP/candidate.py"
+            repos=(--repo "${REPO#*/}=$PWD")
+            for other in pogodin/dim-forge pogodin/gym-tracker; do   # the other factory repository, when it is readable
+              [ "$other" = "$REPO" ] && continue
+              if GIT_TERMINAL_PROMPT=0 git clone -q --mirror "https://github.com/$other" "$RUNNER_TEMP/${other#*/}" 2>/dev/null; then
+                repos+=(--repo "${other#*/}=$RUNNER_TEMP/${other#*/}")
+              fi
+            done
+            proof_json=$(python3 .github/ai-review/prove_rules.py --candidate "$RUNNER_TEMP/candidate.py" \
+              --corpus .github/ai-review/escalation-corpus.json --trust-core .github/ai-review/trust-core.txt "${repos[@]}") && proof=pass || proof=fail
+            echo "$proof_json" | jq .
+            { echo "## Proof for the rule change: $proof"; jq -r '"- \(.cases) past decisions, \(.invariants) invariants", (.failures[]?, .skipped[]? | "- " + .)' <<<"$proof_json"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
           result=$(python3 .github/ai-review/escalate.py --git-dir . --base "origin/$BASE_REF" --head refs/remotes/pr/head \
-            --trust-core .github/ai-review/trust-core.txt --labels "$labels")
+            --trust-core .github/ai-review/trust-core.txt --labels "$labels" --rules-proof "$proof")
           echo "$result" | jq .
           reason=$(jq -r 'if .to_sergey then (.reasons | join("; ")) else "" end' <<<"$result")
           { echo "## What the change does"; jq -r '(.reasons + .notes)[] | "- " + .' <<<"$result"; } >> "$GITHUB_STEP_SUMMARY"
           rounds=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" \
             --jq '[.[]|select(.user.login=="github-actions[bot]" and (.body|contains("<!-- ai-review:changes -->")))]|length')
           echo "force_reason=${reason:0:900}" >> "$GITHUB_OUTPUT"
+          echo "rules_changed=$(jq -r 'if (.notes|any(contains("escalation rules changed; proven"))) then "1" else "" end' <<<"$result")" >> "$GITHUB_OUTPUT"
           echo "rounds=$rounds" >> "$GITHUB_OUTPUT"
           echo "Forced escalation: ${reason:-none}; earlier change rounds: $rounds"
 
@@ -131,6 +151,7 @@ jobs:
             Screens that look different: ${{ steps.shots.outputs.changed || '0' }}. If not 0, Sergey must decide: escalate (or "changes").
             Put one entry in decision.ui_changes for each of: ${{ steps.shots.outputs.screens || 'none' }}
             Deterministic checks say: "${{ steps.pre.outputs.force_reason || 'nothing forced' }}".
+            Escalation rules changed and proven from main: ${{ steps.pre.outputs.rules_changed && 'yes' || 'no' }}.
 
             Follow the review policy in your system prompt exactly, then return the JSON verdict.
           claude_args: |
@@ -189,6 +210,7 @@ jobs:
           SCREENS_CHANGED: ${{ steps.shots.outputs.changed }}
           AI_EXECUTION_FILE: ${{ steps.ai.outputs.execution_file }}   # only its final result text is read
           FORCE_REASON: ${{ steps.pre.outputs.force_reason }}
+          RULES_CHANGED: ${{ steps.pre.outputs.rules_changed }}   # proven rule change: labelled for the digest
           ROUNDS: ${{ steps.pre.outputs.rounds }}
           MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN || github.token }}
           # Only this step (main's act.sh) sees the key, never the reviewer or the PR's code.

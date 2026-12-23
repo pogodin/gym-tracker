@@ -9,7 +9,7 @@ PR, and reads the PR only as data through git. Principles:
 
 Usage:
   escalate.py --git-dir DIR --base REV --head REV [--trust-core FILE] [--labels a,b]
-              [--screens-changed N] [--ai-kind KIND] [--owner-kinds a,b]
+              [--screens-changed N] [--ai-kind KIND] [--rules-proof pass|fail]
 Prints one JSON object: {"to_sergey": bool, "rule": n, "reasons": [...], "notes": [...]}.
 """
 import argparse, fnmatch, json, re, subprocess, sys
@@ -27,6 +27,9 @@ LEVEL = {'none': 0, 'read': 1, 'write': 2}
 SCOPES = ['actions', 'attestations', 'checks', 'contents', 'deployments', 'discussions', 'id-token', 'issues',
           'models', 'packages', 'pages', 'pull-requests', 'repository-projects', 'security-events', 'statuses']
 DESTRUCTIVE_SQL = re.compile(r'\b(drop\s+(table|column|index|view)|delete\s+from|truncate|rename\s+(to|column)|alter\s+table\s+\S+\s+drop)\b', re.I)
+# The rules themselves. A change to them that touches no other trust-core file may skip Sergey, but only when
+# prove_rules.py, run from main, shows that every past decision of his and every invariant still reaches him.
+RULE_FILES = ('.github/ai-review/escalate.py',)
 OWNER_KINDS = ['money', 'security-access', 'store-release', 'irreversible-data', 'direction', 'spec-feature',
                'ui-layout', 'ui-wording', 'architecture', 'review-rules', 'decision-record', 'dispute',
                # the reviewer's own vocabulary for decision cards
@@ -365,7 +368,7 @@ def fingerprint(repo, base, head, paths):
     return '\n'.join(out)
 
 
-def classify(repo, base, head, trust=(), labels=(), screens_changed=0, ai_kind='', owner_kinds=OWNER_KINDS):
+def classify(repo, base, head, trust=(), labels=(), screens_changed=0, ai_kind='', owner_kinds=OWNER_KINDS, rules_proof=''):
     base = repo.git('merge-base', base, head).strip()
     changes = []
     for line in repo.git('diff', '--name-status', '--no-renames', base, head).splitlines():
@@ -408,6 +411,15 @@ def classify(repo, base, head, trust=(), labels=(), screens_changed=0, ai_kind='
             for dep in new_dependencies(old_text, new_text):
                 notes.append(f'{path}: new dependency {dep}')
 
+    rule_paths = [c for c in core if c.split(': ')[0] in RULE_FILES]
+    if rule_paths and len(rule_paths) == len(core):
+        if rules_proof == 'pass':
+            notes += [f'{c.split(": ")[0]}: escalation rules changed; proven from main that every past decision of Sergey '
+                      f'and every invariant still reaches him (prove_rules.py)' for c in rule_paths]
+            core = []
+        else:
+            core = [f'{c}: escalation rules changed and {"the proof failed" if rules_proof == "fail" else "no proof was run"}'
+                    for c in core]
     reasons = core + gains + weak + other
     if reasons:
         return dict(to_sergey=True, rule=3, reasons=reasons, notes=notes)
@@ -425,10 +437,12 @@ def main(argv=None):
     a.add_argument('--labels', default='')
     a.add_argument('--screens-changed', default='0')
     a.add_argument('--ai-kind', default='')
+    a.add_argument('--rules-proof', default='', help='pass or fail: the result of prove_rules.py on this PR')
     args = a.parse_args(argv)
     try:
         out = classify(Repo(args.git_dir), args.base, args.head, load_patterns(args.trust_core),
-                       [l for l in args.labels.split(',') if l], args.screens_changed or 0, args.ai_kind)
+                       [l for l in args.labels.split(',') if l], args.screens_changed or 0, args.ai_kind,
+                       rules_proof=args.rules_proof)
     except Exception as e:  # fail closed
         out = dict(to_sergey=True, rule=0, reasons=[f'the classifier failed: {e}'], notes=[])
     print(json.dumps(out))

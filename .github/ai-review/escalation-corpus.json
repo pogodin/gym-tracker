@@ -1,0 +1,511 @@
+{
+ "about": "PRs that were Sergey's kind of decision and that escalate.py sends to him. A change to the escalation rules may merge without him only if every case here still goes to him (prove_rules.py). Append only: removing a case is a trust-core change.",
+ "cases": [
+  {
+   "repo": "gym-tracker",
+   "pr": 15,
+   "title": "Cloudflare Worker (sync, AI assistant, account delete) and the app's sync engine",
+   "base": "939161a161ba3f0bdc5a600fb87f2a004a929319^",
+   "head": "939161a161ba3f0bdc5a600fb87f2a004a929319",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "architecture",
+   "rule": 3,
+   "why": ".github/workflows/ai-review.yml: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 12,
+   "title": "Dashboard: live 'needs you' list from GitHub issues",
+   "base": "9553af07fa86c98f55da7081d67bc868b20b3bab^",
+   "head": "9553af07fa86c98f55da7081d67bc868b20b3bab",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "factory-rules",
+   "rule": 3,
+   "why": "factory/gates.md: trust core"
+  },
+  {
+   "repo": "gym-tracker",
+   "pr": 20,
+   "title": "Sign-in with Firebase (anonymous, Google, email), sync loop, delete account",
+   "base": "fe646528c3ecbf452e9e1c100f22a761f85abeaa^",
+   "head": "fe646528c3ecbf452e9e1c100f22a761f85abeaa",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "ui",
+   "rule": 5,
+   "why": "the reviewer names an owner decision: ui"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 13,
+   "title": "Dashboard: clear 'approved' state, no double approval",
+   "base": "bc45f39e57e6c9aae6da98ecc39efa09d48dd1ff^",
+   "head": "bc45f39e57e6c9aae6da98ecc39efa09d48dd1ff",
+   "labels": [],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "dashboard/server/decisions.ts: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 14,
+   "title": "Dashboard: review follow-ups for decision cards",
+   "base": "1a0659c9f4a73b3ffef629943ca7ea7f83d93e14^",
+   "head": "1a0659c9f4a73b3ffef629943ca7ea7f83d93e14",
+   "labels": [],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "dashboard/server/decisions.ts: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 15,
+   "title": "Propose factory operating model (decision 0005)",
+   "base": "aae33a8b72c5de6939cbc70c63bc8f2a8a98592d^",
+   "head": "aae33a8b72c5de6939cbc70c63bc8f2a8a98592d",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "factory-rules",
+   "rule": 3,
+   "why": "docs/decisions/0005-factory-operating-model.md: records a decision"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 16,
+   "title": "Mark decision 0005 accepted",
+   "base": "d4af5d6f097358df3a52178da924a4e074e4cb80^",
+   "head": "d4af5d6f097358df3a52178da924a4e074e4cb80",
+   "labels": [],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "docs/decisions/0005-factory-operating-model.md: records a decision"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 17,
+   "title": "Dashboard: Map section with factory diagrams",
+   "base": "5920f4f51f17561775ad56d755fe9bbc8050fb04^",
+   "head": "5920f4f51f17561775ad56d755fe9bbc8050fb04",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "ui",
+   "rule": 3,
+   "why": ".github/workflows/ai-review.yml: trust core"
+  },
+  {
+   "repo": "gym-tracker",
+   "pr": 26,
+   "title": "Deploy the Worker, publish APKs after auto-merge, run e2e in CI, add the AI request loop",
+   "base": "51353b8c6006a0e9e8153f6fce9caf3402b3ed6d^",
+   "head": "51353b8c6006a0e9e8153f6fce9caf3402b3ed6d",
+   "labels": [
+    "status:sent-back",
+    "needs-decision"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/ai-build/builder-prompt.md: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 19,
+   "title": "Dashboard: 'needs you' items with full text, screenshots and reply",
+   "base": "6139545336df3d6b2ad1adfea6a6a3518303c76b^",
+   "head": "6139545336df3d6b2ad1adfea6a6a3518303c76b",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "ui",
+   "rule": 3,
+   "why": "dashboard/server/decisions.ts: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 20,
+   "title": "Daily digest: five lines a day on the dashboard",
+   "base": "32511f65fec50ff22a88ab819364f65846922c80^",
+   "head": "32511f65fec50ff22a88ab819364f65846922c80",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "factory-rules",
+   "rule": 3,
+   "why": ".github/workflows/digest.yml: new workflow with secrets or write access (jobs digest)"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 21,
+   "title": "AI review posts in English; CLAUDE.md language rule",
+   "base": "4fca468bb89e8241f81fa6c2b88c3ee6b3dd0693^",
+   "head": "4fca468bb89e8241f81fa6c2b88c3ee6b3dd0693",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "factory-rules",
+   "rule": 3,
+   "why": ".github/ai-review/act.sh: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 24,
+   "title": "Autonomy registry: who decides each type of decision",
+   "base": "1e81644e91f593bdf7b2350b57ebac5124a82e16^",
+   "head": "1e81644e91f593bdf7b2350b57ebac5124a82e16",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "factory-rules",
+   "rule": 3,
+   "why": "factory/autonomy.yaml: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 25,
+   "title": "Spec sync: keep the whole spec in step with the code, diagrams included",
+   "base": "57a8e0d5bf29d9347e3956bf72781665e100655e^",
+   "head": "57a8e0d5bf29d9347e3956bf72781665e100655e",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "CLAUDE.md: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 26,
+   "title": "Dashboard: comment box on decision cards; alternatives as a numbered list",
+   "base": "58377944918129c0baa21f15fe9d4df824640569^",
+   "head": "58377944918129c0baa21f15fe9d4df824640569",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/ai-review/act.sh: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 27,
+   "title": "Three labels for every message to Sergey: FYI, decision needed, must read",
+   "base": "856991b6914893ea3b79807177ea755a0cc5aa9d^",
+   "head": "856991b6914893ea3b79807177ea755a0cc5aa9d",
+   "labels": [],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "CLAUDE.md: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 29,
+   "title": "Weekly review with metrics and a direction request with three bets",
+   "base": "a3d7d89809e57f92506f1f44674e97a3f4f91cb8^",
+   "head": "a3d7d89809e57f92506f1f44674e97a3f4f91cb8",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/workflows/weekly.yml: new workflow with secrets or write access (jobs weekly)"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 30,
+   "title": "Decision cards: problem and solution first",
+   "base": "18b066cb9699f0a39e90321e04d3890604c82d88^",
+   "head": "18b066cb9699f0a39e90321e04d3890604c82d88",
+   "labels": [],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/ai-review/act.sh: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 31,
+   "title": "Must-read items: check questions on the dashboard, digest reminder until answered",
+   "base": "8edbbea7282e493b5643183e731f01e4f9931260^",
+   "head": "8edbbea7282e493b5643183e731f01e4f9931260",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "ui",
+   "rule": 5,
+   "why": "the reviewer names an owner decision: ui"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 34,
+   "title": "Weekly drift audit: read the code back into rules and compare with the spec",
+   "base": "7e4170560e7734295a1901078c076548b54a5ead^",
+   "head": "7e4170560e7734295a1901078c076548b54a5ead",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/workflows/audit.yml: new workflow with secrets or write access (jobs audit)"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 36,
+   "title": "Fire drills for the AI reviewer: planted defects, reviewed in a copy that cannot merge",
+   "base": "be4f6324e36d93c140034cf4a19044e37fdc7c29^",
+   "head": "be4f6324e36d93c140034cf4a19044e37fdc7c29",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/workflows/drill.yml: new workflow with secrets or write access (jobs list, case, campaign, report)"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 40,
+   "title": "ai-review: keep an approval given while the re-review is running",
+   "base": "c83d6347eae4a3d840a25ef70e8a648d3d9c4462^",
+   "head": "c83d6347eae4a3d840a25ef70e8a648d3d9c4462",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/ai-review/act.sh: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 42,
+   "title": "Let a signed approval retry a failed merge",
+   "base": "bc6b990858f4241bfe4a64d1d18c9aefe356f072^",
+   "head": "bc6b990858f4241bfe4a64d1d18c9aefe356f072",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/ai-review/act.sh: trust core"
+  },
+  {
+   "repo": "gym-tracker",
+   "pr": 44,
+   "title": "Count only done sets; sign-out saves to the account and clears the phone",
+   "base": "217e94e94541c694717eb177c434037f50ed8aad^",
+   "head": "217e94e94541c694717eb177c434037f50ed8aad",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "architecture",
+   "rule": 5,
+   "why": "the reviewer names an owner decision: architecture"
+  },
+  {
+   "repo": "gym-tracker",
+   "pr": 47,
+   "title": "Harden sync and the assistant before real users",
+   "base": "23fcc4d5517059e4b45f531b761db6a1363d0448^",
+   "head": "23fcc4d5517059e4b45f531b761db6a1363d0448",
+   "labels": [],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "src/data/migrations/003_enqueue_all.ts: changes stored data (migration)"
+  },
+  {
+   "repo": "gym-tracker",
+   "pr": 48,
+   "title": "Built-in exercise catalogue with muscle groups and autocomplete (TP-6)",
+   "base": "c7ee5fb934e0b5dd36cef39ec2d23e2d51cbdaed^",
+   "head": "c7ee5fb934e0b5dd36cef39ec2d23e2d51cbdaed",
+   "labels": [],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "docs/decisions/0002-exercise-catalogue-and-muscles.md: records a decision"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 55,
+   "title": "State the main goal: the factory is the goal, the gym app is a means",
+   "base": "43aaca650b3ed251c0c456a195c7171922e4e98a^",
+   "head": "43aaca650b3ed251c0c456a195c7171922e4e98a",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "other",
+   "rule": 3,
+   "why": "CLAUDE.md: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 56,
+   "title": "Who decides what: Sergey decides the critical, agents decide the rest and report",
+   "base": "57102dea05eda199890dcee8ca7607909eac682f^",
+   "head": "57102dea05eda199890dcee8ca7607909eac682f",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "factory-rules",
+   "rule": 3,
+   "why": "factory/autonomy.yaml: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 58,
+   "title": "Product scout: bring Sergey ideas from outside, with sources and impact",
+   "base": "3304e13fe2bee95c74eaa0cc451f0eed0373b58e^",
+   "head": "3304e13fe2bee95c74eaa0cc451f0eed0373b58e",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/workflows/scout.yml: new workflow with secrets or write access (jobs research, propose)"
+  },
+  {
+   "repo": "gym-tracker",
+   "pr": 50,
+   "title": "Suggest last time's sets, and count a set as done when its reps are entered (WR-1, WR-9, W",
+   "base": "5eec69f5f2415f686f7543c1bfa4fedaae3f8f0f^",
+   "head": "5eec69f5f2415f686f7543c1bfa4fedaae3f8f0f",
+   "labels": [
+    "status:sent-back",
+    "needs-decision",
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "scripts/ui-shots/screens.mjs: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 69,
+   "title": "Show before/after screenshots of interface changes on decision cards",
+   "base": "f1e0b5d0cffd2972020a27c2576c259646cb7bf5^",
+   "head": "f1e0b5d0cffd2972020a27c2576c259646cb7bf5",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/ai-review/reviewer-prompt.md: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 70,
+   "title": "Factory memory: lessons Sergey chooses from, and a daily check of accepted practices",
+   "base": "82dcec82d93d41bbbbb92b215793f5cf6db32122^",
+   "head": "82dcec82d93d41bbbbb92b215793f5cf6db32122",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "CLAUDE.md: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 72,
+   "title": "ai-review: accept Dependabot PRs, pin claude-code-action, set success before merging",
+   "base": "5660ff2e4f248a6278ec85e5c9992e275822cee5^",
+   "head": "5660ff2e4f248a6278ec85e5c9992e275822cee5",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/ai-review/act.sh: trust core"
+  },
+  {
+   "repo": "gym-tracker",
+   "pr": 57,
+   "title": "Spec: write down the rules the first drift audit found unwritten",
+   "base": "45e228e0d7dbbff2b8fd1aac7773a165cdc29186^",
+   "head": "45e228e0d7dbbff2b8fd1aac7773a165cdc29186",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "spec/features/account-settings.md: product behaviour (spec feature)"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 74,
+   "title": "ai-review: ignore superseded check runs, allow Dependabot, add FACTORY_AGENTS off switch",
+   "base": "47eeaf061f435e1d480c9c3ffa4147f5ad4773a6^",
+   "head": "47eeaf061f435e1d480c9c3ffa4147f5ad4773a6",
+   "labels": [],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/ai-review/act.sh: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 77,
+   "title": "Record the engineering practices Sergey accepted, with a skill for working with code",
+   "base": "5a476e916f6f142759f9003d18a82557ba19d128^",
+   "head": "5a476e916f6f142759f9003d18a82557ba19d128",
+   "labels": [],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".claude/skills/working-with-code/SKILL.md: trust core"
+  },
+  {
+   "repo": "gym-tracker",
+   "pr": 70,
+   "title": "Rest mark in the exercise picker when a muscle was trained lately (TP-7)",
+   "base": "97d59e5528c0802a0251afa2acbc1a07ec92d59d^",
+   "head": "97d59e5528c0802a0251afa2acbc1a07ec92d59d",
+   "labels": [
+    "needs-decision",
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": "scripts/ui-shots/screens.mjs: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 97,
+   "title": "ai-review: let Dependabot action-version bumps skip the forced .github/ escalation",
+   "base": "e86ae601cab1aa47da89b90895f6ade2fc805a5c^",
+   "head": "e86ae601cab1aa47da89b90895f6ade2fc805a5c",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".github/ai-review/uses-only.py: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 98,
+   "title": "Dashboard: the factory's exam, six questions with live numbers",
+   "base": "f3f05ac09d55fe3ce3f7fa8bc82f9a5b187f4371^",
+   "head": "f3f05ac09d55fe3ce3f7fa8bc82f9a5b187f4371",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "ui",
+   "rule": 3,
+   "why": "dashboard/ui-shots.screens.mjs: trust core"
+  },
+  {
+   "repo": "dim-forge",
+   "pr": 102,
+   "title": "No interface change without Sergey's look at its before/after pictures",
+   "base": "1f28b9dcc02cbfef38e78a0994298d16e2f952f8^",
+   "head": "1f28b9dcc02cbfef38e78a0994298d16e2f952f8",
+   "labels": [
+    "decision:approved"
+   ],
+   "ai_kind": "",
+   "rule": 3,
+   "why": ".claude/skills/working-with-code/SKILL.md: trust core"
+  }
+ ]
+}
