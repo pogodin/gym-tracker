@@ -99,11 +99,19 @@ async function pull(ctx: DataContext, send: Transport, cursor: number, changes: 
   await ctx.db.transaction(async (tx) => {
     await tx.exec('PRAGMA defer_foreign_keys = ON');
     const sorted = [...pulled].sort((a, b) => ORDER.indexOf(a.entity) - ORDER.indexOf(b.entity));
-    for (const c of sorted) await applyChange(ctx, tx, c, added?.[c.entity]);
+    const shrunk: { entity: SyncedEntity; scope: string | null }[] = []; // scopes that lose a version
+    for (const c of sorted) {
+      const column = VERSION_SCOPE[c.entity];
+      if (c.deleted && column !== undefined) {
+        const [gone] = await tx.all<Record<string, unknown>>(`SELECT * FROM ${c.entity} WHERE id = ?`, [c.id]);
+        if (gone) shrunk.push({ entity: c.entity, scope: column ? String(gone[column]) : null });
+      }
+      await applyChange(ctx, tx, c, added?.[c.entity], lastSeq);
+    }
     if (pulled.some((c) => c.entity === 'exercise' || c.entity === 'workout_exercise' || c.entity === 'template_version')) await repointMergedExercises(ctx, tx);
-    // Version numbers are local display order. Renumber every scope that gained a version on
+    // Version numbers are local display order. Renumber every scope that gained or lost a version on
     // either side, so both devices end with the same numbers whatever order they synced in.
-    const scopes = new Map<string, { entity: SyncedEntity; scope: string | null }>();
+    const scopes = new Map(shrunk.map((s) => [`${s.entity}:${s.scope}`, s]));
     for (const c of [...changes, ...pulled]) {
       if (!(c.entity in VERSION_SCOPE) || !c.row) continue;
       const column = VERSION_SCOPE[c.entity] ?? null;
@@ -177,7 +185,7 @@ async function dropOrphans(tx: DataContext['db']) {
   }
 }
 
-async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, added: string[] = []) {
+async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, added: string[] = [], lastSeq = 0) {
   ctx.hlc.observe(c.updatedAt);
   const key = keyOf(c.entity);
   const [local] = await tx.all<Record<string, unknown>>(`SELECT * FROM ${c.entity} WHERE ${key} = ?`, [c.id]);
@@ -188,10 +196,15 @@ async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, a
     }
   }
   if (c.deleted) {
-    // Deleted for good on another phone: that wins over a later edit here. Only an import of this phone that still
-    // waits to be sent keeps the row.
-    const [waiting] = await tx.all("SELECT seq FROM sync_outbox WHERE entity = ? AND row_id = ? AND op = 'restore'", [c.entity, c.id]);
-    if (waiting) return;
+    // Deleted for good on another phone: that wins over a later edit here. Only an import of this phone that the
+    // server has not taken yet keeps the row.
+    const waiting = await tx.all<{ seq: number }>("SELECT seq FROM sync_outbox WHERE entity = ? AND row_id = ? AND op = 'restore' ORDER BY seq DESC", [c.entity, c.id]);
+    if (waiting.length) {
+      // It was in this very push and the row is still deleted: this phone's clock is behind the one that deleted it.
+      // Send it again; the clock has now moved past the deletion.
+      if (waiting[0].seq <= lastSeq) await recordChange(tx, c.entity, c.id, 'restore');
+      return;
+    }
     if (c.entity === 'template') await tx.run('UPDATE template SET current_version_id = NULL WHERE id = ?', [c.id]);
     await tx.run(`DELETE FROM ${c.entity} WHERE ${key} = ?`, [c.id]);
     return;

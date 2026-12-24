@@ -54,9 +54,9 @@ export async function sync(db: D1Database, uid: string, req: SyncRequest) {
     statements.push(db.prepare(
       'INSERT INTO user_seq (user_id, seq) VALUES (?1, ?2) ON CONFLICT (user_id) DO UPDATE SET seq = seq + excluded.seq').bind(uid, n));
     for (const { start, json } of chunks(req.changes)) {
-      // A deletion is final: an edit of a deleted row is refused, whatever its time, unless an import wrote it.
-      // Otherwise the last writer wins per row by HLC; append-only versions never change once stored; a delete still applies,
-      // and a deleted one can come back (an import).
+      // A deletion is final, whatever the times say (the clocks of two phones differ): it always applies, and an edit of a
+      // deleted row is refused unless an import wrote it. Otherwise the last writer wins per row by HLC; append-only versions
+      // never change once stored, but a deleted one can come back (an import).
       statements.push(db.prepare(
         `INSERT INTO row (user_id, entity, id, updated_at, deleted, payload_json, device_id, server_seq)
          SELECT ?1, json_extract(c.value, '$.entity'), json_extract(c.value, '$.id'), json_extract(c.value, '$.updatedAt'),
@@ -65,9 +65,9 @@ export async function sync(db: D1Database, uid: string, req: SyncRequest) {
          FROM json_each(?4) AS c
          WHERE json_extract(c.value, '$.deleted') OR json_extract(c.value, '$.restore') OR NOT EXISTS (SELECT 1 FROM row AS gone
            WHERE gone.user_id = ?1 AND gone.entity = json_extract(c.value, '$.entity') AND gone.id = json_extract(c.value, '$.id') AND gone.deleted = 1)
-         ON CONFLICT (user_id, entity, id) DO UPDATE SET updated_at = excluded.updated_at, deleted = excluded.deleted,
+         ON CONFLICT (user_id, entity, id) DO UPDATE SET updated_at = MAX(excluded.updated_at, row.updated_at), deleted = excluded.deleted,
            payload_json = CASE WHEN excluded.payload_json IS NULL THEN NULL ELSE ${MERGED_PAYLOAD} END, device_id = excluded.device_id, server_seq = excluded.server_seq
-         WHERE excluded.updated_at > row.updated_at AND (excluded.deleted = 1 OR row.deleted = 1 OR excluded.entity NOT IN (${APPEND_ONLY.map((e) => `'${e}'`).join(', ')}))`)
+         WHERE excluded.deleted = 1 OR excluded.updated_at > row.updated_at AND (row.deleted = 1 OR excluded.entity NOT IN (${APPEND_ONLY.map((e) => `'${e}'`).join(', ')}))`)
         .bind(uid, req.deviceId, n - start, json));
     }
   }

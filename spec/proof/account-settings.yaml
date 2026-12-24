@@ -66,8 +66,8 @@ AC-2:
     test: "a new device gets templates, workouts, settings and the personal layout"
     break:
       file: src/sync/engine.ts
-      find: "for (const c of sorted) await"
-      replace: "for (const c of sorted.slice(0, -1)) await"
+      find: "for (const c of sorted) {"
+      replace: "for (const c of sorted.slice(0, -1)) {"
   - case: "Signing in again on an emptied phone brings everything back."
     level: unit
     check: src/sync/engine.test.ts
@@ -82,8 +82,8 @@ AC-2:
     test: "a second device pulls what the first pushed; last writer wins per row"
     break:
       file: worker/src/sync.ts
-      find: "WHERE excluded.updated_at > row.updated_at AND"
-      replace: "WHERE"
+      find: "OR excluded.updated_at > row.updated_at AND ("
+      replace: "OR ("
   - case: "What one phone deleted for good stays deleted after an edit on another."
     level: unit
     check: src/sync/editDeleteConflict.test.ts
@@ -100,14 +100,30 @@ AC-2:
       file: src/sync/engine.ts
       find: "if (pulled.length) await dropOrphans(tx);"
       replace: ""
+  - case: "A deletion for good wins also when the clock of that phone is behind."
+    level: unit
+    check: src/sync/editDeleteConflict.test.ts
+    test: "\"Delete forever\" on that phone still wins over an edit made on the other one"
+    break:
+      file: worker/src/sync.ts
+      find: "WHERE excluded.deleted = 1 OR excluded.updated_at > row.updated_at AND (row.deleted = 1"
+      replace: "WHERE excluded.updated_at > row.updated_at AND (excluded.deleted = 1 OR row.deleted = 1"
+  - case: "An import brings a deleted program back also when the clock of that phone is behind."
+    level: unit
+    check: src/sync/editDeleteConflict.test.ts
+    test: "an import on that phone still brings back what the other one deleted, with every version"
+    break:
+      file: src/sync/engine.ts
+      find: "if (waiting[0].seq <= lastSeq)"
+      replace: "if (waiting[0].seq < 0)"
   - case: "An import that waits to be sent is not undone by an earlier deletion."
     level: unit
     check: src/sync/editDeleteConflict.test.ts
     test: "an import brings a workout back although the news"
     break:
       file: src/sync/engine.ts
-      find: "if (waiting) return;"
-      replace: ""
+      find: "if (waiting.length) {"
+      replace: "if (waiting.length < 0) {"
   - case: "One account never receives the rows of another."
     level: unit
     check: worker/test/worker.test.ts
@@ -239,16 +255,16 @@ AC-5:
     test: "a program deleted for ever and brought back by an import also comes back on a second phone"
     break:
       file: src/data/repos/exportImport.ts
-      find: "recordChange(tx, t, id, 'restore')"
-      replace: "recordChange(tx, t, id)"
+      find: "| number | null));\n      await recordChange(tx, t, id, 'restore');"
+      replace: "| number | null));\n      await recordChange(tx, t, id);"
   - case: "The server lets a deleted version come back."
     level: unit
     check: src/sync/importOnTwoPhones.test.ts
     test: "a program deleted for ever and brought back by an import also comes back on a second phone"
     break:
       file: worker/src/sync.ts
-      find: "excluded.deleted = 1 OR row.deleted = 1 OR"
-      replace: "excluded.deleted = 1 OR"
+      find: "AND (row.deleted = 1 OR"
+      replace: "AND ("
   - case: "After an import no two exercises of a workout share a place."
     level: unit
     check: src/sync/importOnTwoPhones.test.ts

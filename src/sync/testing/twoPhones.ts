@@ -42,3 +42,12 @@ export async function dump(ctx: DataContext, without: string[] = []): Promise<Re
   }
   return out;
 }
+
+/**
+ * The seeds of a random test. Always the same first `n`, so that a pull request never fails by chance. RANDOM_FROM and
+ * RANDOM_COUNT give others: the nightly run tries new ones, and one failing seed is replayed with RANDOM_FROM=<seed> RANDOM_COUNT=1.
+ */
+export function seeds(n: number): number[] {
+  const from = Number(process.env.RANDOM_FROM ?? 1);
+  return Array.from({ length: Number(process.env.RANDOM_COUNT ?? n) }, (_, i) => from + i);
+}

@@ -43,7 +43,10 @@ async function importV2(ctx: DataContext, tx: Db, file: ExportFile) {
       if (t === 'template_version') for (const [from, to] of sameName) row.exercises_json = String(row.exercises_json).split(from).join(to);
       if (t in VERSION_SCOPE) {
         const [stored] = await tx.all(`SELECT id FROM ${t} WHERE id = ?`, [id]);
-        if (stored) continue; // versions never change once stored
+        if (stored) { // versions never change once stored, but this one must outlive a deletion on another phone, like its parent
+          await recordChange(tx, t, id, 'restore');
+          continue;
+        }
         const column = VERSION_SCOPE[t] ?? null;
         const scope = column ? String(row[column]) : null;
         scopes.set(`${t}:${scope}`, { table: t, scope });

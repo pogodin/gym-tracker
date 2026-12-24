@@ -42,7 +42,7 @@ Conflict rules applied on the phone when a pulled row arrives:
 - A table this app version does not have is skipped.
 - A pulled row is written with an upsert, never "delete and insert": deleting a workout row would cascade to its exercises and sets.
 
-These rules are checked by a randomized test (`src/sync/convergence.test.ts`): 100 seeded runs of random offline edits and syncs on two devices must leave both, and a newly signed-in third device, with identical data. `src/sync/convergenceDeletes.test.ts` does the same with everything that deletes for good. Phones on different app versions are covered by `src/sync/versions.test.ts`.
+These rules are checked by a randomized test (`src/sync/convergence.test.ts`): 100 seeded runs of random offline edits and syncs on two devices must leave both, and a newly signed-in third device, with identical data. `src/sync/convergenceDeletes.test.ts` does the same with everything that deletes for good. `src/sync/everythingOnTwoPhones.test.ts` does it with every kind of write (`src/sync/testing/steps.ts`), a connection that loses requests and clocks that differ. Phones on different app versions are covered by `src/sync/versions.test.ts`.
 
 <!-- spec: covers=src/features/assistant.ts,worker/src/ai.ts,worker/src/issues.ts -->
 ## 2. An assistant request

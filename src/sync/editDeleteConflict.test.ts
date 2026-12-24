@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest';
 import type { DataContext } from '../data/context';
 import { testContext } from '../data/testing/testContext';
 import { syncOnce, type Transport } from './engine';
-import { createTemplate, deleteTemplateForever, listTemplates, saveTemplate, trashTemplate } from '../data/repos/templates';
+import { createTemplate, deleteTemplateForever, listTemplates, listTemplateVersions, saveTemplate, trashTemplate } from '../data/repos/templates';
 import { addSet, finishWorkout, loadWorkout, removeWorkoutExercise, startWorkout, updateSet } from '../data/repos/workouts';
 import { beginEdit, deleteWorkoutForever, endEdit, listJournal, restoreWorkout, restoreWorkoutVersion, trashWorkout } from '../data/repos/history';
 import { exportAll, importAll } from '../data/repos/exportImport';
 import { setSetting } from '../data/repos/settings';
-import { server, type Device } from './testing/twoPhones';
+import { dump, server, type Device } from './testing/twoPhones';
 
 /** Two phones of one person, both holding one finished workout (Squat 1x5, Curl 1x5) of the program "Legs". */
 async function twoPhones() {
@@ -140,5 +140,45 @@ describe('a deletion on one phone and an edit on another (AC-2)', () => {
     await importAll(b, file);
     const fresh = await everybodySyncs(send, a, b);
     for (const phone of [a, b, fresh]) expect((await loadWorkout(phone.db, w.id)).exercises.flatMap((e) => e.sets)).toHaveLength(2);
+  });
+
+  // The clocks of two phones differ by minutes. A rule that compares times must not depend on whose clock is behind.
+  describe('when the clock of one phone is ten minutes behind', () => {
+    const phones = async () => {
+      const send = (await server()).as('alice');
+      const ahead = await testContext(Date.UTC(2026, 11, 20, 10, 10));
+      const behind = await testContext(Date.UTC(2026, 11, 20, 10));
+      return { send, ahead, behind };
+    };
+
+    it('"Delete forever" on that phone still wins over an edit made on the other one', async () => {
+      const { send, ahead, behind } = await phones();
+      const id = await createTemplate(behind, 'Legs', [{ name: 'Squat' }]);
+      await syncOnce(behind, send);
+      await syncOnce(ahead, send);
+      await saveTemplate(ahead, id, 'Legs and back', [{ name: 'Squat' }, { name: 'Row' }]);
+      await trashTemplate(behind, id);
+      await deleteTemplateForever(behind, id);
+      await syncOnce(ahead, send);
+      for (let i = 0; i < 2; i++) { await syncOnce(behind, send); await syncOnce(ahead, send); }
+      expect(await dump(behind)).toEqual(await dump(ahead));
+      expect(await ahead.db.all('SELECT id FROM template')).toEqual([]);
+    });
+
+    it('an import on that phone still brings back what the other one deleted, with every version', async () => {
+      const { send, ahead, behind } = await phones();
+      const id = await createTemplate(behind, 'Legs', [{ name: 'Squat' }]);
+      await saveTemplate(behind, id, 'Legs', [{ name: 'Squat' }, { name: 'Row' }]);
+      const file = JSON.stringify(await exportAll(behind));
+      await syncOnce(behind, send);
+      await syncOnce(ahead, send);
+      await trashTemplate(ahead, id);
+      await deleteTemplateForever(ahead, id);
+      await syncOnce(ahead, send);
+      await importAll(behind, file); // this phone has not heard of the deletion yet
+      for (let i = 0; i < 3; i++) { await syncOnce(behind, send); await syncOnce(ahead, send); }
+      expect(await dump(ahead)).toEqual(await dump(behind));
+      expect((await listTemplateVersions(ahead, id)).map((v) => v.versionNo)).toEqual([2, 1]);
+    });
   });
 });
