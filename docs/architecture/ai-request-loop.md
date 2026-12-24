@@ -40,7 +40,7 @@ screen code changes.
 
 - `AI_BUILD_ENABLED` (repo variable): `true` turns the loop on; anything else is off (kill switch).
 - `AI_BUILD_PER_DAY` (repo variable, default 2).
-- Secrets: `CLAUDE_CODE_OAUTH_TOKEN` (triage, build), `FACTORY_MERGE_TOKEN` (open the PR so CI and review run).
+- Secrets: `CLAUDE_CODE_OAUTH_TOKEN` (triage, build; a repository secret), `FACTORY_MERGE_TOKEN` (open the PR so CI and review run; in the environment `factory`, which opens only for runs from `main`).
 
 ## Not yet
 
