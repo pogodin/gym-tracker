@@ -42,6 +42,14 @@ AC-1:
       file: src/features/account.ts
       find: "if (pending > 0) return"
       replace: "if (pending > 1000) return"
+  - case: "\"Sign out anyway\" signs out although changes could not be saved."
+    level: unit
+    check: src/ui/screens/SignOut.test.tsx
+    test: "AC-1: \"Sign out anyway\" signs out offline and clears the phone"
+    break:
+      file: src/ui/screens/AccountSection.tsx
+      find: "void signOutNow(true);"
+      replace: "void signOutNow(false);"
 
 AC-2:
   - case: "A second device gets templates, workouts, settings and the personal interface."
@@ -111,6 +119,13 @@ AC-3:
       file: src/domain/units.ts
       find: "'lb' ? GRAMS_PER_LB : 1000"
       replace: "'lb' ? GRAMS_PER_LB : 1001"
+  - case: "The past sets of an exercise are shown in the chosen unit."
+    level: flow
+    check: spec/scenarios/flows/exercise-history-in-kg.yaml
+    break:
+      file: src/ui/screens/Analytics.tsx
+      find: "{fmtSet(s, unit)}"
+      replace: "{fmtSet(s, unit && 'lb')}"
 
 AC-4:
   - case: "The chosen theme is kept."
@@ -146,6 +161,14 @@ AC-5:
       file: src/features/files.ts
       find: "JSON.stringify(file)"
       replace: "JSON.stringify(file ? {} : {})"
+  - case: "The file also carries the earlier versions of workouts."
+    level: unit
+    check: src/features/files.test.ts
+    test: "AC-5: the file also carries the earlier versions of an edited workout"
+    break:
+      file: src/data/repos/exportImport.ts
+      find: "'workout_set', 'workout_version', 'setting', 'layout_version'];"
+      replace: "'workout_set', 'setting', 'layout_version'];"
   - case: "Items that are not in the file stay."
     level: unit
     check: src/data/repos/repos.test.ts

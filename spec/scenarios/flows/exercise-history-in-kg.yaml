@@ -1,0 +1,27 @@
+# AC-3, PR-5: after switching to kg, the list of past sets of an exercise is in kg too.
+appId: com.gymtracker.app
+tags: [settings]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- assertVisible: { id: "set-0-0-done" }
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "profile" }
+- tapOn: { id: "settings-units" }
+- tapOn: "kg"
+- back
+- tapOn: { id: "nav-analytics" }
+- assertVisible: { id: "chart-card-0" }
+- tapOn: "Bench Press"
+- assertVisible: "(.* )?61.2 × 8( .*)?"
+- assertNotVisible: "(.* )?135 × 8( .*)?"

@@ -323,4 +323,17 @@ describe('GitHub issues for unmet requests (AI-5)', () => {
     const capped = await fileUnmetRequest(e, e.DB, 'carol', { ...req, text: 'one more idea' }, 2_000_100, gh);
     expect(capped.status).toBe('not_filed');
   });
+
+  it('the same words on another screen are another request, with an issue of its own', async () => {
+    const e = await env({ GH_ISSUES_TOKEN: 't' });
+    let number = 42;
+    const gh = vi.fn(async (path: string) => (path === '/issues' ? { number: number++ } : {}));
+    const file = async (screen: string) => {
+      const r = await fileUnmetRequest(e, e.DB, 'alice', { ...req, screen }, 1_000_000, gh);
+      return [r.status, r.issue];
+    };
+    expect(await file('workout')).toEqual(['filed', 42]);
+    expect(await file('journal')).toEqual(['filed', 43]);
+    expect(await file('journal')).toEqual(['duplicate', 43]);
+  });
 });
