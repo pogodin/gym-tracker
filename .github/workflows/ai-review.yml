@@ -27,4 +27,7 @@ jobs:
       post_merge_dispatch: 'android.yml:^(src/|android/|public/|index\.html|\.env\.production|package(-lock)?\.json|capacitor\.config\.ts) worker.yml:^(worker/|src/ui/layout/|\.github/workflows/worker\.yml)'
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-      # The merge token and the signing key are not passed: the jobs take them from this repository's environment `factory`.
+      # Kept in this repository's environment `factory`, so these are empty here. GitHub hands an environment's key to a
+      # called job only when the caller names it: https://github.com/actions/runner/issues/4453
+      FACTORY_MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN }}
+      DECISION_SIGNING_KEY: ${{ secrets.DECISION_SIGNING_KEY }}

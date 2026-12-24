@@ -12,4 +12,7 @@ permissions:
 jobs:
   refresh:
     uses: pogodin/dim-forge/.github/workflows/ui-shots-refresh.yml@main
-    # FACTORY_MERGE_TOKEN is not passed: the job takes it from this repository's environment `factory`.
+    secrets:
+      # Kept in this repository's environment `factory`, so this is empty here. GitHub hands an environment's key to a
+      # called job only when the caller names it: https://github.com/actions/runner/issues/4453
+      FACTORY_MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN }}
