@@ -91,7 +91,7 @@ Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
 ## Export and import (AC-5)
 
 - Import **merges**. A row with the same id takes the file's content and counts as edited now, so it also wins on other devices. Rows the file does not have stay, including sets logged after the export.
-- A stored version never changes; versions new to this phone are added and each scope is renumbered by date. They are sent stamped with the time of the import, so one that was deleted forever comes back on every phone.
+- A stored version never changes; versions new to this phone are added and each scope is renumbered by date. What the file brings is sent marked as restored and stamped with the time of the import, so an item that was deleted forever comes back on every phone.
 - An exercise or a set that comes back may find its place taken by one added after the export. The file's rows keep their order and the newer one moves behind; positions stay 0..n-1 and no two working sets share a number.
 - An exercise with the same name as one already on the phone reuses that one.
 - All or nothing: a file that does not fit the schema changes nothing.
@@ -126,7 +126,9 @@ POST /sync  { deviceId, cursor, changes: [{entity, id, updatedAt, deletedAt, row
 ```
 
 - D1 table `row(user_id, entity, id, updated_at, deleted_at, payload_json, server_seq)`; primary key `(user_id, entity, id)`. Upsert only if incoming `updated_at` > stored (last writer wins by HLC). Fields the incoming row does not mention keep their stored value, so an older app cannot erase what a newer one wrote; a field sent as null is cleared.
-- Version tables (`template_version`, `workout_version`, `layout_version`) are insert-only, so they never conflict; two devices editing offline both keep their versions. Only a deleted version accepts a new write, and only a newer one: an import brings it back that way.
+- Version tables (`template_version`, `workout_version`, `layout_version`) are insert-only, so they never conflict; two devices editing offline both keep their versions. 
+- **A deletion is final.** Once a row is deleted for good ("Delete forever", a removed set or exercise), the server refuses later edits of it from a phone that had not heard of the deletion, and that phone removes the row on its next sync. Only an import (`restore: true`) brings it back.
+- **A part goes with its whole.** A set, exercise or version that arrives without its parent, because another phone deleted the parent, is removed on the phone that receives it, which also tells the server.
 - The Worker handles a request in **one D1 batch**: it counts as one query (the free plan allows 50 per request) and is one transaction, so sequence numbers, rows and the returned cursor always agree, even when two devices sync at the same moment. Numbers may have gaps.
 - Pull applies remote rows inside one local transaction per batch. Batches of 500 rows or about 2 MB, repeated in the same run until the outbox is empty. The Worker refuses a body over 8 MB or a single row over 900,000 characters (413).
 - Only a signed-in (linked) account may sync; an anonymous login gets 403. The app then asks once for a fresh token, because the cached one may date from before the sign-in.

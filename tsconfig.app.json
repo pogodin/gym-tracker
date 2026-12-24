@@ -25,5 +25,5 @@
     "noUncheckedSideEffectImports": true
   },
   "include": ["src"],
-  "exclude": ["src/sync/engine.test.ts", "src/sync/convergence.test.ts", "src/sync/versions.test.ts", "src/sync/restoreOnNewPhone.test.ts", "src/sync/twoAccounts.test.ts", "src/sync/lostResponses.test.ts", "src/sync/importOnTwoPhones.test.ts", "src/sync/testing", "src/ui/layout/adaptive.test.tsx"]
+  "exclude": ["src/sync/engine.test.ts", "src/sync/convergence.test.ts", "src/sync/versions.test.ts", "src/sync/restoreOnNewPhone.test.ts", "src/sync/twoAccounts.test.ts", "src/sync/lostResponses.test.ts", "src/sync/importOnTwoPhones.test.ts", "src/sync/convergenceDeletes.test.ts", "src/sync/editDeleteConflict.test.ts", "src/sync/testing", "src/ui/layout/adaptive.test.tsx"]
 }

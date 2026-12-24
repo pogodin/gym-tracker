@@ -86,7 +86,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 - The app sends the Firebase ID token to the Worker as `Authorization: Bearer`. The Worker verifies it (Google public keys, `jose`), user id = Firebase `uid`. `/sync` is refused for anonymous logins, which are free to create. Test logins (dev only) keep a `test:` prefix in their id, so they can never reach a real user's rows.
 - Every synced row has a UUID, `updated_at` (hybrid logical clock) and `deleted_at`. Local writes also append to an **outbox**.
 - `/sync` push: outbox rows → D1 (stored per user as JSON, keyed by entity + id), each gets a server sequence number. Pull: rows with sequence > the device's cursor.
-- **Conflicts**: last writer wins per row by clock. Version snapshots are append-only, so an older edit is never lost, only superseded and still visible in version history.
+- **Conflicts**: last writer wins per row by clock, but a deletion for good wins over any edit. Version snapshots are append-only, so an older edit is never lost, only superseded and still visible in version history.
 - **App versions differ between phones**: the server keeps stored fields that an older app does not send, an older app skips tables it does not have, and an app that was updated reads everything once more to pick up what it skipped.
 - New device / reinstall: full pull, then normal sync.
 - **A failed sync** (offline, server error) is silent in the background: the outbox keeps the changes and the next run retries. Only "Sync now" (Profile → Account) tells the user, because they asked.

@@ -16,6 +16,8 @@ export const syncRequest = z.object({
     updatedAt: z.string().min(1).max(80),
     deleted: z.boolean(),
     row: z.record(z.string(), z.unknown()).nullable(),
+    /** Written by an import: the only write that brings back a deleted row. */
+    restore: z.boolean().optional(),
   })).max(500),
 });
 export type SyncRequest = z.infer<typeof syncRequest>;
@@ -52,14 +54,17 @@ export async function sync(db: D1Database, uid: string, req: SyncRequest) {
     statements.push(db.prepare(
       'INSERT INTO user_seq (user_id, seq) VALUES (?1, ?2) ON CONFLICT (user_id) DO UPDATE SET seq = seq + excluded.seq').bind(uid, n));
     for (const { start, json } of chunks(req.changes)) {
-      // Last writer wins per row by HLC; append-only versions never change once stored; a delete still applies,
+      // A deletion is final: an edit of a deleted row is refused, whatever its time, unless an import wrote it.
+      // Otherwise the last writer wins per row by HLC; append-only versions never change once stored; a delete still applies,
       // and a deleted one can come back (an import).
       statements.push(db.prepare(
         `INSERT INTO row (user_id, entity, id, updated_at, deleted, payload_json, device_id, server_seq)
          SELECT ?1, json_extract(c.value, '$.entity'), json_extract(c.value, '$.id'), json_extract(c.value, '$.updatedAt'),
                 json_extract(c.value, '$.deleted'), json_extract(c.value, '$.payload'), ?2,
                 (SELECT seq FROM user_seq WHERE user_id = ?1) - ?3 + c.key + 1
-         FROM json_each(?4) AS c WHERE true
+         FROM json_each(?4) AS c
+         WHERE json_extract(c.value, '$.deleted') OR json_extract(c.value, '$.restore') OR NOT EXISTS (SELECT 1 FROM row AS gone
+           WHERE gone.user_id = ?1 AND gone.entity = json_extract(c.value, '$.entity') AND gone.id = json_extract(c.value, '$.id') AND gone.deleted = 1)
          ON CONFLICT (user_id, entity, id) DO UPDATE SET updated_at = excluded.updated_at, deleted = excluded.deleted,
            payload_json = CASE WHEN excluded.payload_json IS NULL THEN NULL ELSE ${MERGED_PAYLOAD} END, device_id = excluded.device_id, server_seq = excluded.server_seq
          WHERE excluded.updated_at > row.updated_at AND (excluded.deleted = 1 OR row.deleted = 1 OR excluded.entity NOT IN (${APPEND_ONLY.map((e) => `'${e}'`).join(', ')}))`)
@@ -89,7 +94,7 @@ function* chunks(changes: SyncRequest['changes']): Generator<{ start: number; js
   let size = 0;
   let items: string[] = [];
   for (const [i, c] of changes.entries()) {
-    const item = JSON.stringify({ entity: c.entity, id: c.id, updatedAt: c.updatedAt, deleted: c.deleted ? 1 : 0, payload: c.deleted ? null : JSON.stringify(c.row) });
+    const item = JSON.stringify({ entity: c.entity, id: c.id, updatedAt: c.updatedAt, deleted: c.deleted ? 1 : 0, restore: c.restore ? 1 : 0, payload: c.deleted ? null : JSON.stringify(c.row) });
     if (items.length && size + item.length > MAX_ROW_CHARS) {
       yield { start, json: `[${items.join(',')}]` };
       start = i;

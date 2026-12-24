@@ -59,7 +59,7 @@ async function importV2(ctx: DataContext, tx: Db, file: ExportFile) {
       await tx.run(
         `INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ON CONFLICT(${key}) DO UPDATE SET ${updates.join(', ')}`,
         cols.map((c) => row[c] as string | number | null));
-      await recordChange(tx, t, id, t in VERSION_SCOPE ? 'restore' : 'upsert');
+      await recordChange(tx, t, id, 'restore');
     }
   }
   for (const { table, scope } of scopes.values()) await renumberVersions(tx, table, scope);
