@@ -344,6 +344,14 @@ AC-6:
     check: spec/scenarios/release/3-delete-account.yaml
 
 AC-7:
+  - case: "On the screen: English also on a phone set to another language."
+    level: unit
+    check: src/ui/screens/exportAndLimit.test.tsx
+    test: "AC-7: the profile is in English on a phone set to Russian"
+    break:
+      file: src/ui/screens/Profile.tsx
+      find: 'label="Trash"'
+      replace: "label={navigator.language.startsWith('ru') ? '\\u041a\\u043e\\u0440\\u0437\\u0438\\u043d\\u0430' : 'Trash'}"
   - case: "No text in another alphabet."
     level: unit
     check: src/ui/english.test.ts

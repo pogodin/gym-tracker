@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// What a flow can't do on a phone: pick a file from another phone, and use up a day's 20 assistant requests. The real
+// What a flow can't do on a phone: pick a file from another phone, use up a day's 20 assistant requests, change the
+// phone's language. The real
 // screens on a real (in-memory) database; the file dialog and the server are stand-ins.
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -78,6 +79,14 @@ it('AC-5: the buttons in the profile export everything and import it on another 
   await press('Import from a file');
   await see('Import finished.');
   expect((await names()).sort()).toEqual(['Leg Day', 'Push Day']);
+});
+
+it('AC-7: the profile is in English on a phone set to Russian', async () => {
+  vi.stubGlobal('navigator', new Proxy(navigator, { get: (n, k) => (k === 'language' ? 'ru-RU' : k === 'languages' ? ['ru-RU'] : Reflect.get(n, k, n)) }));
+  await show(<Profile />);
+  await see('Trash');
+  expect(document.body.textContent).toMatch(/Units.*Theme.*Bar and plates/);
+  expect(document.body.textContent).not.toMatch(/[^\P{L}\p{Script=Latin}]/u);
 });
 
 it('AI-10: after the last request of the day the assistant says when it works again', async () => {

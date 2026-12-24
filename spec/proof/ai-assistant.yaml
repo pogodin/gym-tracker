@@ -86,6 +86,13 @@ AI-4:
       replace: "if (filed || summary) return about"
 
 AI-5:
+  - case: "On the screen: the answer says that the request was sent to the developer."
+    level: flow
+    check: spec/scenarios/flows/ai-unmet-request.yaml
+    break:
+      file: worker/src/index.ts
+      find: "const sent = filed.status !== 'not_filed';"
+      replace: "const sent = false;"
   - case: "A request nobody can fulfil yet is filed on GitHub."
     level: unit
     check: worker/test/worker.test.ts
