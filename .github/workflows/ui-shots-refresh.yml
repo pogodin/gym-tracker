@@ -1,7 +1,7 @@
 name: ui-shots-refresh
-# After a merge that changed a screen: open pull requests that change the same screen get the new main, so that
-# their before/after pictures are taken again. Contract: https://github.com/pogodin/dim-forge/blob/main/factory/ui-shots.md
-# Keep this file identical in every factory repository (source of truth: dim-forge).
+# After a merge that changed a screen, open pull requests with the same screen get the new main, so that their
+# before/after pictures are taken again. The job lives in the factory:
+# https://github.com/pogodin/dim-forge/blob/main/factory/ui-shots.md
 on:
   push:
     branches: [main]
@@ -11,13 +11,5 @@ permissions:
 
 jobs:
   refresh:
-    runs-on: ubuntu-latest
-    environment: { name: factory, deployment: false }   # its keys open only for runs from main
-    timeout-minutes: 45   # may wait for pictures that are being taken right now
-    steps:
-      - uses: actions/checkout@v7
-      - run: python3 .github/ai-review/refresh_shots.py
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN }}
-          REPO: ${{ github.repository }}
-          MERGED_SHA: ${{ github.sha }}
+    uses: pogodin/dim-forge/.github/workflows/ui-shots-refresh.yml@main
+    # FACTORY_MERGE_TOKEN is not passed: the job takes it from this repository's environment `factory`.
