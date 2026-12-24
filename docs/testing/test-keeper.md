@@ -1,4 +1,4 @@
-<!-- spec: covers=.github/spec-guard/**,.github/test-keeper/**,.github/workflows/test-keeper.yml -->
+<!-- spec: covers=.github/spec-guard/**,.github/workflows/test-keeper.yml -->
 # Keeping the scenarios in step with the app
 
 Accepted by Sergey on 2026-12-23, after 32 of 35 planted breaks went unnoticed. Two parts.
@@ -26,7 +26,7 @@ The guard does not see a tap or an input that was changed, or an added step that
 
 ## The weekly keeper
 
-`test-keeper.yml` runs on Wednesdays or by hand. Its instructions are in `.github/test-keeper/prompt.md`. It publishes one issue labelled `test-keeper` with the share of new breaks that were noticed, and one pull request with new tests, reviewed like any other. If it could not run, the issue says so and is labelled `problem`.
+`test-keeper.yml` runs on Wednesdays or by hand. The job, its instructions and its guard live in the factory and are the same for every product ([how](https://github.com/pogodin/dim-forge/blob/main/factory/testing.md)); here is only when it runs and which folders it may break. It publishes one issue labelled `test-keeper` with the share of new breaks that were noticed, and one pull request with new tests, reviewed like any other. If it could not run, the issue says so and is labelled `problem`.
 
 - The agent has no write access. A guard rejects everything but added tests, before and after the change leaves the job.
 - It runs on Sergey's subscription, like the other agents. `FACTORY_AGENTS=off` stops it.

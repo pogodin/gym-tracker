@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plays spec/scenarios/flows in Chromium: web build + a Worker started for this run (recorded AI answers).
-# Usage: scripts/flows/run.sh [flow name...]   (set PW_CHROMIUM to use a preinstalled Chromium)
+# Usage: npm run test:e2e:flows [-- flow name...]   (fetches the player first; set PW_CHROMIUM to use a preinstalled Chromium)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 API_PORT=${FLOW_API_PORT:-8789}; APP_PORT=${FLOW_APP_PORT:-5175}
@@ -24,4 +24,4 @@ if [ $# -gt 0 ]; then FLOWS=("${@/#/spec/scenarios/flows/}"); FLOWS=("${FLOWS[@]
 else # every flow, except those that need a real phone (scripts/flows/device-only.json)
   mapfile -t FLOWS < <(node -p "const skip = require('./scripts/flows/device-only.json'); require('fs').readdirSync('spec/scenarios/flows').filter((f) => f.endsWith('.yaml') && !f.startsWith('_') && !(f.slice(0, -5) in skip)).map((f) => 'spec/scenarios/flows/' + f).join('\n')")
 fi
-node scripts/flows/play.mjs --url "http://localhost:$APP_PORT/" "${FLOWS[@]}"
+FLOW_READY_ID='start-workout|finish-workout' node node_modules/.cache/dim-forge/factory/testing/play.mjs --url "http://localhost:$APP_PORT/" "${FLOWS[@]}"

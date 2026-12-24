@@ -8,4 +8,4 @@ scripts/ui-shots/**
 src/ui/blocks/**
 .claude/skills/**
 .github/spec-guard/**
-.github/test-keeper/**
+.github/workflows/test-keeper.yml
