@@ -36,7 +36,7 @@ export function parseRest(text: string): number | null {
   return Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, seconds));
 }
 
-/** "2:59" style countdown text. */
+/** Countdown text in "m:ss" form, for example "2:59". Never negative. */
 export function formatCountdown(totalSeconds: number): string {
   const s = Math.max(0, Math.ceil(totalSeconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
