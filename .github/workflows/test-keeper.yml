@@ -1,8 +1,7 @@
 name: test-keeper
 # Once a week an agent breaks a copy of the app in new ways, counts what the tests notice and adds the missing tests.
-# Accepted by Sergey on 2026-12-23. How it works: docs/testing/test-keeper.md
-# Safety: the agent reads only this repository and has no write access; the guard lets only added tests through; a separate
-# job that never runs the agent's code opens the pull request, which is checked and reviewed like any other.
+# The job itself lives in the factory and is the same for every product:
+# https://github.com/pogodin/dim-forge/blob/main/.github/workflows/test-keeper.yml. Here: docs/testing/test-keeper.md
 on:
   schedule:
     - cron: '23 3 * * 3'   # Wednesdays 03:23 UTC; GitHub can start it hours late
@@ -13,89 +12,11 @@ concurrency: { group: test-keeper, cancel-in-progress: false }
 permissions:
   contents: read
 
-env:
-  KEEPER_MODEL: claude-opus-5-6
-
 jobs:
-  keep:
-    if: vars.FACTORY_AGENTS != 'off'   # one off switch for all agents
-    runs-on: ubuntu-24.04              # Playwright has no Chromium build for 26.04 yet
-    timeout-minutes: 120
-    outputs:
-      result: ${{ steps.ai.outputs.structured_output }}
-      changed: ${{ steps.pack.outputs.changed }}
-    steps:
-      - uses: actions/checkout@v7
-        with: { fetch-depth: 0, persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - name: Break, measure, add tests
-        id: ai
-        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
-        with:
-          github_token: ${{ github.token }}
-          allowed_bots: 'github-actions[bot]'   # scheduled runs are started by this bot, not by a person
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          prompt: Do this week's run of the test keeper, following your system prompt exactly, then return the JSON report.
-          claude_args: |
-            --model ${{ env.KEEPER_MODEL }}
-            --append-system-prompt-file .github/test-keeper/prompt.md
-            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npx vitest run:*),Bash(npm run test:e2e:flows:*),Bash(npm run proof:*),Bash(git log:*),Bash(git show:*),Bash(git status:*),Bash(git diff:*),Bash(git checkout -- src worker/src)"
-            --json-schema '{"type":"object","required":["baseline","breaks","changes","not_closed","bugs","summary","summary_ru"],"properties":{"baseline":{"type":"string"},"breaks":{"type":"array","maxItems":20,"items":{"type":"object","required":["what","file","noticed_by"],"properties":{"what":{"type":"string"},"file":{"type":"string"},"noticed_by":{"type":"string","description":"the test or flow that failed on this break before you added any; empty if none did"}}}},"changes":{"type":"object","required":["total","with_test"],"properties":{"total":{"type":"integer"},"with_test":{"type":"integer"}}},"not_closed":{"type":"array","maxItems":20,"items":{"type":"string"}},"bugs":{"type":"array","maxItems":10,"items":{"type":"string"}},"summary":{"type":"string"},"summary_ru":{"type":"string"}}}'
-      - name: Only tests may change
-        run: bash .github/test-keeper/path-guard.sh
-      - name: The new tests pass on the unchanged app
-        run: npx vitest run && npm run lint && npm run test:e2e:flows
-      - name: Package the change
-        id: pack
-        run: |
-          git add -A src worker/test spec/scenarios spec/proof
-          git diff --cached --binary HEAD > change.patch
-          if [ -s change.patch ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/upload-artifact@v7
-        with: { name: test-keeper-patch, path: change.patch, retention-days: 7 }
-
-  publish:
-    needs: keep
-    if: always() && needs.keep.result != 'skipped'
-    runs-on: ubuntu-latest
-    environment: { name: factory, deployment: false }   # its keys open only for runs from main
-    timeout-minutes: 10
-    permissions: { contents: read, issues: write }
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        if: needs.keep.outputs.changed == 'true'
-        with: { name: test-keeper-patch, path: /tmp/patch }
-      - name: Apply, guard again, push and open the pull request
-        id: pr
-        if: needs.keep.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN }}   # a pull request opened with the job's own token would start no checks
-          REPO: ${{ github.repository }}
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -euo pipefail
-          [ -n "$GH_TOKEN" ] || { echo "::error::Secret FACTORY_MERGE_TOKEN is needed to open the pull request"; exit 1; }
-          git apply --index /tmp/patch/change.patch
-          bash .github/test-keeper/path-guard.sh
-          branch="test-keeper/$(date -u +%Y-%m-%d)-$GITHUB_RUN_ID"
-          git config user.name "gym-tracker test-keeper"; git config user.email "test-keeper@users.noreply.github.com"
-          git checkout -q -b "$branch"
-          git commit -qm "Add tests for gaps found by the test keeper"
-          git -c "http.extraheader=Authorization: Basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push -q origin "$branch"
-          printf 'Tests for gaps the weekly test keeper found. Each was seen to fail on a planted break, according to the keeper; the numbers and the breaks are in its report ([run](%s)).\n\nOnly tests change. The new tests, the unit tests and all browser flows passed on the unchanged app in that run.\n\nNo spec impact: only tests were added, the app works as before.\n\nNo visible change: only tests were added.\n' "$RUN" > /tmp/body.md
-          url=$(gh api "repos/$REPO/pulls" -f title="Add tests for gaps found by the test keeper" -f head="$branch" -f base=main -F body=@/tmp/body.md --jq .html_url)
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-      - name: Publish the numbers
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RESULT: ${{ needs.keep.outputs.result }}
-          PR_URL: ${{ steps.pr.outputs.url }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash .github/test-keeper/publish.sh
+  test-keeper:
+    permissions: { contents: read, issues: write }   # issues: only its publish job uses it
+    uses: pogodin/dim-forge/.github/workflows/test-keeper.yml@main
+    with: { code: src worker/src }
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN }}
