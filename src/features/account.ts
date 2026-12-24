@@ -43,9 +43,11 @@ export interface SignOutSteps {
   wipeLocalData: () => Promise<void>;
 }
 
-export type SignOutResult = { kind: 'signed_out' } | { kind: 'unsynced'; pending: number };
+/** `lost`: changes that were never saved to the account, because the user signed out anyway. */
+export type SignOutResult = { kind: 'signed_out'; lost: number } | { kind: 'unsynced'; pending: number };
 
 export const SIGNED_OUT_MESSAGE = 'Signed out. Your data is saved in your account and was removed from this phone.';
+export const SIGNED_OUT_LOST_MESSAGE = 'Signed out. The changes that could not be saved are lost. Everything saved earlier is still in your account.';
 
 /**
  * Sign-out saves everything to the account, then removes it from the phone, so whoever signs in next
@@ -54,12 +56,10 @@ export const SIGNED_OUT_MESSAGE = 'Signed out. Your data is saved in your accoun
  * the user; `force` signs out anyway and those changes are lost.
  */
 export async function signOutAccount(steps: SignOutSteps, force = false): Promise<SignOutResult> {
-  if (!force) {
-    await steps.sync();
-    const pending = await steps.pendingChanges();
-    if (pending > 0) return { kind: 'unsynced', pending };
-  }
+  if (!force) await steps.sync();
+  const pending = await steps.pendingChanges();
+  if (pending > 0 && !force) return { kind: 'unsynced', pending };
   await steps.signOut();
   await steps.wipeLocalData();
-  return { kind: 'signed_out' };
+  return { kind: 'signed_out', lost: pending };
 }

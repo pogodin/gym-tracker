@@ -135,7 +135,7 @@ async function account(page, url, { signedIn = true, sync = 'ok' } = {}) {
     const user = signedIn
       ? { uid: 'u1', isAnonymous: false, email: 'demo@example.com', providerData: [{ providerId: 'google.com' }] }
       : { uid: 'u1', isAnonymous: true, email: null, providerData: [] };
-    const plugin = `{ getCurrentUser: async () => ({ user: ${JSON.stringify(user)} }), getIdToken: async () => ({ token: 't' }), addListener: async () => ({ remove() {} }) }`;
+    const plugin = `{ getCurrentUser: async () => ({ user: ${JSON.stringify(user)} }), getIdToken: async () => ({ token: 't' }), addListener: async () => ({ remove() {} }), signOut: async () => {}, signInAnonymously: async () => ({ user: { uid: 'u2', isAnonymous: true, email: null, providerData: [] } }) }`;
     let code = await response.text();
     for (const [what, by] of [
       [/^import \{ FirebaseAuthentication \} from .*$/m, `const FirebaseAuthentication = ${plugin};`],
@@ -157,6 +157,15 @@ async function account(page, url, { signedIn = true, sync = 'ok' } = {}) {
 async function syncNow(page, url, sync) {
   await account(page, url, { sync });
   await text(page, 'Sync now').click();
+}
+
+/** AC-1: signing out without internet, with a change that never reached the account. */
+async function signOutUnsaved(page, url) {
+  await usedApp(page, url);
+  await account(page, url, { sync: 'offline' });
+  await text(page, 'Sign out').click();
+  await text(page, 'Sign out anyway').click();
+  await id(page, 'account-signin').waitFor();
 }
 
 const dark = { context: { colorScheme: 'dark' } };
@@ -194,6 +203,7 @@ export default {
     { name: 'account', title: 'Account', open: (p, u) => account(p, u) },
     { name: 'account-synced', title: 'Account, after Sync now', open: (p, u) => syncNow(p, u, 'ok') },
     { name: 'account-sync-offline', title: 'Account, Sync now without internet', open: (p, u) => syncNow(p, u, 'offline') },
+    { name: 'account-signed-out-unsaved', title: 'Signed out without internet, some changes lost', open: signOutUnsaved },
     { name: 'assistant', title: 'Assistant', open: async (p, u) => { await openApp(p, u); await id(p, 'assistant-open').click(); await id(p, 'assistant-input').waitFor(); } },
     { name: 'journal-dark', title: 'Journal, dark theme', open: usedApp, ...dark },
     { name: 'workout-dark', title: 'Workout, dark theme', open: workout, ...dark },
