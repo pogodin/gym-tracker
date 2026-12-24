@@ -8,7 +8,7 @@ import {
 } from '../../features/identity';
 import { apiConfigured, apiFetch } from '../../features/api';
 import {
-  DELETE_ACCOUNT_MESSAGE, SIGNED_OUT_MESSAGE, deleteAccount as deleteAccountFlow, signOutAccount, type DeleteAccountResult,
+  DELETE_ACCOUNT_MESSAGE, SIGNED_OUT_LOST_MESSAGE, SIGNED_OUT_MESSAGE, deleteAccount as deleteAccountFlow, signOutAccount, type DeleteAccountResult,
 } from '../../features/account';
 import { pendingChanges, wipeLocalData } from '../../data/repos/account';
 import { Confirm, Sheet } from '../kit/Sheet';
@@ -72,7 +72,7 @@ export function AccountSection({ onMessage }: { onMessage: (m: string) => void }
         setSheet('unsynced');
       } else {
         setSheet(null);
-        onMessage(SIGNED_OUT_MESSAGE);
+        onMessage(result.lost > 0 ? SIGNED_OUT_LOST_MESSAGE : SIGNED_OUT_MESSAGE);
       }
     } catch (e) {
       setError(authErrorText(e));

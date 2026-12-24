@@ -40,8 +40,8 @@ AC-1:
     test: "does nothing when changes could not be saved, and says how many"
     break:
       file: src/features/account.ts
-      find: "if (pending > 0) return"
-      replace: "if (pending > 1000) return"
+      find: "if (pending > 0 && !force)"
+      replace: "if (pending > 1000 && !force)"
   - case: "\"Sign out anyway\" signs out although changes could not be saved."
     level: unit
     check: src/ui/screens/SignOut.test.tsx
@@ -50,6 +50,14 @@ AC-1:
       file: src/ui/screens/AccountSection.tsx
       find: "void signOutNow(true);"
       replace: "void signOutNow(false);"
+  - case: "After \"Sign out anyway\" the app says that unsaved changes are lost."
+    level: unit
+    check: src/ui/screens/SignOut.test.tsx
+    test: "the app says that changes were lost, not that all is saved"
+    break:
+      file: src/ui/screens/AccountSection.tsx
+      find: "result.lost > 0 ? SIGNED_OUT_LOST_MESSAGE : SIGNED_OUT_MESSAGE"
+      replace: "SIGNED_OUT_MESSAGE"
 
 AC-2:
   - case: "A second device gets templates, workouts, settings and the personal interface."

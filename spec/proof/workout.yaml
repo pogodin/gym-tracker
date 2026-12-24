@@ -280,6 +280,14 @@ WR-14:
       file: src/domain/restTimer.ts
       find: "return Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, seconds));"
       replace: "return seconds;"
+  - case: "\"+15\" stops at 60 minutes."
+    level: unit
+    check: spec/scenarios/rules/rest-timer.json
+    test: "ceiling 60 min"
+    break:
+      file: src/domain/restTimer.ts
+      find: "return Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, seconds + delta));"
+      replace: "return Math.max(MIN_REST_SECONDS, seconds + delta);"
   - case: "Text that is not a time is ignored."
     level: unit
     check: src/domain/restTimer.test.ts

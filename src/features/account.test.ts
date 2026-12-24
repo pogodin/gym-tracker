@@ -47,7 +47,7 @@ describe('AC-1/AC-2 sign out', () => {
 
   it('saves to the account, signs out, then removes the data from the phone', async () => {
     const { s, done } = steps(0);
-    expect(await signOutAccount(s)).toEqual({ kind: 'signed_out' });
+    expect(await signOutAccount(s)).toEqual({ kind: 'signed_out', lost: 0 });
     expect(done).toEqual(['sync', 'signOut', 'wipeLocalData']);
   });
 
@@ -59,7 +59,7 @@ describe('AC-1/AC-2 sign out', () => {
 
   it('signs out anyway only when the user insists', async () => {
     const { s, done } = steps(3);
-    expect(await signOutAccount(s, true)).toEqual({ kind: 'signed_out' });
+    expect(await signOutAccount(s, true)).toEqual({ kind: 'signed_out', lost: 3 });
     expect(done).toEqual(['signOut', 'wipeLocalData']);
   });
 });

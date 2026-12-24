@@ -10,6 +10,7 @@ import { testContext } from '../../data/testing/testContext';
 const phone = vi.hoisted(() => ({
   ctx: null as DataContext | null,
   signOut: vi.fn(async () => null),
+  message: vi.fn(),
 }));
 vi.mock('../../features/identity', () => ({
   accountsAvailable: () => true,
@@ -37,11 +38,12 @@ async function press(label: string) {
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   phone.signOut.mockClear();
+  phone.message.mockClear();
   phone.ctx = await testContext();
   await finishWorkout(phone.ctx, (await startWorkout(phone.ctx, null)).id);
   host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
-  await act(async () => { root.render(<AccountSection onMessage={vi.fn()} />); });
+  await act(async () => { root.render(<AccountSection onMessage={phone.message} />); });
   await act(async () => { document.getElementById('account')!.click(); });
   await press('Sign out');
   await vi.waitFor(async () => { await act(async () => {}); expect(text()).toContain('Some changes are not saved yet'); });
@@ -60,6 +62,12 @@ it('AC-1: "Sign out anyway" signs out offline and clears the phone', async () =>
     expect([phone.signOut.mock.calls.length, await workouts()]).toEqual([1, 0]);
   });
   expect(text()).not.toContain('Some changes are not saved yet');
+});
+
+it('AC-1: after "Sign out anyway" the app says that changes were lost, not that all is saved', async () => {
+  await press('Sign out anyway');
+  await vi.waitFor(async () => { await act(async () => {}); expect(phone.message).toHaveBeenCalledOnce(); });
+  expect(phone.message.mock.calls[0][0]).toMatch(/could not be saved are lost/);
 });
 
 it('AC-1: "Stay signed in" keeps the login and the data', async () => {

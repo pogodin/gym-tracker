@@ -9,9 +9,9 @@ export function restSecondsFor(history: Record<string, number>, exercise: string
   return history[exercise] ?? DEFAULT_REST_SECONDS;
 }
 
-/** WR-14: +/- 15 s, never below 15 s. */
+/** WR-14: +/- 15 s, kept between 15 s and 60 min. */
 export function adjustRest(seconds: number, delta: number): number {
-  return Math.max(MIN_REST_SECONDS, seconds + delta);
+  return Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, seconds + delta));
 }
 
 /**
