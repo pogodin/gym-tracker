@@ -52,7 +52,8 @@ export async function sync(db: D1Database, uid: string, req: SyncRequest) {
     statements.push(db.prepare(
       'INSERT INTO user_seq (user_id, seq) VALUES (?1, ?2) ON CONFLICT (user_id) DO UPDATE SET seq = seq + excluded.seq').bind(uid, n));
     for (const { start, json } of chunks(req.changes)) {
-      // Last writer wins per row by HLC; append-only versions never change once stored (a delete still applies).
+      // Last writer wins per row by HLC; append-only versions never change once stored; a delete still applies,
+      // and a deleted one can come back (an import).
       statements.push(db.prepare(
         `INSERT INTO row (user_id, entity, id, updated_at, deleted, payload_json, device_id, server_seq)
          SELECT ?1, json_extract(c.value, '$.entity'), json_extract(c.value, '$.id'), json_extract(c.value, '$.updatedAt'),
@@ -61,7 +62,7 @@ export async function sync(db: D1Database, uid: string, req: SyncRequest) {
          FROM json_each(?4) AS c WHERE true
          ON CONFLICT (user_id, entity, id) DO UPDATE SET updated_at = excluded.updated_at, deleted = excluded.deleted,
            payload_json = CASE WHEN excluded.payload_json IS NULL THEN NULL ELSE ${MERGED_PAYLOAD} END, device_id = excluded.device_id, server_seq = excluded.server_seq
-         WHERE excluded.updated_at > row.updated_at AND (excluded.deleted = 1 OR excluded.entity NOT IN (${APPEND_ONLY.map((e) => `'${e}'`).join(', ')}))`)
+         WHERE excluded.updated_at > row.updated_at AND (excluded.deleted = 1 OR row.deleted = 1 OR excluded.entity NOT IN (${APPEND_ONLY.map((e) => `'${e}'`).join(', ')}))`)
         .bind(uid, req.deviceId, n - start, json));
     }
   }

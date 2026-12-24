@@ -209,6 +209,38 @@ AC-5:
       file: src/data/repos/exportImport.ts
       find: "if (t === 'template_version') for (const"
       replace: "if (t === 'template') for (const"
+  - case: "A program deleted forever and brought back by an import also comes back on a second phone."
+    level: unit
+    check: src/sync/importOnTwoPhones.test.ts
+    test: "a program deleted for ever and brought back by an import also comes back on a second phone"
+    break:
+      file: src/data/repos/exportImport.ts
+      find: "t in VERSION_SCOPE ? 'restore' : 'upsert'"
+      replace: "'upsert'"
+  - case: "The server lets a deleted version come back."
+    level: unit
+    check: src/sync/importOnTwoPhones.test.ts
+    test: "a program deleted for ever and brought back by an import also comes back on a second phone"
+    break:
+      file: worker/src/sync.ts
+      find: "excluded.deleted = 1 OR row.deleted = 1 OR"
+      replace: "excluded.deleted = 1 OR"
+  - case: "After an import no two exercises of a workout share a place."
+    level: unit
+    check: src/sync/importOnTwoPhones.test.ts
+    test: "after an import no two exercises of a workout share a position"
+    break:
+      file: src/data/repos/exportImport.ts
+      find: "for (const id of parentsIn('workout_exercise', 'workout_id'))"
+      replace: "for (const id of new Set<string>())"
+  - case: "After an import no two working sets share a number."
+    level: unit
+    check: src/sync/importOnTwoPhones.test.ts
+    test: "after an import no two working sets of an exercise share a number"
+    break:
+      file: src/data/repos/exportImport.ts
+      find: "for (const id of parentsIn('workout_set', 'workout_exercise_id'))"
+      replace: "for (const id of new Set<string>())"
 
 AC-6:
   - case: "Order: cloud, phone, login."

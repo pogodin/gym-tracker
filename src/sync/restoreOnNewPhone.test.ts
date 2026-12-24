@@ -48,8 +48,6 @@ async function invariants(ctx: Device, log: string[]) {
 }
 
 const SEEDS = Array.from({ length: Number(process.env.SEEDS ?? 60) }, (_, i) => i + 1);
-// Importing a file is left out until its two bugs are fixed (issue #126). KNOWN_BUGS= (empty) puts it back.
-const SKIP = (process.env.KNOWN_BUGS ?? 'importFile').split(',');
 
 describe('everything one phone does reaches a new phone (AC-2)', () => {
   it.each(SEEDS)('seed %i', async (seed) => {
@@ -110,7 +108,7 @@ describe('everything one phone does reaches a new phone (AC-2)', () => {
         importFile: !!saved && !live && (() => importAll(a, saved!)),
         sync: () => syncOnce(a, send),
       };
-      const possible = Object.entries(steps).filter(([name, f]) => f && !SKIP.includes(name)) as [string, () => Promise<unknown>][];
+      const possible = Object.entries(steps).filter(([, f]) => f) as [string, () => Promise<unknown>][];
       const [name, run] = r.pick(possible);
       log.push(name);
       try { await run(); } catch (e) { throw new Error(`${name} failed with "${String(e)}" after: ${log.join(', ')}`, { cause: e }); }

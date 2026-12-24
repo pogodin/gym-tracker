@@ -59,10 +59,35 @@ async function importV2(ctx: DataContext, tx: Db, file: ExportFile) {
       await tx.run(
         `INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ON CONFLICT(${key}) DO UPDATE SET ${updates.join(', ')}`,
         cols.map((c) => row[c] as string | number | null));
-      await recordChange(tx, t, id);
+      await recordChange(tx, t, id, t in VERSION_SCOPE ? 'restore' : 'upsert');
     }
   }
   for (const { table, scope } of scopes.values()) await renumberVersions(tx, table, scope);
+  await settleOrder(ctx, tx, file);
+}
+
+/**
+ * A row that comes back from the file may find its place taken by one added after the export (WR-5, WR-6).
+ * The file's rows keep their order; a row that is not in the file goes after the one it shares a number with.
+ */
+async function settleOrder(ctx: DataContext, tx: Db, file: ExportFile) {
+  const idsIn = (t: SyncedEntity) => new Set((file.tables[t] ?? []).map((r) => String(r.id)));
+  const parentsIn = (t: SyncedEntity, column: string) => new Set((file.tables[t] ?? []).map((r) => String(r[column])));
+  const settle = async (t: 'workout_exercise' | 'workout_set', column: string, where: string, parent: string, next: (last: number, own: number) => number) => {
+    const inFile = idsIn(t);
+    const rows = await tx.all<{ id: string; n: number }>(`SELECT id, ${column} AS n FROM ${t} WHERE ${where} AND deleted_at IS NULL ORDER BY ${column}, id`, [parent]);
+    rows.sort((x, y) => x.n - y.n || Number(inFile.has(y.id)) - Number(inFile.has(x.id)));
+    let last = -1;
+    for (const row of rows) {
+      last = next(last, row.n);
+      if (last === row.n) continue;
+      await tx.run(`UPDATE ${t} SET ${column} = ?, updated_at = ?, device_id = ? WHERE id = ?`, [last, ctx.hlc.now(), ctx.deviceId, row.id]);
+      await recordChange(tx, t, row.id);
+    }
+  };
+  for (const id of parentsIn('workout_exercise', 'workout_id')) await settle('workout_exercise', 'position', 'workout_id = ?', id, (last) => last + 1);
+  // Set numbers may have gaps, because a removed set leaves one; only a shared number is moved up.
+  for (const id of parentsIn('workout_set', 'workout_exercise_id')) await settle('workout_set', 'set_number', 'is_warmup = 0 AND workout_exercise_id = ?', id, (last, own) => Math.max(last + 1, own));
 }
 
 interface LegacyExport {
