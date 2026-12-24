@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "pr": 120,
+  "sha": "aedc689abc08867c484bb7bcb4aa3b7d3f5fa11e",
+  "unchanged": 23,
+  "screens": [
+    {
+      "name": "account-signed-out-unsaved",
+      "title": "Signed out without internet, some changes lost",
+      "share": 0.05049,
+      "regions": [
+        {
+          "x": 0.0077,
+          "y": 0.0889,
+          "w": 0.9692,
+          "h": 0.6469
+        }
+      ],
+      "before": {
+        "file": "account-signed-out-unsaved-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "account-signed-out-unsaved-after.png",
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}
