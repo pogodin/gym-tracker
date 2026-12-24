@@ -120,3 +120,14 @@ it('PR-1: until the user picks, the three exercises done last are shown; a fourt
   await press('Squat');
   expect(charts()).toEqual(['Bench Press', 'Curl', 'Squat']);
 });
+
+it('HI-1: the calendar shows every workout of a day with two of them', async () => {
+  const noon = await log(18 * DAY, 105); // Dec 2
+  const later = await log(18 * DAY - 3 * 3_600_000, 110);
+  await show('/', <Journal />);
+  await see('Workout');
+  await press('Calendar view');
+  const opened = () => [...host.querySelectorAll('#journal-calendar a')].map((a) => a.getAttribute('href'));
+  expect(opened()).toEqual([]);
+  await vi.waitFor(async () => { await press('2'); expect(opened()).toEqual([`/history/${later}`, `/history/${noon}`]); });
+});

@@ -1,0 +1,29 @@
+# WR-13: correcting the reps of a set that is already done does not start another rest.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer" }            # the first entry does start it
+- tapOn: "Skip rest"
+- assertNotVisible: { id: "rest-timer" }
+- tapOn: { id: "set-0-0-reps" }
+- eraseText
+- inputText: "9"
+- pressKey: Enter
+- assertVisible: { id: "set-0-0-reps", text: "9" }
+- assertVisible: { id: "set-0-0-done" }
+- assertNotVisible: { id: "rest-timer" }
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "journal-item-0" }
+- assertVisible: ".*× 9.*"                       # the correction itself was saved

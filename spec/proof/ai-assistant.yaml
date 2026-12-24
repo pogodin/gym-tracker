@@ -111,6 +111,14 @@ AI-5:
       file: worker/src/issues.ts
       find: "now - WEEK_MS"
       replace: "now"
+  - case: "The same words on another screen are another request."
+    level: unit
+    check: worker/test/worker.test.ts
+    test: "the same words on another screen are another request, with an issue of its own"
+    break:
+      file: worker/src/issues.ts
+      find: "WHERE norm_text = ? AND screen = ? AND"
+      replace: "WHERE norm_text = ? AND ? IS NOT NULL AND"
   - case: "At most 5 a day per user."
     level: unit
     check: worker/test/worker.test.ts

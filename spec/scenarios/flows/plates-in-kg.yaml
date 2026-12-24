@@ -1,0 +1,20 @@
+# WR-18, AC-8: with kg chosen, the plate calculator in a workout uses the kg bar and the kg plates.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "profile" }
+- tapOn: { id: "settings-units" }
+- tapOn: "kg"
+- back
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "100"
+- pressKey: Enter
+- tapOn: { id: "set-0-0-plates" }
+- assertVisible: { id: "plate-calculator-per-side", text: "25 \\+ 15" }   # 20 kg bar; with the lb set it would be 25 + 2.5

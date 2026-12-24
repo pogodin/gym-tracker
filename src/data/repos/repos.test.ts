@@ -398,6 +398,18 @@ describe('history and trash (HI)', () => {
     expect(after.finishedAt! - after.startedAt).toBe(before.finishedAt! - before.startedAt);
   });
 
+  it('HI-3 restoring a version brings back the date the workout had', async () => {
+    const ctx = await testContext();
+    const wid = await logOneWorkout(ctx, await pushDay(ctx));
+    const { startedAt, finishedAt } = await loadWorkout(ctx.db, wid);
+    const token = await beginEdit(ctx, wid);
+    await changeWorkoutDate(ctx, wid, startedAt - 3 * 24 * 60 * MIN);
+    await endEdit(ctx, wid, token);
+    expect((await loadWorkout(ctx.db, wid)).startedAt).toBe(startedAt - 3 * 24 * 60 * MIN);
+    await restoreWorkoutVersion(ctx, wid, 1);
+    expect(await loadWorkout(ctx.db, wid)).toMatchObject({ startedAt, finishedAt });
+  });
+
   it('HI-4/HI-5 trash, restore, delete forever, 30-day purge', async () => {
     const ctx = await testContext();
     const id = await pushDay(ctx);

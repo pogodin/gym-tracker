@@ -17,6 +17,14 @@ HI-1:
       file: src/ui/screens/Journal.tsx
       find: "const has = byDay.has(keyOf(day));"
       replace: "const has = byDay.has(keyOf(day) + 'x');"
+  - case: "The calendar shows every workout of a day."
+    level: unit
+    check: src/ui/screens/dates.test.tsx
+    test: "HI-1: the calendar shows every workout of a day with two of them"
+    break:
+      file: src/ui/screens/Journal.tsx
+      find: "m.set(key, [...(m.get(key) ?? []), w]);"
+      replace: "m.set(key, [w]);"
   - case: "The details show which sets were not done."
     level: flow
     check: spec/scenarios/flows/past-workout-exercises.yaml
@@ -80,6 +88,14 @@ HI-3:
       file: src/data/repos/history.ts
       find: "s.weightG, s.reps, s.durationS, s.done ? 1 : 0, ctx.hlc.now()"
       replace: "s.weightG, s.reps, null, s.done ? 1 : 0, ctx.hlc.now()"
+  - case: "Restoring a version brings back the date the workout had."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "HI-3 restoring a version brings back the date the workout had"
+    break:
+      file: src/data/repos/history.ts
+      find: "'UPDATE workout SET started_at = ?, finished_at = ?, edit_count = edit_count + 1, updated_at = ?, device_id = ? WHERE id = ?',\n      [old.startedAt, old.finishedAt, ctx.hlc.now(), ctx.deviceId, workoutId]"
+      replace: "'UPDATE workout SET edit_count = edit_count + 1, updated_at = ?, device_id = ? WHERE id = ?',\n      [ctx.hlc.now(), ctx.deviceId, workoutId]"
 
 HI-4:
   - case: "A deleted workout leaves the journal."
@@ -127,3 +143,11 @@ HI-5:
       file: src/data/repos/history.ts
       find: "export const TRASH_DAYS = 30;"
       replace: "export const TRASH_DAYS = 60;"
+  - case: "The app itself removes old items from the trash when it starts."
+    level: unit
+    check: src/features/data.test.tsx
+    test: "HI-5: starting the app removes what has been in the trash for more than 30 days"
+    break:
+      file: src/features/data.tsx
+      find: "  await purgeTrash(ctx);"
+      replace: "  void purgeTrash;"

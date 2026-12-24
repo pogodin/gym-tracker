@@ -172,6 +172,14 @@ TP-8:
       file: src/ui/screens/Workout.tsx
       find: "void run(requestMuscles);"
       replace: "void requestMuscles;"
+  - case: "On return to the app it asks again."
+    level: unit
+    check: src/features/data.test.tsx
+    test: "TP-8: returning to the app asks for the muscles of unknown exercises again"
+    break:
+      file: src/features/data.tsx
+      find: "void requestSync(); void refreshMuscles(ctx); });"
+      replace: "void requestSync(); });"
   - case: "People who have not signed in cannot add names to the shared table."
     level: unit
     check: worker/test/access.test.ts
