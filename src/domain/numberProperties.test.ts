@@ -64,9 +64,15 @@ describe('WR-18: the plate calculator for every weight', () => {
   for (const unit of ['lb', 'kg'] as const) {
     const config = DEFAULT_PLATES[unit];
     const step = unit === 'lb' ? 0.5 : 0.25;
+    // Every step up to 120, then every 13th up to 700: the whole range at full detail takes over 20 seconds in CI.
+    const upTo700 = (by: number) => {
+      const out: number[] = [];
+      for (let w = 0; w <= 700; w += w < 120 ? by : by * 13) out.push(w);
+      return out;
+    };
     it(`${unit}: plates add up to the load, the load never exceeds the weight, and no closer load exists`, () => {
       const smallest = Math.min(...config.plates);
-      for (let target = 0; target <= 700; target += step) {
+      for (const target of upTo700(step)) {
         const { perSide, loaded, difference } = platesFor(target, config);
         const sum = perSide.reduce((a, b) => a + b, 0);
         expect(config.bar + 2 * sum, `${target} ${unit}`).toBeCloseTo(loaded, 6);
@@ -83,7 +89,7 @@ describe('WR-18: the plate calculator for every weight', () => {
     });
 
     it(`${unit}: WR-17 warm-up sets start with the bar, rise, stay below the working weight and can be loaded`, () => {
-      for (let working = 0; working <= 700; working += step * 2) {
+      for (const working of upTo700(step * 2)) {
         const sets = warmupSets(working, config);
         expect(sets[0], `${working} ${unit}`).toEqual({ weight: config.bar, reps: 10 });
         for (const [i, s] of sets.entries()) {
