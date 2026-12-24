@@ -18,7 +18,10 @@ export async function createContext(db: Db, now: () => number = Date.now): Promi
 export type SyncedEntity = 'exercise' | 'template' | 'template_version' | 'workout' | 'workout_exercise'
   | 'workout_set' | 'workout_version' | 'setting' | 'layout_version';
 
-/** Every local write to a synced row also lands in the outbox (architecture §5). */
-export async function recordChange(tx: Db, entity: SyncedEntity, id: string, op: 'upsert' | 'delete' = 'upsert') {
+/**
+ * Every local write to a synced row also lands in the outbox (architecture §5).
+ * 'restore' = an import brought back a version, which has to win over an earlier "delete forever".
+ */
+export async function recordChange(tx: Db, entity: SyncedEntity, id: string, op: 'upsert' | 'delete' | 'restore' = 'upsert') {
   await tx.run('INSERT INTO sync_outbox (entity, row_id, op, payload_json) VALUES (?, ?, ?, ?)', [entity, id, op, '{}']);
 }

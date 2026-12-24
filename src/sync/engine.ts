@@ -52,9 +52,10 @@ async function catchUpAfterUpdate(ctx: DataContext, send: Transport): Promise<vo
 /** One push + pull round. Returns how many local and remote changes moved, and whether more local changes wait. */
 export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pushed: number; pulled: number; more: boolean }> {
   await catchUpAfterUpdate(ctx, send);
-  const outbox = await ctx.db.all<{ seq: number; entity: SyncedEntity; row_id: string }>(
-    'SELECT seq, entity, row_id FROM sync_outbox ORDER BY seq LIMIT ?', [BATCH]);
+  const outbox = await ctx.db.all<{ seq: number; entity: SyncedEntity; row_id: string; op: string }>(
+    'SELECT seq, entity, row_id, op FROM sync_outbox ORDER BY seq LIMIT ?', [BATCH]);
   const seen = new Set<string>();
+  const restored = new Set(outbox.filter((o) => o.op === 'restore').map((o) => `${o.entity}:${o.row_id}`));
   const changes: Change[] = [];
   let lastSeq = 0;
   let size = 0;
@@ -65,7 +66,8 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
     if (seen.has(k)) continue;
     seen.add(k);
     const [row] = await ctx.db.all<Record<string, unknown>>(`SELECT * FROM ${o.entity} WHERE ${keyOf(o.entity)} = ?`, [o.row_id]);
-    const updatedAt = row ? String(row.updated_at ?? `${String(row.created_at).padStart(13, '0')}-000000-${ctx.deviceId}`) : ctx.hlc.now();
+    // A version carries its creation date; one that an import brought back is stamped now, so it beats its deletion.
+    const updatedAt = row && !restored.has(k) ? String(row.updated_at ?? `${String(row.created_at).padStart(13, '0')}-000000-${ctx.deviceId}`) : ctx.hlc.now();
     const change = { entity: o.entity, id: o.row_id, updatedAt, deleted: !row, row: row ?? null };
     changes.push(change);
     size += JSON.stringify(change).length;
