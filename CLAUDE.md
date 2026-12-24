@@ -16,6 +16,7 @@
 - **A change of behaviour brings its test in the same PR**: a flow in `spec/scenarios/flows/` for what a user sees or does, a unit test for a calculation. Add its case, with a break the test must notice, to `spec/proof/` (docs/testing/proof-map.md) and run `npm run proof -- RULE`. Run flows with `npm run test:e2e:flows`.
 - Docs follow the code: a section or diagram marked `<!-- spec: covers=... -->` must change in the same PR as the code it names, or the PR description needs a line `No spec impact: <reason>`. Check locally: `npm run spec:sync -- origin/main`. Rules: docs/architecture/diagrams/README.md.
 - Write honest, specific PR descriptions: the reviewer and Sergey's decision card are built from them.
+- Put one hidden line `<!-- ru: ... -->` at the top of the PR description: one plain Russian sentence, without jargon or file names, saying what the change gives. The factory dashboard shows it to Sergey in "Сейчас делается" while the PR is open; without it the line reads "the author did not describe this change in Russian".
 
 ## Working with code
 - Before the first commit read the factory's rules: https://github.com/pogodin/dim-forge/blob/main/.claude/skills/working-with-code/SKILL.md
