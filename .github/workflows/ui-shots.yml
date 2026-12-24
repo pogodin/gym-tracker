@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   ui-shots:   # the reviewer finds the checks by this name
-    uses: pogodin/dim-forge/.github/workflows/ui-shots.yml@claude/project-thread-wweezh
+    uses: pogodin/dim-forge/.github/workflows/ui-shots.yml@main
     permissions:
       contents: write        # the pictures go to the `ui-shots` branch
       pull-requests: read    # the description
