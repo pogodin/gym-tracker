@@ -19,4 +19,4 @@ permissions:
 jobs:
   proof:
     permissions: { contents: read, issues: write }   # issues: a failed night becomes an issue
-    uses: pogodin/dim-forge/.github/workflows/proof.yml@main
+    uses: pogodin/dim-forge/.github/workflows/proof.yml@claude/project-thread-5e17ft
