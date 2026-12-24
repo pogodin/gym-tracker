@@ -1,0 +1,30 @@
+# WR-19, WR-8: "Cancel" asks first. Answering "Keep going" leaves the workout as it is, also after the app is reopened.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- tapOn: "Skip rest"
+- tapOn: { id: "cancel-workout" }
+- assertVisible: "Cancel workout\\?"
+- tapOn: "Keep going"
+- assertVisible: { id: "finish-workout" }        # still in the workout
+- assertVisible: { id: "set-0-0-reps", text: "8" }
+- stopApp
+- launchApp
+- assertVisible: { id: "finish-workout" }        # and it is resumed, not in the trash
+- tapOn: { id: "finish-workout" }
+- assertVisible: "1 set · .*"
+- tapOn: { id: "profile" }
+- tapOn: { id: "trash" }
+- assertNotVisible: { id: "trash-item-0" }

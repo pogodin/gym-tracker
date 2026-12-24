@@ -1,0 +1,31 @@
+# WR-10, HI-1, PR-4: a set whose reps are changed to 0, or emptied, is not done any more and counts nowhere.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- tapOn: "Skip rest"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-1-reps" }
+- inputText: "6"
+- pressKey: Enter
+- tapOn: "Skip rest"
+- tapOn: { id: "set-0-0-reps" }                  # the first set was a mistake: 0 reps
+- eraseText
+- inputText: "0"
+- pressKey: Enter
+- assertNotVisible: { id: "rest-timer" }         # taking a set back starts no rest (WR-13)
+- tapOn: { id: "finish-workout" }
+- assertVisible: "1 set · .*"                    # the journal counts only the set that is still done
+- tapOn: { id: "journal-item-0" }
+- assertVisible: ".*not done.*"
