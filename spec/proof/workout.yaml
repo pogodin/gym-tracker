@@ -142,6 +142,13 @@ WR-9:
       replace: "AND w.deleted_at IS NULL AND ? IS NOT NULL"
 
 WR-10:
+  - case: "On the workout screen, changing the reps of a done set to 0 takes it out of the journal's count."
+    level: flow
+    check: spec/scenarios/flows/reps-zero-not-done.yaml
+    break:
+      file: src/domain/workoutRules.ts
+      find: "return (entered ?? 0) > 0;"
+      replace: "return entered !== null && entered !== undefined;"
   - case: "Entering reps marks a set done."
     level: flow
     check: spec/scenarios/flows/workout-from-template.yaml
@@ -235,6 +242,20 @@ WR-13:
       replace: "if (options.startRest && isPerformed(v)) {"
 
 WR-14:
+  - case: "On the timer, text that is not a time changes nothing."
+    level: flow
+    check: spec/scenarios/flows/rest-time-odd-input.yaml
+    break:
+      file: src/domain/restTimer.ts
+      find: "  } else {\n    return null;\n  }"
+      replace: "  } else {\n    return 60;\n  }"
+  - case: "On the timer, a typed time over 60 minutes becomes 60 minutes."
+    level: flow
+    check: spec/scenarios/flows/rest-time-odd-input.yaml
+    break:
+      file: src/domain/restTimer.ts
+      find: "return Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, seconds));"
+      replace: "return Math.max(MIN_REST_SECONDS, seconds);"
   - case: "3:00 the first time."
     level: unit
     check: spec/scenarios/rules/rest-timer.json
@@ -361,6 +382,13 @@ WR-18:
       replace: "plates={settings.plates.lb}"
 
 WR-19:
+  - case: "Answering \"Keep going\" to the question leaves the workout running."
+    level: flow
+    check: spec/scenarios/flows/cancel-declined.yaml
+    break:
+      file: src/ui/screens/Workout.tsx
+      find: "cancelLabel=\"Keep going\" danger onCancel={() => setConfirmCancel(false)}"
+      replace: "cancelLabel=\"Keep going\" danger onCancel={async () => { setConfirmCancel(false); await run((ctx) => cancelWorkout(ctx, workout.id)); navigate('/', { replace: true }); }}"
   - case: "\"Finish\" saves the workout."
     level: flow
     check: spec/scenarios/flows/workout-from-template.yaml

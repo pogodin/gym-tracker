@@ -1,0 +1,37 @@
+# WR-14: text that is not a time is ignored, and a time outside 15 s to 60 min is brought into that range, on the real timer.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer-value", text: "3:00|2:.*" }
+- tapOn: { id: "rest-timer-value" }
+- eraseText
+- inputText: "soon"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer-value", text: "3:00|2:.*" }     # not a time: nothing changes
+- tapOn: { id: "rest-timer-value" }
+- eraseText
+- inputText: "1:75"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer-value", text: "3:00|2:.*" }     # 75 seconds is not a time either
+- tapOn: { id: "rest-timer-value" }
+- eraseText
+- inputText: "9999"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer-value", text: "60:00|59:.*" }   # more than an hour becomes an hour
+- tapOn: { id: "rest-timer-plus" }
+- assertVisible: { id: "rest-timer-value", text: "60:00|59:.*" }   # and +15 does not pass it
+- tapOn: { id: "rest-timer-value" }
+- eraseText
+- inputText: "11"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer-value", text: "0:1[0-5]|0:0.*" }   # 11 seconds becomes the shortest rest, 15 s
