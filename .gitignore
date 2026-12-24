@@ -33,3 +33,5 @@ test-results/
 coverage/
 flow-failures/
 __pycache__/
+.stryker-tmp/
+reports/mutation/

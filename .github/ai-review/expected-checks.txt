@@ -1,0 +1,11 @@
+# Workflows that must start on every pull request into main. The reviewer does not merge while one of them has not started.
+# Only workflows without a `paths` filter belong here. scripts/expected-checks.test.mjs keeps the list complete.
+android.yml
+ci.yml
+defects.yml
+e2e-android.yml
+e2e-web.yml
+proof.yml
+secret-scan.yml
+spec-sync.yml
+ui-shots.yml

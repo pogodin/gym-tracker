@@ -1,0 +1,33 @@
+{
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.stryker.config.ts"
+  },
+  "mutate": [
+    "src/domain/*.ts",
+    "!src/domain/*.test.ts",
+    "!src/domain/exerciseCatalog.ts",
+    "src/sync/engine.ts",
+    "worker/src/sync.ts",
+    "src/data/repos/workouts.ts",
+    "src/data/repos/history.ts",
+    "src/data/repos/exportImport.ts"
+  ],
+  "reporters": [
+    "clear-text",
+    "json"
+  ],
+  "jsonReporter": {
+    "fileName": "reports/mutation/mutation.json"
+  },
+  "coverageAnalysis": "perTest",
+  "concurrency": 3,
+  "timeoutMS": 30000,
+  "tempDirName": ".stryker-tmp",
+  "ignoreStatic": true,
+  "checkers": [],
+  "plugins": [
+    "@stryker-mutator/vitest-runner"
+  ],
+  "cleanTempDir": "always"
+}

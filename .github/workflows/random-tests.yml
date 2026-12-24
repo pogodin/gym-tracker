@@ -1,0 +1,17 @@
+name: random-tests
+# Every night the random tests of sync play a thousand seeds nobody has tried (docs/testing/random-tests.md).
+# The job lives in the factory: https://github.com/pogodin/dim-forge/blob/main/.github/workflows/random-tests.yml
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+concurrency: { group: random-tests, cancel-in-progress: false }
+
+permissions:
+  contents: read
+
+jobs:
+  random-tests:
+    permissions: { contents: read, issues: write }   # issues: a failing seed becomes an issue
+    uses: pogodin/dim-forge/.github/workflows/random-tests.yml@main
