@@ -1,12 +1,12 @@
 // AC-2, the same property as convergence.test.ts, with the actions that delete rows for good: removing sets and
-// exercises, editing and restoring past workouts, "Delete forever". CONV_SEEDS=500 tries more, CONV_ONLY=111 replays one.
+// exercises, editing and restoring past workouts, "Delete forever".
 import { describe, expect, it } from 'vitest';
 import { testContext } from '../data/testing/testContext';
 import { syncOnce } from './engine';
 import { createTemplate, deleteTemplateForever, listTemplates, saveTemplate, trashTemplate } from '../data/repos/templates';
 import { addSet, addWorkoutExercise, finishWorkout, loadWorkout, removeSet, removeWorkoutExercise, startWorkout, updateSet } from '../data/repos/workouts';
 import { beginEdit, changeWorkoutDate, deleteWorkoutForever, endEdit, listJournal, listTrash, listWorkoutVersions, restoreWorkout, restoreWorkoutVersion, trashWorkout } from '../data/repos/history';
-import { dump, rng, server, SYNCED, type Device } from './testing/twoPhones';
+import { dump, rng, seeds, server, SYNCED, type Device } from './testing/twoPhones';
 
 const EXERCISES = ['Squat', 'Bench Press', 'Deadlift', 'Row'];
 const ACTIONS = ['createTemplate', 'saveTemplate', 'workout', 'workout', 'editPast', 'removeExercise', 'removeSet', 'restoreVersion',
@@ -55,9 +55,8 @@ async function randomAction(r: ReturnType<typeof rng>, ctx: Device, log: string[
 }
 
 // The last sixteen are the seeds of the first 500 that failed before deletions were made final (issue #125).
-const SEEDS = process.env.CONV_ONLY ? process.env.CONV_ONLY.split(',').map(Number)
-  : process.env.CONV_SEEDS ? Array.from({ length: Number(process.env.CONV_SEEDS) }, (_, i) => i + 1)
-  : [...Array.from({ length: 40 }, (_, i) => i + 1), 111, 112, 225, 235, 252, 253, 262, 341, 345, 368, 396, 402, 424, 445, 480, 483];
+const SEEDS = process.env.RANDOM_FROM ? seeds(40)
+  : [...seeds(40), 111, 112, 225, 235, 252, 253, 262, 341, 345, 368, 396, 402, 424, 445, 480, 483];
 
 describe('sync convergence (AC-2), with removals, edits of past workouts and deleting forever', () => {
   it.each(SEEDS)('seed %i: both devices, and a new one, end with identical data', async (seed) => {

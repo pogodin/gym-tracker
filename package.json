@@ -21,6 +21,7 @@
     "test:e2e:cloud:ios": "npm run build:e2e:ios && maestro cloud --app-file=ios/App/DerivedData/Build/Products/Debug-iphonesimulator/App.app e2e/maestro/",
     "test:e2e:cloud:multi": "npx tsx scripts/maestro-multi-agent.ts",
     "test": "scripts/factory.sh && node node_modules/.cache/dim-forge/factory/testing/proof.mjs --check && vitest run --coverage",
+    "test:random": "vitest run src/sync/everythingOnTwoPhones.test.ts src/sync/restoreOnNewPhone.test.ts src/sync/convergence src/sync/lostResponses.test.ts",
     "proof": "scripts/factory.sh && node node_modules/.cache/dim-forge/factory/testing/proof.mjs",
     "diagrams": "node scripts/gen-diagrams.mjs",
     "spec:sync": "node scripts/spec-sync.mjs",

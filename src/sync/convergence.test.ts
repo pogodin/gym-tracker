@@ -13,6 +13,7 @@ import { addSet, finishWorkout, startWorkout, updateSet } from '../data/repos/wo
 import { listJournal, restoreWorkout, trashWorkout } from '../data/repos/history';
 import { appendLayout } from '../data/repos/layout';
 import { setSetting } from '../data/repos/settings';
+import { seeds } from './testing/twoPhones';
 
 type Device = DataContext & { advance(ms: number): void };
 
@@ -95,7 +96,7 @@ async function randomAction(r: ReturnType<typeof rng>, ctx: Device, log: string[
   }
 }
 
-const SEEDS = Array.from({ length: 100 }, (_, i) => i + 1);
+const SEEDS = seeds(100);
 
 describe('sync convergence (AC-2), random offline edits on two devices', () => {
   it.each(SEEDS)('seed %i: both devices, and a new one, end with identical data', async (seed) => {
