@@ -1,0 +1,36 @@
+# WR-2, WR-4, WR-5: the first workout of a template has its exercises and no sets; a new set takes the weight and the
+# number that follow the last one, also after a set in the middle was removed.
+appId: com.gymtracker.app
+tags: [workout]
+---
+- launchApp: { clearState: true }
+- runFlow: { file: _setup-template.yaml, env: { NAME: "Push Day", EX1: "Bench Press", EX2: "Overhead Press" } }
+- tapOn: { id: "template-start-Push Day" }
+- assertVisible: { id: "exercise-0-name", text: "Bench Press" }
+- assertVisible: { id: "exercise-1-name", text: "Overhead Press" }
+- assertNotVisible: { id: "set-0-0-reps" }       # WR-2: no sets yet
+- assertNotVisible: { id: "set-1-0-reps" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- tapOn: { id: "add-set-0" }
+- assertVisible: { id: "set-0-1-weight", text: "135" }   # WR-4
+- tapOn: { id: "set-0-1-weight" }
+- eraseText
+- inputText: "155"
+- tapOn: { id: "set-0-1-reps" }
+- inputText: "5"
+- pressKey: Enter
+- tapOn: { id: "add-set-0" }
+- assertVisible: { id: "set-0-2-weight", text: "155" }   # the last set, not the first
+- tapOn: { id: "set-0-1-options" }
+- tapOn: "Remove set"
+- tapOn: { id: "add-set-0" }
+- assertVisible: { id: "set-0-2-options", text: "4|Set 4 options" }   # WR-5: 1, 3, then 4
+- stopApp
+- launchApp
+- assertVisible: { id: "set-0-2-options", text: "4|Set 4 options" }
+- assertVisible: { id: "set-0-2-weight", text: "155" }

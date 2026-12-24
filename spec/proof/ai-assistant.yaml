@@ -44,6 +44,13 @@ AI-2:
       replace: "run(async () => true)"
 
 AI-3:
+  - case: "On the screen: a changed layout is still there after a restart."
+    level: flow
+    check: spec/scenarios/flows/ai-core-action-stays.yaml
+    break:
+      file: src/features/data.tsx
+      find: "    await migrate(db);\n"
+      replace: "    await migrate(db);\n    await db.run('DELETE FROM layout_version');\n"
   - case: "A change reaches the user's other devices."
     level: unit
     check: src/sync/engine.test.ts
@@ -142,6 +149,13 @@ AI-6:
     reason: "delivery of a fulfilled request (/ai/pending) is still being built"
 
 AI-7:
+  - case: "On the screen: a change by the assistant leaves the sets of the running workout as they were."
+    level: flow
+    check: spec/scenarios/flows/ai-core-action-stays.yaml
+    break:
+      file: src/features/assistant.ts
+      find: "  await appendLayout(ctx, next, source, requestId ?? null);"
+      replace: "  await ctx.db.run('DELETE FROM workout_set');\n  await appendLayout(ctx, next, source, requestId ?? null);"
   - case: "The server refuses anything but the layout."
     level: unit
     check: worker/test/worker.test.ts
@@ -183,6 +197,13 @@ AI-8:
       replace: "await run(resetToDefault); add"
 
 AI-9:
+  - case: "On the screen: the Finish button stays when the assistant is asked to remove it."
+    level: flow
+    check: spec/scenarios/flows/ai-core-action-stays.yaml
+    break:
+      file: src/ui/layout/schema.ts
+      find: "if (!present.get(meta.id))"
+      replace: "if (!present.size)"
   - case: "A core action can be neither removed nor hidden."
     level: unit
     check: src/ui/layout/layout.test.ts
@@ -209,6 +230,14 @@ AI-9:
       replace: "return problems.length > 100 ? problems"
 
 AI-10:
+  - case: "On the screen: the message says when the assistant works again."
+    level: unit
+    check: src/ui/screens/exportAndLimit.test.tsx
+    test: "AI-10: after the last request of the day the assistant says when it works again"
+    break:
+      file: src/features/assistant.ts
+      find: "if (res.status === 429)"
+      replace: "if (res.status === 420)"
   - case: "The 21st request of a day is refused, with the time it works again."
     level: unit
     check: worker/test/worker.test.ts
