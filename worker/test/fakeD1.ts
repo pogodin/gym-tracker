@@ -1,4 +1,6 @@
 // Minimal D1Database over sql.js for unit tests (prepare/bind/first/all/run/batch).
+// With D1_ENGINE=real the same tests run on Cloudflare's own local engine instead (`npm run test:d1`, realD1.ts), which
+// enforces limits that sql.js does not have: docs/testing/server-on-real-engine.md.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -37,6 +39,7 @@ class Stmt {
 }
 
 export async function fakeD1(): Promise<D1Database & { queries: number }> {
+  if (process.env.D1_ENGINE === 'real') return (await import('./realD1')).realD1();
   const SQL = await initSqlJs();
   const db = new SQL.Database();
   // Every migration in order, the way `wrangler d1 migrations apply` runs them.
