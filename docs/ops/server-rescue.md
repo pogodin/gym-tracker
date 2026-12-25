@@ -7,12 +7,14 @@ Phones keep working without the server: every phone holds its own data. So there
 |---|---|---|---|
 | A new version does not answer after a deploy | `worker.yml` returns to the previous version by itself | Nothing | Nobody needs to |
 | A new version answers but does the wrong thing | `code-back` with the version id from the summary of the deploy that brought it | Nothing. The database keeps its new tables, the old code ignores them | The agent, who reports it |
-| Data was damaged in the last 7 days | `restore-point` with the bookmark from the summary of the last deploy, or one for a moment in time | Everything the server got after that moment | Sergey |
-| Data was damaged earlier, or a table is gone | `restore-copy` with the key of a nightly copy (last 30 days) | Everything the server got after that night | Sergey |
+| Data was damaged in the last 7 days | `restore-point` with the bookmark from the summary of the last deploy, or one for a moment in time | What the server got after that moment and no phone holds | Sergey |
+| Data was damaged earlier, or a table is gone | `restore-copy` with the key of a nightly copy (last 30 days) | What the server got after that night and no phone holds | Sergey |
 
 7 days is what D1 keeps on Cloudflare's free plan (30 on the paid one). How to start one: Actions → `server-rescue` → Run workflow on `main`, choose the action and the environment. Every action prints how to undo it.
 
-**After `restore-point` and `restore-copy` a phone does not send again what it had already sent.** What it saved between the restored moment and the restore stays on that phone only, and a new phone does not get it. Until the app repairs this by itself, prefer `code-back`, and restore data only when the data itself is damaged.
+**After `restore-point` and `restore-copy` the phones fill the gap.** Both actions set `restored_at` in the table `server_state`. A phone that sees a new value sends everything it holds once more, so what was saved after that moment returns to the server as soon as each phone syncs. Really lost is only what no signed-in phone holds any more. What was deleted for good after that moment comes back.
+
+A copy made before a later migration lacks its tables: after `restore-copy` run the `worker` workflow, which applies the missing migrations.
 
 ## Copies
 

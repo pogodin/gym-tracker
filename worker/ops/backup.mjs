@@ -2,6 +2,7 @@
 //   node worker/ops/backup.mjs take <database>            save a copy; it disappears after 30 days
 //   node worker/ops/backup.mjs check <database>           restore the newest copy into a throwaway database, compare
 //   node worker/ops/backup.mjs restore <database> <key>   put a copy in place of the live content
+//   node worker/ops/backup.mjs resend <database>          after going back to a restore point
 import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as d1 from './d1.mjs';
@@ -43,6 +44,12 @@ export function restoreInto(target, { sql, meta }) {
   if (JSON.stringify(now) !== JSON.stringify(meta.rows)) throw new Error(`restored ${JSON.stringify(now)}, the copy had ${JSON.stringify(meta.rows)}`);
 }
 
+/** Tells every phone, at its next sync, to send again what the server may have lost by going back. */
+export function askPhonesToResend(db, now = new Date()) {
+  d1.execute(db, `CREATE TABLE IF NOT EXISTS server_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+INSERT INTO server_state (key, value) VALUES ('restored_at', '${now.toISOString()}') ON CONFLICT (key) DO UPDATE SET value = excluded.value;`);
+}
+
 export function check(db) {
   const copy = open(db);
   if (d1.databases().includes(THROWAWAY)) d1.deleteDatabase(THROWAWAY); // left by a run that was cut off
@@ -55,16 +62,18 @@ export function restore(db, key) {
   const copy = open(db, key);
   say(`Before the restore ${db} was at the restore point \`${d1.bookmark(db)}\` (undo: action restore-point with it)`);
   restoreInto(db, copy);
+  askPhonesToResend(db);
   say(`${db} now holds the copy \`${copy.key}\``);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [action, db, key] = process.argv.slice(2);
-  if (!db || !['take', 'check', 'restore'].includes(action) || (action === 'restore' && !key)) {
-    console.error('usage: backup.mjs take|check <database> | restore <database> <key>');
+  if (!db || !['take', 'check', 'restore', 'resend'].includes(action) || (action === 'restore' && !key)) {
+    console.error('usage: backup.mjs take|check|resend <database> | restore <database> <key>');
     process.exit(2);
   }
   if (action === 'take') take(db);
   else if (action === 'check') check(db);
+  else if (action === 'resend') askPhonesToResend(db);
   else restore(db, key);
 }

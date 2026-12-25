@@ -75,17 +75,19 @@ export async function sync(db: D1Database, uid: string, req: SyncRequest) {
     db.prepare(
       `SELECT entity, id, updated_at, deleted, payload_json, server_seq FROM row
        WHERE user_id = ?1 AND server_seq > ?2 AND (device_id != ?3 OR ?5) ORDER BY server_seq LIMIT ?4`).bind(uid, req.cursor, req.deviceId, PAGE, req.full ? 1 : 0),
-    db.prepare('SELECT seq FROM user_seq WHERE user_id = ?1').bind(uid));
+    db.prepare('SELECT seq FROM user_seq WHERE user_id = ?1').bind(uid),
+    db.prepare("SELECT value FROM server_state WHERE key = 'restored_at'"));
 
   const out = await db.batch(statements);
-  const results = out[out.length - 2].results as { entity: string; id: string; updated_at: string; deleted: number; payload_json: string | null; server_seq: number }[];
-  const top = (out[out.length - 1].results as { seq: number }[])[0];
+  const results = out[out.length - 3].results as { entity: string; id: string; updated_at: string; deleted: number; payload_json: string | null; server_seq: number }[];
+  const top = (out[out.length - 2].results as { seq: number }[])[0];
+  const restored = (out[out.length - 1].results as { value: string }[])[0];
   const changes: PulledChange[] = results.map((r) => ({
     entity: r.entity, id: r.id, updatedAt: r.updated_at, deleted: !!r.deleted, row: r.payload_json ? JSON.parse(r.payload_json) : null,
   }));
   const more = results.length === PAGE;
   const cursor = more ? results[results.length - 1].server_seq : top?.seq ?? req.cursor;
-  return { accepted: req.changes.map((c) => `${c.entity}:${c.id}`), cursor, changes, more };
+  return { accepted: req.changes.map((c) => `${c.entity}:${c.id}`), cursor, changes, more, restoredAt: restored?.value ?? '' };
 }
 
 /** The pushed rows as JSON arrays, each small enough to bind as one D1 string. `start` = index of its first row. */

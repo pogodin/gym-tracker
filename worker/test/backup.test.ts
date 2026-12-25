@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { countRows, pack, restoreSql, unpack } from '../ops/copy.mjs';
 
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
-const schema = ['0001_init', '0002_exercise_muscles'].map((f) => readFileSync(new URL(`../migrations/${f}.sql`, import.meta.url), 'utf8')).join('\n')
+const schema = ['0001_init', '0002_exercise_muscles', '0003_server_state'].map((f) => readFileSync(new URL(`../migrations/${f}.sql`, import.meta.url), 'utf8')).join('\n')
   + '\nCREATE TABLE d1_migrations(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL);';
 const LONG = `${'🏋️ it\'s "heavy"\n'.repeat(12_000)}end`;
 const q = (s: string) => `'${s.replaceAll("'", "''")}'`;
@@ -46,7 +46,7 @@ describe.runIf(process.env.D1_ENGINE === 'real')('with wrangler on local databas
     writeFileSync(config, 'name = "t"\ncompatibility_date = "2026-12-01"\nd1_databases = [{ binding = "DB", database_name = "live", database_id = "live" }]\n');
     vi.stubEnv('LOCAL_D1', join(dir, '.wrangler/state')); vi.stubEnv('WRANGLER_CONFIG', config); vi.stubEnv('KV_NAMESPACE_ID', 'copies');
     const d1 = await import('../ops/d1.mjs');
-    const { restoreInto, take } = await import('../ops/backup.mjs');
+    const { askPhonesToResend, restoreInto, take } = await import('../ops/backup.mjs');
     d1.execute('live', restoreSql(dump));
     const key = take('live');
     const [copy] = d1.saved('live/');
@@ -56,6 +56,8 @@ describe.runIf(process.env.D1_ENGINE === 'real')('with wrangler on local databas
     expect(d1.query('live', "SELECT id, length(payload_json) AS n FROM row ORDER BY id")).toEqual([
       { id: 'w1', n: 15 }, { id: 'w2', n: [...LONG].length }, { id: 'w3', n: null }]);
     expect(d1.query('live', 'SELECT seq FROM user_seq')).toEqual([{ seq: 3 }]);
+    askPhonesToResend('live', new Date(0)); askPhonesToResend('live', new Date(1));
+    expect(d1.query('live', 'SELECT * FROM server_state')).toEqual([{ key: 'restored_at', value: '1970-01-01T00:00:00.001Z' }]);
     vi.unstubAllEnvs();
   }, 180_000);
 });

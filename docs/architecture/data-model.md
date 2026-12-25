@@ -122,7 +122,7 @@ Old and new versions of the app and the Worker run at the same time, so a change
 
 ```
 POST /sync  { deviceId, cursor, changes: [{entity, id, updatedAt, deletedAt, row}] }
-→          { accepted: [ids], cursor: newCursor, changes: [...rows from other devices since cursor] }
+→          { accepted: [ids], cursor: newCursor, changes: [...rows from other devices since cursor], restoredAt }
 ```
 
 - D1 table `row(user_id, entity, id, updated_at, deleted_at, payload_json, server_seq)`; primary key `(user_id, entity, id)`. Upsert only if incoming `updated_at` > stored (last writer wins by HLC). Fields the incoming row does not mention keep their stored value, so an older app cannot erase what a newer one wrote; a field sent as null is cleared.
@@ -133,4 +133,5 @@ POST /sync  { deviceId, cursor, changes: [{entity, id, updatedAt, deletedAt, row
 - Pull applies remote rows inside one local transaction per batch. Batches of 500 rows or about 2 MB, repeated in the same run until the outbox is empty. The Worker refuses a body over 8 MB or a single row over 900,000 characters (413).
 - Only a signed-in (linked) account may sync; an anonymous login gets 403. The app then asks once for a fresh token, because the cached one may date from before the sign-in.
 - When the synced tables or columns changed since the last sync (an app update), the app first reads everything once more with `full: true`, and only then pushes. Every read from the beginning (new phone, sign-in after a sign-out, app update) also returns the rows this device wrote itself: a phone that signed out is empty but keeps its device id. Tables an older app does not have are skipped.
+- `restoredAt` changes when the server's data went back to an earlier moment. A phone that sees a new value queues all its rows again and reads from the beginning.
 - Sync runs on app start, on resume, after finishing a workout, and every 5 min while open and online.

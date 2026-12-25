@@ -7,7 +7,7 @@ What runs where, and who talks to whom. Hand-written; the marker above the pictu
 flowchart BT
   subgraph CF["Cloudflare"]
     W["Worker gym-api<br/>POST /sync · POST /ai/layout<br/>POST /exercises/muscles<br/>DELETE /account · GET /health"]
-    D1[("D1 database<br/>row, user_seq,<br/>ai_usage, ai_request,<br/>exercise_muscles")]
+    D1[("D1 database<br/>row, user_seq,<br/>ai_usage, ai_request,<br/>exercise_muscles,<br/>server_state")]
     KV[("KV<br/>nightly copies of D1,<br/>30 days")]
     W --- D1
     D1 -.->|"backup.yml"| KV
