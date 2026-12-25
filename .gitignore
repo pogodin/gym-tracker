@@ -35,3 +35,4 @@ flow-failures/
 __pycache__/
 .stryker-tmp/
 reports/mutation/
+worker/wrangler.rehearsal.toml

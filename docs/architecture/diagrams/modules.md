@@ -21,7 +21,7 @@ flowchart TD
   app -->|1| data_repos
   app -->|1| domain
   app -->|3| features
-  app -->|1| platform
+  app -->|2| platform
   app -->|9| ui_screens
   data -->|1| domain
   data_repos -->|23| data
@@ -29,7 +29,7 @@ flowchart TD
   features -->|7| data
   features -->|8| data_repos
   features -->|1| domain
-  features -->|6| platform
+  features -->|8| platform
   features -->|1| sync
   features -->|8| ui_layout
   sync -->|3| data
@@ -49,7 +49,7 @@ flowchart TD
 | app | data/repos | 1 | yes |
 | app | domain | 1 | yes |
 | app | features | 3 | yes |
-| app | platform | 1 | yes |
+| app | platform | 2 | yes |
 | app | ui/screens | 9 | yes |
 | data | domain | 1 | yes |
 | data/repos | data | 23 | yes |
@@ -57,7 +57,7 @@ flowchart TD
 | features | data | 7 | yes |
 | features | data/repos | 8 | yes |
 | features | domain | 1 | yes |
-| features | platform | 6 | yes |
+| features | platform | 8 | yes |
 | features | sync | 1 | yes |
 | features | ui/layout | 8 | yes |
 | sync | data | 3 | yes |

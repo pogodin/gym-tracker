@@ -99,7 +99,7 @@ Indexes on every foreign key, `workout(finished_at)`, `workout(deleted_at)`.
 <!-- spec: covers=src/data/migrate.ts -->
 ## Migrations
 
-- Files `src/data/migrations/NNN_name.sql` (+ optional `NNN_name.ts` for data transforms). Runner reads `PRAGMA user_version`, runs each pending step in its own transaction, sets `user_version`. Failure = rollback, so the data stays as it was. There is no copy of the database file and no crash report yet (both planned before the beta); 002 keeps the old app's tables as `legacy_v1_*`.
+- Files `src/data/migrations/NNN_name.sql` (+ optional `NNN_name.ts` for data transforms). Runner reads `PRAGMA user_version`, runs each pending step in its own transaction, sets `user_version`. Failure = rollback, so the data stays as it was. A failure is sent as a crash report. There is no copy of the database file yet (planned before the beta); 002 keeps the old app's tables as `legacy_v1_*`.
 - **002_v2** converts today's schema: integer ids → UUIDs, `weight` (lb, as entered today) → `weight_g`, template exercises → `template_version` v1, sessions → `workout` with `template_name` copied, exercise names → `exercise` rows (kind guessed `barbell`, editable).
 - **003_enqueue_all** puts every existing row in the sync outbox, because 002 did not record the rows it converted and they were never uploaded. Rows the server already has are ignored there.
 - **004_exercise_muscles** adds the phone's copy of muscles found by the server. It is not synced and is removed with the user's data.

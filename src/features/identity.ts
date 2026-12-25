@@ -6,6 +6,7 @@ import type { DataContext } from '../data/context';
 import { apiConfigured, apiFetch, setTokenProvider } from './api';
 import { syncOnce, type SyncResponse, type Transport } from '../sync/engine';
 import * as auth from '../platform/auth';
+import { reportError } from '../platform/crashes';
 import { ensureSignedIn, firebaseEnabled, idToken, onAccountChange, type Account } from '../platform/auth';
 
 let account: Account | null = null;
@@ -57,8 +58,10 @@ export function requestSync(): Promise<boolean> {
         if (pulled > 0) onSynced();
       }
       return true;
-    } catch {
-      // Offline or server error: the outbox keeps the changes; the next run retries.
+    } catch (e) {
+      // Offline or server error: the outbox keeps the changes; the next run retries. The user is not told, so
+      // anything but being offline is reported: a sync that never works would otherwise stay unknown.
+      void reportError(e, 'sync');
       return false;
     } finally {
       running = null;

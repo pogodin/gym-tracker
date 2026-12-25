@@ -12,6 +12,7 @@ import { resolveConfig } from '../ui/layout/resolve';
 import type { LayoutConfig } from '../ui/layout/schema';
 import { DEFAULT_LAYOUT } from '../ui/layout/defaultLayout';
 import { onResume } from '../platform/lifecycle';
+import { reportError } from '../platform/crashes';
 import { initIdentity, requestSync } from './identity';
 import { requestMuscles } from './muscles';
 
@@ -52,7 +53,10 @@ export function DataProvider({ children, open = openCapacitorDb }: { children: R
 
   useEffect(() => {
     let cancelled = false;
-    boot(open).then((c) => { if (import.meta.env.DEV) (window as unknown as { __ctx: unknown }).__ctx = c; if (!cancelled) setCtx(c); }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    boot(open).then((c) => { if (import.meta.env.DEV) (window as unknown as { __ctx: unknown }).__ctx = c; if (!cancelled) setCtx(c); }).catch((e: unknown) => {
+      void reportError(e, 'open-data');
+      setError(e instanceof Error ? e.message : String(e));
+    });
     return () => { cancelled = true; };
   }, [open]);
 

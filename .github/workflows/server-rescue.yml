@@ -1,0 +1,53 @@
+name: server-rescue
+# The ways back when the server or its data is broken, started by hand. Which one to use: docs/ops/server-rescue.md
+# `rehearse` plays all of them on a throwaway server; the others change the real one. Sergey decides about restoring data.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        required: true
+        default: rehearse
+        options: [rehearse, code-back, restore-point, restore-copy]
+      environment: { type: choice, options: [dev, prod], default: dev, required: true }
+      target: { type: string, required: false, description: 'code-back: version id · restore-point: bookmark · restore-copy: key of the copy' }
+
+concurrency: { group: worker-deploy, cancel-in-progress: false }
+
+permissions:
+  contents: read
+
+jobs:
+  rescue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: { name: factory, deployment: false }   # its keys open only for runs from main
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 339083714f495cd22be859989f67bc22
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Rescue
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACTION: ${{ inputs.action }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          TARGET: ${{ inputs.target }}
+          SUBDOMAIN: ${{ vars.WORKERS_SUBDOMAIN || 'dim-forge' }}
+        run: |
+          set -euo pipefail
+          DB="gym-tracker-$ENVIRONMENT"; SERVER="gym-api-$ENVIRONMENT"; URL="https://$SERVER.$SUBDOMAIN.workers.dev"
+          if [ "$ACTION" != rehearse ] && [ -z "$TARGET" ]; then echo "::error::$ACTION needs a target"; exit 1; fi
+          case "$ACTION" in
+            rehearse) node worker/ops/rehearse.mjs ;;
+            code-back)
+              echo "Before: $SERVER ran version $(node worker/ops/release.mjs current "$SERVER")" | tee -a "$GITHUB_STEP_SUMMARY"
+              node worker/ops/release.mjs back "$SERVER" "$TARGET" "$URL" ;;
+            restore-point)
+              cd worker
+              npx wrangler d1 time-travel info "$DB" --json | tee -a "$GITHUB_STEP_SUMMARY"   # the way back from this step
+              npx wrangler d1 time-travel restore "$DB" --bookmark="$TARGET" --json ;;
+            restore-copy) node worker/ops/backup.mjs restore "$DB" "$TARGET" ;;
+          esac

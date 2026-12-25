@@ -35,6 +35,7 @@
   "dependencies": {
     "@capacitor-community/sqlite": "^8.1.1",
     "@capacitor-firebase/authentication": "^8.7.0",
+    "@capacitor-firebase/crashlytics": "^8.7.0",
     "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.7.1",
