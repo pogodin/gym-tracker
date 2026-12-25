@@ -34,7 +34,7 @@ Diagrams: [diagrams/](diagrams/README.md) (system, modules, data model, key flow
 | State | Zustand (UI state) + TanStack Query over repositories | Existing |
 | Validation | `zod` for layout config, AI output, sync payloads, import files | One schema = types + runtime checks |
 | Sign-in | Firebase Auth via `@capacitor-firebase/authentication` (Apple, Google, email) | Decision 0003; Apple sign-in required by App Store when Google is offered |
-| Crash reports | `@capacitor-firebase/crashlytics` (**not added yet**) | Decision 0003 |
+| Crash reports | Firebase Crashlytics via `@capacitor-firebase/crashlytics` (section 4) | Decision 0003 |
 | Rest timer alert | `@capacitor/local-notifications` + `@capacitor/haptics` | JS timers stop when the phone is locked (WR-15) |
 | Push (FCM) | **Not in MVP.** "Your requested change is ready" (AI-6) is shown in-app on next open | Nothing in spec needs remote push yet |
 | Backend | Cloudflare Worker (TypeScript, Hono), D1, Wrangler deploys from GitHub Actions | Decision 0003 |
@@ -79,6 +79,17 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 - **Versioning**: templates and finished workouts get immutable snapshots on each save (TP-3, HI-3). Restore = new version. Details in [data-model.md](data-model.md).
 - **AI can't touch data**: the assistant's only write path is the layout config (AI-7).
 
+<!-- spec: covers=src/platform/crashes.ts,src/main.tsx,scripts/release-check/crash-report.sh -->
+### Crash reports
+
+Only the app people install sends them, to Firebase Crashlytics: not the browser version and not the test builds' JavaScript.
+
+- **What is caught**: a crash of the Android part (the SDK), an uncaught JavaScript error or promise, a data file that cannot be opened, and a background sync that fails for any reason but being offline.
+- **What leaves the phone**: the kind of error, its text with every quoted part removed (it can repeat what the user typed), the place in the code, the app version, the phone model and Android version, and Crashlytics' own random installation id. Never workouts, names, the email or the account id: `setUserId` is not used.
+- One error is sent once per app start, at most 20 in all.
+- **Reading one**: the version is `0.1.<run>`, where `<run>` is the number of the `android` run that built it. A frame is `file:line:column` of the built file; `npx vite build --sourcemap` on that commit gives the map.
+- The release check causes a JavaScript error and a crash in the APK and waits until the SDK says that both reports were sent.
+
 <!-- spec: covers=src/sync/**,worker/src/sync.ts,worker/src/auth.ts,src/platform/auth.ts,src/features/identity.ts -->
 ## 5. Sign-in and sync (AC-1, AC-2)
 
@@ -91,7 +102,7 @@ Screens call repository functions (through the `useRead` / `useAction` hooks fro
 - New device / reinstall: full pull, then normal sync.
 - **A failed sync** (offline, server error) is silent in the background: the outbox keeps the changes and the next run retries. Only "Sync now" (Profile → Account) tells the user, because they asked.
 - **Sign-out** (decided 2026-12-22): sync first, then sign out and remove all user data and the sync position from the phone (`signOutAccount` in `src/features/account.ts`); the data stays in the account. If changes could not be saved (offline), the user is asked before they are lost. So one phone holds one account's data at a time, and the next account pulls from the beginning.
-- Account delete (AC-6), in this order: Worker deletes all D1 rows for the uid, the app deletes the local data, then the Firebase user. If the first step fails nothing is deleted; if only the last one fails (Firebase asks for a recent sign-in) the user is told the data is gone and how to remove the sign-in itself (`src/features/account.ts`).
+- Account delete (AC-6; copies of the server's database made earlier disappear within 30 days), in this order: Worker deletes all D1 rows for the uid, the app deletes the local data, then the Firebase user. If the first step fails nothing is deleted; if only the last one fails (Firebase asks for a recent sign-in) the user is told the data is gone and how to remove the sign-in itself (`src/features/account.ts`).
 
 <!-- spec: covers=worker/src/ai.ts,worker/src/issues.ts,src/features/assistant.ts -->
 ## 6. AI assistant (AI-1..AI-10)
@@ -128,6 +139,7 @@ Builders add scenarios with their code; what the product promises, and removing 
 - `dev` and `prod` Worker + D1 (`gym-tracker-dev`, `gym-tracker-prod`), deployed by GitHub Actions with `CLOUDFLARE_API_TOKEN` (same pattern as the dim-forge dashboard). The deploy's keys are in the GitHub environment `factory`, open only to runs from `main`, so `worker.yml` cannot deploy from another branch ([factory-secrets.md](https://github.com/pogodin/dim-forge/blob/main/ops/factory-secrets.md)). Secrets in Worker settings: `ANTHROPIC_API_KEY`, `GITHUB_ISSUES_TOKEN` (fine-grained, issues:write on this repo only).
 - `worker.yml` registers the account's workers.dev subdomain if it has none (repo variable `WORKERS_SUBDOMAIN`, default `dim-forge`), so `dev` is served at `https://gym-api-dev.<subdomain>.workers.dev`; `.env.production` points the app there. Auto-merges made by the AI reviewer dispatch `android.yml` and `worker.yml` (`POST_MERGE_DISPATCH`), and `android.yml` refreshes the `android-latest` pre-release from any run on `main` that is not a pull request, after its `release-check` job passed on that APK.
 - Before D1 migrations `worker.yml` writes a restore point (a D1 Time Travel bookmark, with the restore command) into the run summary. Without one it does not migrate or deploy.
+- After a deploy `/health` must answer, which includes a read from the database. If it does not, `worker.yml` returns to the version that ran before and fails. Copies of the database and all other ways back: [server-rescue.md](../ops/server-rescue.md).
 - Every pull request runs `e2e-web.yml` (AI assistant scenarios in a browser) and `e2e-android.yml` (the spec flows on an Android emulator: a test build against a Worker started from the same commit, so nothing deployed is involved; the flows are shared out over four emulators).
 - Two Firebase projects (dev, prod). App builds point to dev until Gate 4.
 - Minimum OS: iOS 15, Android 7 (Capacitor 8 / modern WebView); confirmed on Sergey's phones at Gate 3.

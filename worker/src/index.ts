@@ -15,7 +15,16 @@ export const app = new Hono<{ Bindings: Env; Variables: Vars }>();
 // The app runs at http(s)://localhost inside Capacitor; no cookies are used.
 app.use('*', cors({ origin: '*', allowHeaders: ['authorization', 'content-type', 'x-ai-mode'], allowMethods: ['GET', 'POST', 'DELETE'] }));
 
-app.get('/health', (c) => c.json({ ok: true, env: c.env.ENVIRONMENT ?? 'dev' }));
+/** Also reads the database: a version that answers but cannot reach its data must not pass a deploy (worker.yml). */
+app.get('/health', async (c) => {
+  const env = c.env.ENVIRONMENT ?? 'dev';
+  try {
+    await c.env.DB.prepare('SELECT 1 FROM row LIMIT 1').all();
+    return c.json({ ok: true, env });
+  } catch {
+    return c.json({ ok: false, env, error: 'database' }, 503);
+  }
+});
 
 const auth = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
   const who = await verifyRequest(c.req.header('authorization'), c.env, c.env.AI_MODE === 'recorded' || c.req.header('x-ai-mode') === 'recorded');

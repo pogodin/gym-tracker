@@ -1,0 +1,59 @@
+name: backup
+# Every night: a copy of each server database, kept for 30 days. On Sundays and on a start by hand the newest copy is
+# also restored into a throwaway database and compared. docs/ops/server-rescue.md
+on:
+  schedule:
+    - cron: '23 10 * * *'   # 2 or 3 at night in Los Angeles: the database answers nobody while it is copied
+  workflow_dispatch:
+
+# Not the group of the deploys: GitHub keeps one waiting run per group, so a copy could push a waiting deploy out.
+concurrency: { group: backup, cancel-in-progress: false }
+
+permissions:
+  contents: read
+  issues: write   # a failed copy becomes an issue
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: { name: factory, deployment: false }   # its keys open only for runs from main
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 339083714f495cd22be859989f67bc22
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Copy, and restore the copy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::CLOUDFLARE_API_TOKEN is missing"; exit 1; }
+          CHECK=0
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$(date -u +%u)" = 7 ]; then CHECK=1; fi
+          NAMES=$(cd worker && npx wrangler d1 list --json | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).map(d=>d.name).join('\n'))")
+          FOUND=0
+          for DB in gym-tracker-dev gym-tracker-prod; do
+            grep -qx "$DB" <<<"$NAMES" || { echo "$DB does not exist yet" | tee -a "$GITHUB_STEP_SUMMARY"; continue; }
+            FOUND=1
+            node worker/ops/backup.mjs take "$DB"
+            if [ "$CHECK" = 1 ]; then node worker/ops/backup.mjs check "$DB"; fi
+          done
+          [ "$FOUND" = 1 ] || { echo "::error::No database to copy"; exit 1; }
+      - name: Report a failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TITLE="The nightly copy of the server database failed"
+          BODY="Seen: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          Expected: a copy of every database, and on Sundays a restore that matches it (docs/ops/server-rescue.md)
+          Actual: see the log of the run
+
+          Found by: nightly"
+          OPEN=$(gh api -X GET "repos/$GH_REPO/issues" -f state=open -f labels=problem -f per_page=100 --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)
+          if [ -n "$OPEN" ]; then gh api "repos/$GH_REPO/issues/$OPEN/comments" -f body="Failed again: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          else gh api "repos/$GH_REPO/issues" -f title="$TITLE" -f body="$(sed 's/^ *//' <<<"$BODY")" -f 'labels[]=problem'; fi

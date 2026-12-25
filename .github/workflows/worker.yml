@@ -72,6 +72,10 @@ jobs:
         working-directory: worker
         run: |
           set -o pipefail
+          # The version to return to if the new one does not answer. Empty on the very first deploy.
+          PREVIOUS=$(node ops/release.mjs current "gym-api-$TARGET") || { echo "::warning::No earlier version of gym-api-$TARGET: this deploy has no way back"; PREVIOUS=; }
+          echo "PREVIOUS=$PREVIOUS" >> "$GITHUB_ENV"
+          echo "Version before this deploy: \`$PREVIOUS\`" >> "$GITHUB_STEP_SUMMARY"
           npx wrangler deploy --env "$TARGET" | tee deploy.log
       - name: Worker secrets
         if: env.SKIP != '1'
@@ -83,12 +87,19 @@ jobs:
           for s in ANTHROPIC_API_KEY GH_ISSUES_TOKEN; do
             if [ -n "${!s}" ]; then printf '%s' "${!s}" | npx wrangler secret put "$s" --env "$TARGET"; else echo "::warning::$s not set"; fi
           done
-      - name: Smoke test
+      - name: Smoke test (the new version answers and reads the database)
+        id: smoke
         if: env.SKIP != '1'
         working-directory: worker
         run: |
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           if [ -z "$URL" ]; then URL="https://gym-api-$TARGET.$WORKERS_SUBDOMAIN.workers.dev"; fi
           echo "Worker URL: $URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "URL=$URL" >> "$GITHUB_ENV"
           for i in 1 2 3 4 5 6; do curl -fsS "$URL/health" && exit 0; sleep 10; done
           exit 1
+      - name: Return to the previous version
+        if: failure() && steps.smoke.outcome == 'failure' && env.PREVIOUS != ''
+        run: |
+          node worker/ops/release.mjs back "gym-api-$TARGET" "$PREVIOUS" "$URL"
+          echo "**The new version did not answer. gym-api-$TARGET is back on \`$PREVIOUS\`; the database keeps its new tables.**" >> "$GITHUB_STEP_SUMMARY"

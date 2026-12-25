@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "strict": true, "skipLibCheck": true,
-    "noEmit": true, "lib": ["ES2022", "DOM"], "types": ["@cloudflare/workers-types"], "isolatedModules": true
+    "noEmit": true, "lib": ["ES2022", "DOM"], "types": ["@cloudflare/workers-types"], "isolatedModules": true, "allowJs": true
   },
   "include": ["src", "test", "../src/ui/layout/*.ts", "../src/sync/engine.test.ts", "../src/sync/versions.test.ts",
     "../src/sync/restoreOnNewPhone.test.ts", "../src/sync/twoAccounts.test.ts", "../src/sync/lostResponses.test.ts", "../src/sync/importOnTwoPhones.test.ts", "../src/sync/convergenceDeletes.test.ts", "../src/sync/editDeleteConflict.test.ts", "../src/sync/everythingOnTwoPhones.test.ts", "../src/sync/testing/*.ts"],

@@ -22,6 +22,16 @@ const ai = (text: string, extra: Record<string, unknown> = {}) => ({
   text, screen: 'workout', layoutConfig: DEFAULT_LAYOUT, catalogVersion: 1, appVersion: '0.1.0', localDay: '2026-12-20', tzOffsetMin: 480, ...extra,
 });
 
+describe('health', () => {
+  it('says the server is not well when it cannot read its database, so that a deploy is taken back', async () => {
+    const e = await env();
+    expect((await app.request('/health', {}, e)).status).toBe(200);
+    const broken = { ...e, DB: { prepare: () => ({ all: async () => { throw new Error('no such table: row'); } }) } as unknown as D1Database };
+    const res = await app.request('/health', {}, broken);
+    expect([res.status, await res.json()]).toEqual([503, { ok: false, env: 'dev', error: 'database' }]);
+  });
+});
+
 describe('auth', () => {
   it('rejects requests without a valid token', async () => {
     const e = await env();
