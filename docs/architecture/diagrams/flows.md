@@ -31,6 +31,9 @@ sequenceDiagram
     W-->>S: next page
   end
   S->>DB: one transaction: apply (parents first, skip if local is newer),<br/>clear outbox, save cursor
+  opt the server says its data was restored to an earlier moment
+    S->>DB: queue every row again, cursor 0, start over
+  end
 ```
 
 Conflict rules applied on the phone when a pulled row arrives:

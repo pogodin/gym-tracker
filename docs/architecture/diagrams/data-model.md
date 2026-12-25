@@ -122,7 +122,7 @@ erDiagram
 
 ## In the cloud (Cloudflare D1)
 
-Source: `worker/migrations/0001_init.sql`, `worker/migrations/0002_exercise_muscles.sql`. The Worker stores every synced row as JSON in `row`, keyed by user, entity and id, so it has no per-entity tables.
+Source: `worker/migrations/0001_init.sql`, `worker/migrations/0002_exercise_muscles.sql`, `worker/migrations/0003_server_state.sql`. The Worker stores every synced row as JSON in `row`, keyed by user, entity and id, so it has no per-entity tables.
 
 ```mermaid
 erDiagram
@@ -172,5 +172,9 @@ erDiagram
     INTEGER asked
     INTEGER created_at
     INTEGER updated_at
+  }
+  server_state {
+    TEXT key PK
+    TEXT value
   }
 ```

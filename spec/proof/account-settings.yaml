@@ -140,6 +140,14 @@ AC-2:
       file: worker/src/sync.ts
       find: "WHERE user_id = ?1 AND server_seq > ?2"
       replace: "WHERE ?1 = ?1 AND server_seq > ?2"
+  - case: "After the server was restored from an older copy, a new phone still gets what was saved since."
+    level: unit
+    check: src/sync/serverRestored.test.ts
+    test: "what two phones saved after the copy reaches the server again and a new phone"
+    break:
+      file: src/sync/engine.ts
+      find: "if ((saved?.value ?? '') === restoredAt) return false;"
+      replace: "if (saved || !saved) return false;"
   - case: "On the app people install, an empty phone shows the workout of the first one."
     level: release
     check: spec/scenarios/release/2-second-phone.yaml

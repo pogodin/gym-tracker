@@ -48,6 +48,7 @@ jobs:
             restore-point)
               cd worker
               npx wrangler d1 time-travel info "$DB" --json | tee -a "$GITHUB_STEP_SUMMARY"   # the way back from this step
-              npx wrangler d1 time-travel restore "$DB" --bookmark="$TARGET" --json ;;
+              npx wrangler d1 time-travel restore "$DB" --bookmark="$TARGET" --json
+              node ops/backup.mjs resend "$DB" ;;
             restore-copy) node worker/ops/backup.mjs restore "$DB" "$TARGET" ;;
           esac

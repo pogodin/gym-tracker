@@ -4,7 +4,7 @@ import type { SqlValue } from '../data/db';
 import { renumberVersions, VERSION_SCOPE } from '../data/versions';
 
 export interface Change { entity: SyncedEntity; id: string; updatedAt: string; deleted: boolean; row: Record<string, unknown> | null; /** Written by an import: may bring back a deleted row. */ restore?: boolean }
-export interface SyncResponse { accepted: string[]; cursor: number; changes: Change[]; more: boolean }
+export interface SyncResponse { accepted: string[]; cursor: number; changes: Change[]; more: boolean; /** When the server's data last went back to an earlier moment; '' = never. An older server does not say. */ restoredAt?: string }
 export type Transport = (body: { deviceId: string; cursor: number; changes: Change[]; full?: boolean }) => Promise<SyncResponse>;
 
 /** Parents before children, so foreign keys hold when a fresh device pulls everything. */
@@ -49,6 +49,23 @@ async function catchUpAfterUpdate(ctx: DataContext, send: Transport): Promise<vo
   await ctx.db.run("INSERT INTO sync_state (key, value) VALUES ('schema', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [text]);
 }
 
+/**
+ * The server's data went back to an earlier moment (a restored copy), so it lacks what this phone sent since, and the
+ * outbox no longer knows about it. Queue every row again and read from the beginning; rows the server still has are
+ * ignored there. Returns whether that was needed.
+ */
+async function resendAfterRestore(ctx: DataContext, restoredAt: string | undefined): Promise<boolean> {
+  if (restoredAt === undefined) return false;
+  const [saved] = await ctx.db.all<{ value: string }>("SELECT value FROM sync_state WHERE key = 'restored_at'");
+  if ((saved?.value ?? '') === restoredAt) return false;
+  await ctx.db.transaction(async (tx) => {
+    for (const e of ORDER) await tx.exec(`INSERT INTO sync_outbox (entity, row_id, op, payload_json) SELECT '${e}', ${keyOf(e)}, 'upsert', '{}' FROM ${e} ORDER BY rowid`);
+    await tx.run("DELETE FROM sync_state WHERE key = 'cursor'");
+    await tx.run("INSERT INTO sync_state (key, value) VALUES ('restored_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [restoredAt]);
+  });
+  return true;
+}
+
 /** One push + pull round. Returns how many local and remote changes moved, and whether more local changes wait. */
 export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pushed: number; pulled: number; more: boolean }> {
   await catchUpAfterUpdate(ctx, send);
@@ -74,8 +91,14 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
   }
 
   const more = outbox.length === BATCH || lastSeq < (outbox[outbox.length - 1]?.seq ?? 0);
-  const pulled = await pull(ctx, send, await getCursor(ctx), changes, undefined, lastSeq);
-  return { pushed: changes.length, pulled, more };
+  let restoredAt: string | undefined;
+  const pulled = await pull(ctx, async (body) => {
+    const res = await send(body);
+    restoredAt = res.restoredAt;
+    return res;
+  }, await getCursor(ctx), changes, undefined, lastSeq);
+  const again = await resendAfterRestore(ctx, restoredAt);
+  return { pushed: changes.length, pulled, more: more || again };
 }
 
 /**
