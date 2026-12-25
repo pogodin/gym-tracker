@@ -5,7 +5,7 @@ import type { DataContext } from '../data/context';
 import { testContext } from '../data/testing/testContext';
 import { syncOnce, type Transport } from './engine';
 import { createTemplate, deleteTemplateForever, listTemplates, listTemplateVersions, saveTemplate, trashTemplate } from '../data/repos/templates';
-import { addSet, finishWorkout, loadWorkout, removeWorkoutExercise, startWorkout, updateSet } from '../data/repos/workouts';
+import { addSet, addWorkoutExercise, finishWorkout, loadWorkout, removeWorkoutExercise, startWorkout, updateSet } from '../data/repos/workouts';
 import { beginEdit, deleteWorkoutForever, endEdit, listJournal, restoreWorkout, restoreWorkoutVersion, trashWorkout } from '../data/repos/history';
 import { exportAll, importAll } from '../data/repos/exportImport';
 import { setSetting } from '../data/repos/settings';
@@ -140,6 +140,27 @@ describe('a deletion on one phone and an edit on another (AC-2)', () => {
     await importAll(b, file);
     const fresh = await everybodySyncs(send, a, b);
     for (const phone of [a, b, fresh]) expect((await loadWorkout(phone.db, w.id)).exercises.flatMap((e) => e.sets)).toHaveLength(2);
+  });
+
+  // Issue #135, found by the nightly random tests. B drops the workout together with what it added to it, and must say so:
+  // otherwise the added rows stay on the server, and the import gives them to every phone except B.
+  it('an exercise and a set that B adds to a workout A deleted for good do not return on A alone when A imports the workout back', async () => {
+    const { send, a, b, w, minute } = await twoPhones();
+    const file = JSON.stringify(await exportAll(a));
+    await trashWorkout(a, w.id);
+    await deleteWorkoutForever(a, w.id);
+    await syncOnce(a, send);
+    minute();
+    await addWorkoutExercise(b, w.id, 'Plank');
+    const plank = (await loadWorkout(b.db, w.id)).exercises[2];
+    await addSet(b, plank.id, 30000);
+    minute();
+    await importAll(a, file);
+    await syncOnce(b, send); // sends Plank and hears of the deletion
+    const fresh = await everybodySyncs(send, a, b);
+    expect(await dump(a)).toEqual(await dump(b));
+    expect(await dump(fresh)).toEqual(await dump(a));
+    expect((await loadWorkout(a.db, w.id)).exercises.map((e) => e.exercise.name)).toEqual(['Squat', 'Curl']);
   });
 
   // The clocks of two phones differ by minutes. A rule that compares times must not depend on whose clock is behind.
