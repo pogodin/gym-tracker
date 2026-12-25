@@ -22,9 +22,11 @@ adb shell am force-stop "$APP"; adb logcat -c
 start
 node webview.mjs 'setTimeout(() => { throw new Error("release check: JavaScript error") }, 0)' || exit 1
 seen 'FirebaseCrashlytics.*non-fatal' 30
-adb shell am crash "$APP"
+# By process id: the package name can also mean the WebView's helper process, which has no Crashlytics in it.
+adb shell am crash "$(adb shell pidof "$APP" | tr -d '\r' | cut -d' ' -f1)"
 seen 'FirebaseCrashlytics.*Handling uncaught exception' 30
 sleep 3
+adb logcat -c
 start   # reports leave the phone at the next start
 seen 'FirebaseCrashlytics.*report successfully enqueued' 60
 seen 'CctTransportBackend.*Status Code: 200' 90
