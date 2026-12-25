@@ -393,3 +393,39 @@ AC-8:
       file: src/data/repos/settings.ts
       find: "kg: { ...DEFAULT_PLATES.kg,"
       replace: "kg: { ...DEFAULT_PLATES.lb,"
+
+AC-9:
+  - case: "Data saved by a newer app version stops the app and is left as it was."
+    level: unit
+    check: src/data/migrate.test.ts
+    test: "refuses a database written by a newer app and leaves it as it is"
+    break:
+      file: src/data/migrate.ts
+      find: "throw new NewerDatabaseError();"
+      replace: "return [];"
+  - case: "On the screen: the user is asked to update the app."
+    level: unit
+    check: src/ui/screens/NewerData.test.tsx
+    test: "AC-9: data of a newer app version is left as it is and the user is asked to update"
+    break:
+      file: src/features/data.tsx
+      find: "setError(e instanceof Error ? e.message : String(e));"
+      replace: "void e;"
+
+AC-10:
+  - case: "What the user typed is cut out of an error report."
+    level: unit
+    check: src/platform/crashes.test.tsx
+    test: "text the user typed does not leave the phone"
+    break:
+      file: src/platform/crashes.ts
+      find: "const message = `${e.name}: ${withoutQuotes(e.message)}`;"
+      replace: "const message = `${e.name}: ${e.message}`;"
+  - case: "The same error is sent once per start, and never more than 20."
+    level: unit
+    check: src/platform/crashes.test.tsx
+    test: "the same error is sent once, and never more than 20 in one start"
+    break:
+      file: src/platform/crashes.ts
+      find: "const MAX_PER_START = 20;"
+      replace: "const MAX_PER_START = 2000;"

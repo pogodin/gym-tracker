@@ -33,7 +33,7 @@ Diagrams: [diagrams/](diagrams/README.md) (system, modules, data model, key flow
 | Local DB | `@capacitor-community/sqlite` 8.x (native), `sql.js` in browser/tests | Existing; v8 line supports Capacitor 8 |
 | State | Zustand (UI state) + TanStack Query over repositories | Existing |
 | Validation | `zod` for layout config, AI output, sync payloads, import files | One schema = types + runtime checks |
-| Sign-in | Firebase Auth via `@capacitor-firebase/authentication` (Apple, Google, email) | Decision 0003; Apple sign-in required by App Store when Google is offered |
+| Sign-in | Firebase Auth via `@capacitor-firebase/authentication` (Google, email; Apple with the iPhone version) | Decision 0003; Apple sign-in required by App Store when Google is offered |
 | Crash reports | Firebase Crashlytics via `@capacitor-firebase/crashlytics` (section 4) | Decision 0003 |
 | Rest timer alert | `@capacitor/local-notifications` + `@capacitor/haptics` | JS timers stop when the phone is locked (WR-15) |
 | Push (FCM) | **Not in MVP.** "Your requested change is ready" (AI-6) is shown in-app on next open | Nothing in spec needs remote push yet |
@@ -93,7 +93,7 @@ Only the app people install sends them, to Firebase Crashlytics: not the browser
 <!-- spec: covers=src/sync/**,worker/src/sync.ts,worker/src/auth.ts,src/platform/auth.ts,src/features/identity.ts -->
 ## 5. Sign-in and sync (AC-1, AC-2)
 
-- On first launch the app signs in **anonymously** with Firebase, so every install has a user id (needed for the AI quota) with no sign-up screen. Signing in with Apple, Google or email links that anonymous account, keeping the same id; sync is on only for linked accounts.
+- On first launch the app signs in **anonymously** with Firebase, so every install has a user id (needed for the AI quota) with no sign-up screen. Signing in with Google or email links that anonymous account, keeping the same id; sync is on only for linked accounts.
 - The app sends the Firebase ID token to the Worker as `Authorization: Bearer`. The Worker verifies it (Google public keys, `jose`), user id = Firebase `uid`. `/sync` is refused for anonymous logins, which are free to create. Test logins (dev only) keep a `test:` prefix in their id, so they can never reach a real user's rows.
 - Every synced row has a UUID, `updated_at` (hybrid logical clock) and `deleted_at`. Local writes also append to an **outbox**.
 - `/sync` push: outbox rows → D1 (stored per user as JSON, keyed by entity + id), each gets a server sequence number. Pull: rows with sequence > the device's cursor.
