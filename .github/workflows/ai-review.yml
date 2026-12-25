@@ -28,3 +28,4 @@ jobs:
       # called job only when the caller names it: https://github.com/actions/runner/issues/4453
       FACTORY_MERGE_TOKEN: ${{ secrets.FACTORY_MERGE_TOKEN }}
       DECISION_SIGNING_KEY: ${{ secrets.DECISION_SIGNING_KEY }}
+      FACTORY_REVIEWER_KEY: ${{ secrets.FACTORY_REVIEWER_KEY }}
