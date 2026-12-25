@@ -3,7 +3,7 @@ import { recordChange, type DataContext, type SyncedEntity } from '../data/conte
 import type { SqlValue } from '../data/db';
 import { renumberVersions, VERSION_SCOPE } from '../data/versions';
 
-export interface Change { entity: SyncedEntity; id: string; updatedAt: string; deleted: boolean; row: Record<string, unknown> | null }
+export interface Change { entity: SyncedEntity; id: string; updatedAt: string; deleted: boolean; row: Record<string, unknown> | null; /** Written by an import: may bring back a deleted row. */ restore?: boolean }
 export interface SyncResponse { accepted: string[]; cursor: number; changes: Change[]; more: boolean }
 export type Transport = (body: { deviceId: string; cursor: number; changes: Change[]; full?: boolean }) => Promise<SyncResponse>;
 
@@ -68,7 +68,7 @@ export async function syncOnce(ctx: DataContext, send: Transport): Promise<{ pus
     const [row] = await ctx.db.all<Record<string, unknown>>(`SELECT * FROM ${o.entity} WHERE ${keyOf(o.entity)} = ?`, [o.row_id]);
     // A version carries its creation date; one that an import brought back is stamped now, so it beats its deletion.
     const updatedAt = row && !restored.has(k) ? String(row.updated_at ?? `${String(row.created_at).padStart(13, '0')}-000000-${ctx.deviceId}`) : ctx.hlc.now();
-    const change = { entity: o.entity, id: o.row_id, updatedAt, deleted: !row, row: row ?? null };
+    const change = { entity: o.entity, id: o.row_id, updatedAt, deleted: !row, row: row ?? null, ...(row && restored.has(k) ? { restore: true } : {}) };
     changes.push(change);
     size += JSON.stringify(change).length;
   }
@@ -99,11 +99,19 @@ async function pull(ctx: DataContext, send: Transport, cursor: number, changes: 
   await ctx.db.transaction(async (tx) => {
     await tx.exec('PRAGMA defer_foreign_keys = ON');
     const sorted = [...pulled].sort((a, b) => ORDER.indexOf(a.entity) - ORDER.indexOf(b.entity));
-    for (const c of sorted) await applyChange(ctx, tx, c, added?.[c.entity]);
+    const shrunk: { entity: SyncedEntity; scope: string | null }[] = []; // scopes that lose a version
+    for (const c of sorted) {
+      const column = VERSION_SCOPE[c.entity];
+      if (c.deleted && column !== undefined) {
+        const [gone] = await tx.all<Record<string, unknown>>(`SELECT * FROM ${c.entity} WHERE id = ?`, [c.id]);
+        if (gone) shrunk.push({ entity: c.entity, scope: column ? String(gone[column]) : null });
+      }
+      await applyChange(ctx, tx, c, added?.[c.entity], lastSeq);
+    }
     if (pulled.some((c) => c.entity === 'exercise' || c.entity === 'workout_exercise' || c.entity === 'template_version')) await repointMergedExercises(ctx, tx);
-    // Version numbers are local display order. Renumber every scope that gained a version on
+    // Version numbers are local display order. Renumber every scope that gained or lost a version on
     // either side, so both devices end with the same numbers whatever order they synced in.
-    const scopes = new Map<string, { entity: SyncedEntity; scope: string | null }>();
+    const scopes = new Map(shrunk.map((s) => [`${s.entity}:${s.scope}`, s]));
     for (const c of [...changes, ...pulled]) {
       if (!(c.entity in VERSION_SCOPE) || !c.row) continue;
       const column = VERSION_SCOPE[c.entity] ?? null;
@@ -112,6 +120,7 @@ async function pull(ctx: DataContext, send: Transport, cursor: number, changes: 
     }
     for (const { entity, scope } of scopes.values()) await renumberVersions(tx, entity, scope);
     if (lastSeq) await tx.run('DELETE FROM sync_outbox WHERE seq <= ?', [lastSeq]);
+    if (pulled.length) await dropOrphans(tx);
     await tx.run("INSERT INTO sync_state (key, value) VALUES ('cursor', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [String(cursor)]);
   });
   return pulled.length;
@@ -157,7 +166,26 @@ async function repointMergedExercises(ctx: DataContext, tx: DataContext['db']) {
   }
 }
 
-async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, added: string[] = []) {
+/** Child table → its parent and the column that names it, outermost first. */
+const PARENT = [['template_version', 'template', 'template_id'], ['workout_version', 'workout', 'workout_id'],
+  ['workout_exercise', 'workout', 'workout_id'], ['workout_set', 'workout_exercise', 'workout_exercise_id']] as const;
+
+/**
+ * One phone deleted something for good while another, not synced yet, added to it or edited a part of it: that part
+ * reaches the server without its parent. It goes the way of its parent, here and, through the outbox, everywhere.
+ * Without this the foreign keys refuse the whole pull, now and on every later sync.
+ */
+async function dropOrphans(tx: DataContext['db']) {
+  for (const [child, parent, column] of PARENT) {
+    const orphans = await tx.all<{ id: string }>(`SELECT id FROM ${child} WHERE ${column} NOT IN (SELECT id FROM ${parent})`);
+    for (const { id } of orphans) {
+      await tx.run(`DELETE FROM ${child} WHERE id = ?`, [id]);
+      await recordChange(tx, child, id, 'delete');
+    }
+  }
+}
+
+async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, added: string[] = [], lastSeq = 0) {
   ctx.hlc.observe(c.updatedAt);
   const key = keyOf(c.entity);
   const [local] = await tx.all<Record<string, unknown>>(`SELECT * FROM ${c.entity} WHERE ${key} = ?`, [c.id]);
@@ -167,12 +195,21 @@ async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, a
       if (local[col] == null && c.row[col] != null) await tx.run(`UPDATE ${c.entity} SET ${col} = ? WHERE ${key} = ?`, [c.row[col] as SqlValue, c.id]);
     }
   }
-  if (HAS_UPDATED_AT.has(c.entity) && local && String(local.updated_at) > c.updatedAt) return; // local is newer
   if (c.deleted) {
+    // Deleted for good on another phone: that wins over a later edit here. Only an import of this phone that the
+    // server has not taken yet keeps the row.
+    const waiting = await tx.all<{ seq: number }>("SELECT seq FROM sync_outbox WHERE entity = ? AND row_id = ? AND op = 'restore' ORDER BY seq DESC", [c.entity, c.id]);
+    if (waiting.length) {
+      // It was in this very push and the row is still deleted: this phone's clock is behind the one that deleted it.
+      // Send it again; the clock has now moved past the deletion.
+      if (waiting[0].seq <= lastSeq) await recordChange(tx, c.entity, c.id, 'restore');
+      return;
+    }
     if (c.entity === 'template') await tx.run('UPDATE template SET current_version_id = NULL WHERE id = ?', [c.id]);
     await tx.run(`DELETE FROM ${c.entity} WHERE ${key} = ?`, [c.id]);
     return;
   }
+  if (HAS_UPDATED_AT.has(c.entity) && local && String(local.updated_at) > c.updatedAt) return; // local is newer
   if (!c.row) return;
   const columns = (await tx.all<{ name: string }>(`PRAGMA table_info(${c.entity})`)).map((r) => r.name);
   const row: Record<string, unknown> = { ...c.row };
