@@ -1,0 +1,14 @@
+name: defects
+# Every pull request says `Fixes problem #N` or `Not a defect: <reason>`.
+# Why and how: https://github.com/pogodin/dim-forge/blob/main/factory/problems.md
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]   # edited: the description is an input
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  defects:
+    uses: pogodin/dim-forge/.github/workflows/defects.yml@main

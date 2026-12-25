@@ -1,0 +1,19 @@
+name: mutation
+# Once a week a tool makes every small change it knows in the logic and counts how many the tests notice
+# (docs/testing/mutation-score.md). The job lives in the factory:
+# https://github.com/pogodin/dim-forge/blob/main/.github/workflows/mutation.yml
+on:
+  schedule:
+    - cron: '43 3 * * 5'   # Fridays, before the weekly review
+  workflow_dispatch:
+
+concurrency: { group: mutation, cancel-in-progress: false }
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    permissions: { contents: read, issues: write }   # issues: the weekly number
+    uses: pogodin/dim-forge/.github/workflows/mutation.yml@main
+    with: { floor: 80 }   # measured 81.3% on 2026-12-24 (1,088 of 1,338)

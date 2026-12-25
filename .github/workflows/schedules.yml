@@ -1,0 +1,17 @@
+name: schedules
+# Starts scheduled workflows that GitHub skipped, after every merge and once a day.
+# How: https://github.com/pogodin/dim-forge/blob/main/factory/schedules.md
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '53 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  schedules:
+    permissions: { contents: read, actions: write }   # actions: to start a late workflow of this repository
+    uses: pogodin/dim-forge/.github/workflows/schedules.yml@main

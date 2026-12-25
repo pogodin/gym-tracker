@@ -19,12 +19,9 @@ jobs:
       issues: write          # labels
       statuses: write        # ai-review commit status on the PR head
       checks: read           # wait for CI
-      actions: write         # dispatch post-merge workflows
+      actions: read          # see whether every expected check started
       id-token: write        # required by claude-code-action
     uses: pogodin/dim-forge/.github/workflows/ai-review.yml@main
-    with:
-      # Workflows to start after a merge: "workflow-file:path-regex" separated by spaces.
-      post_merge_dispatch: 'android.yml:^(src/|android/|public/|index\.html|\.env\.production|package(-lock)?\.json|capacitor\.config\.ts) worker.yml:^(worker/|src/ui/layout/|\.github/workflows/worker\.yml)'
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       # Kept in this repository's environment `factory`, so these are empty here. GitHub hands an environment's key to a
