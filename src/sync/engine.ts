@@ -99,6 +99,7 @@ async function pull(ctx: DataContext, send: Transport, cursor: number, changes: 
   await ctx.db.transaction(async (tx) => {
     await tx.exec('PRAGMA defer_foreign_keys = ON');
     const sorted = [...pulled].sort((a, b) => ORDER.indexOf(a.entity) - ORDER.indexOf(b.entity));
+    const deleted = new Set(pulled.filter((c) => c.deleted).map((c) => `${c.entity}:${c.id}`));
     const shrunk: { entity: SyncedEntity; scope: string | null }[] = []; // scopes that lose a version
     for (const c of sorted) {
       const column = VERSION_SCOPE[c.entity];
@@ -106,7 +107,7 @@ async function pull(ctx: DataContext, send: Transport, cursor: number, changes: 
         const [gone] = await tx.all<Record<string, unknown>>(`SELECT * FROM ${c.entity} WHERE id = ?`, [c.id]);
         if (gone) shrunk.push({ entity: c.entity, scope: column ? String(gone[column]) : null });
       }
-      await applyChange(ctx, tx, c, added?.[c.entity], lastSeq);
+      await applyChange(ctx, tx, c, deleted, added?.[c.entity], lastSeq);
     }
     if (pulled.some((c) => c.entity === 'exercise' || c.entity === 'workout_exercise' || c.entity === 'template_version')) await repointMergedExercises(ctx, tx);
     // Version numbers are local display order. Renumber every scope that gained or lost a version on
@@ -185,7 +186,23 @@ async function dropOrphans(tx: DataContext['db']) {
   }
 }
 
-async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, added: string[] = [], lastSeq = 0) {
+/**
+ * Deletes the parts of a row that another phone deleted for good. That phone deleted every part it knew (`deleted`);
+ * one that it did not know was added here, so the server must hear from this phone that it is gone. If it stayed
+ * there and an import brought its parent back, every phone but this one would show it.
+ */
+async function dropParts(tx: DataContext['db'], entity: SyncedEntity, id: string, deleted: Set<string>) {
+  for (const [child, parent, column] of PARENT) {
+    if (parent !== entity) continue;
+    for (const part of await tx.all<{ id: string }>(`SELECT id FROM ${child} WHERE ${column} = ?`, [id])) {
+      await dropParts(tx, child, part.id, deleted);
+      await tx.run(`DELETE FROM ${child} WHERE id = ?`, [part.id]);
+      if (!deleted.has(`${child}:${part.id}`)) await recordChange(tx, child, part.id, 'delete');
+    }
+  }
+}
+
+async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, deleted: Set<string>, added: string[] = [], lastSeq = 0) {
   ctx.hlc.observe(c.updatedAt);
   const key = keyOf(c.entity);
   const [local] = await tx.all<Record<string, unknown>>(`SELECT * FROM ${c.entity} WHERE ${key} = ?`, [c.id]);
@@ -206,6 +223,7 @@ async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, a
       return;
     }
     if (c.entity === 'template') await tx.run('UPDATE template SET current_version_id = NULL WHERE id = ?', [c.id]);
+    await dropParts(tx, c.entity, c.id, deleted);
     await tx.run(`DELETE FROM ${c.entity} WHERE ${key} = ?`, [c.id]);
     return;
   }

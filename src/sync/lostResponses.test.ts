@@ -47,6 +47,8 @@ describe('sync on a bad connection (AC-1, AC-2)', () => {
       else if (action === 4) { log.push(`${'ab'[i]}:unit`); await setSetting(ctx, 'unit', r.pick(['lb', 'kg'] as const)); }
       else { log.push(`${'ab'[i]}:sync`); await syncOnce(ctx, bad).catch(() => undefined); }
     }
+    // A seed in several hundred hardly syncs on the way and loses nothing. It loses an answer now.
+    if (!lost) await syncOnce(a, async (body) => { await good(body); lost++; throw new Error('network: answer lost'); }).catch(() => undefined);
     expect(lost, 'this seed lost nothing, so it proves nothing').toBeGreaterThan(0);
     // The connection is back.
     for (let round = 0; round < 10; round++) {

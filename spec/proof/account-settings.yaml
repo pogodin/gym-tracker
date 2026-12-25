@@ -100,6 +100,14 @@ AC-2:
       file: src/sync/engine.ts
       find: "if (pulled.length) await dropOrphans(tx);"
       replace: ""
+  - case: "What a phone added to a workout deleted elsewhere is gone everywhere, also after an import brings the workout back."
+    level: unit
+    check: src/sync/editDeleteConflict.test.ts
+    test: "an exercise and a set that B adds to a workout A deleted for good"
+    break:
+      file: src/sync/engine.ts
+      find: "await recordChange(tx, child, part.id, 'delete');"
+      replace: "continue;"
   - case: "A deletion for good wins also when the clock of that phone is behind."
     level: unit
     check: src/sync/editDeleteConflict.test.ts
