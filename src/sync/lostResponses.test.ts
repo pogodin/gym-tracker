@@ -9,9 +9,9 @@ import { addSet, finishWorkout, startWorkout, updateSet } from '../data/repos/wo
 import { listJournal, trashWorkout } from '../data/repos/history';
 import { pendingChanges } from '../data/repos/account';
 import { setSetting } from '../data/repos/settings';
-import { dump, rng, server, SYNCED, type Device } from './testing/twoPhones';
+import { dump, rng, seeds, server, SYNCED, type Device } from './testing/twoPhones';
 
-const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
+const SEEDS = seeds(40);
 
 describe('sync on a bad connection (AC-1, AC-2)', () => {
   it.each(SEEDS)('seed %i: requests and answers get lost, and both phones still end with the same data', async (seed) => {

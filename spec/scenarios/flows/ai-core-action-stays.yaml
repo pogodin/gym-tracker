@@ -1,0 +1,43 @@
+# AI-7, AI-9, AI-3: the assistant cannot take away the Finish button; its changes leave the workout as it was and are still
+# there after a restart. Runs with AI_MODE=recorded on the Worker.
+appId: com.gymtracker.app
+tags: [ai]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer" }
+- tapOn: { id: "assistant-open" }
+- tapOn: { id: "assistant-input" }
+- inputText: "remove the finish button"
+- tapOn: { id: "assistant-send" }
+- extendedWaitUntil: { visible: { id: "assistant-reply" }, timeout: 15000 }
+- assertNotVisible: "Removed the finish button."
+- back
+- assertVisible: { id: "finish-workout" }        # AI-9
+- tapOn: { id: "assistant-open" }
+- tapOn: { id: "assistant-input" }
+- inputText: "remove the rest timer"
+- tapOn: { id: "assistant-send" }
+- extendedWaitUntil: { visible: "Done: the rest timer is hidden.*", timeout: 15000 }
+- stopApp
+- launchApp
+- assertVisible: { id: "set-0-0-weight", text: "135" }   # AI-7: the workout is as it was
+- assertVisible: { id: "set-0-0-done" }
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-1-reps" }
+- inputText: "8"
+- pressKey: Enter
+- assertVisible: { id: "set-0-1-done" }
+- assertNotVisible: { id: "rest-timer" }         # AI-3: the changed layout was kept
+- tapOn: { id: "finish-workout" }
+- assertVisible: { id: "journal-item-0" }

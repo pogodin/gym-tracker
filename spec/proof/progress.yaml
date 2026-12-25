@@ -85,6 +85,13 @@ PR-3:
       replace: "(values[0] - current)"
 
 PR-4:
+  - case: "On the screen: a heavier set without reps is not in the chart."
+    level: flow
+    check: spec/scenarios/flows/progress-only-done-working-sets.yaml
+    break:
+      file: src/data/repos/progress.ts
+      find: "AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.done = 1 AND s.weight_g IS NOT NULL"
+      replace: "AND s.deleted_at IS NULL AND s.is_warmup = 0 AND s.weight_g IS NOT NULL"
   - case: "Warm-up sets do not count."
     level: unit
     check: src/data/repos/repos.test.ts

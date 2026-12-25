@@ -34,6 +34,13 @@ WR-1:
       replace: "if (finished_at !== null) {"
 
 WR-2:
+  - case: "On the screen: the exercises of the template, and no sets."
+    level: flow
+    check: spec/scenarios/flows/first-workout-of-a-template.yaml
+    break:
+      file: src/domain/workoutRules.ts
+      find: "const ids = templateExerciseIds ?? (last"
+      replace: "const ids = (last"
   - case: "The first workout of a template has its exercises, without sets."
     level: unit
     check: src/domain/workoutRules.test.ts
@@ -44,6 +51,13 @@ WR-2:
       replace: "const ids = (last"
 
 WR-3:
+  - case: "On the screen: an empty workout starts with no exercises, so the first one added comes first."
+    level: flow
+    check: spec/scenarios/flows/empty-workout-reorder-remove.yaml
+    break:
+      file: src/domain/workoutRules.ts
+      find: "(last ?? []).map((e) => e.exerciseId);"
+      replace: "(last ?? [{ exerciseId: '', sets: [] }]).map((e) => e.exerciseId);"
   - case: "With neither, the workout is empty."
     level: unit
     check: src/domain/workoutRules.test.ts
@@ -54,6 +68,13 @@ WR-3:
       replace: "(last ?? [{ exerciseId: '', sets: [] }]).map((e) => e.exerciseId);"
 
 WR-4:
+  - case: "On the screen: the new set shows the last set's weight."
+    level: flow
+    check: spec/scenarios/flows/first-workout-of-a-template.yaml
+    break:
+      file: src/domain/workoutRules.ts
+      find: "working[working.length - 1].weightG : null"
+      replace: "working[0].weightG : null"
   - case: "A new set takes the last set's weight."
     level: unit
     check: src/domain/workoutRules.test.ts
@@ -72,6 +93,13 @@ WR-4:
       replace: ""
 
 WR-5:
+  - case: "On the screen: after a removed set the next one still gets a new number."
+    level: flow
+    check: spec/scenarios/flows/first-workout-of-a-template.yaml
+    break:
+      file: src/domain/workoutRules.ts
+      find: ".reduce((max, s) => Math.max(max, s.setNumber), 0) + 1"
+      replace: ".length + 1"
   - case: "Numbers continue from the highest one."
     level: unit
     check: src/domain/workoutRules.test.ts
@@ -82,6 +110,13 @@ WR-5:
       replace: ".length + 1"
 
 WR-6:
+  - case: "On the screen: a moved exercise is in its new place after a restart."
+    level: flow
+    check: spec/scenarios/flows/empty-workout-reorder-remove.yaml
+    break:
+      file: src/data/repos/workouts.ts
+      find: "      [position, ctx.hlc.now(), ctx.deviceId, id]);"
+      replace: "      [-position, ctx.hlc.now(), ctx.deviceId, id]);"
   - case: "After a move the positions are still 0 to n-1."
     level: unit
     check: src/data/repos/repos.test.ts

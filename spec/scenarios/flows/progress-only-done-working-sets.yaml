@@ -1,0 +1,31 @@
+# PR-4: a heavier set without reps is not in the chart, and a workout in the trash is not either.
+appId: com.gymtracker.app
+tags: [progress]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "start-empty" }
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- inputText: "8"
+- pressKey: Enter
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-1-weight" }
+- eraseText
+- inputText: "315"                               # a weight without reps: not done
+- pressKey: Enter
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "nav-analytics" }
+- assertVisible: "(.* )?135 lb( .*)?"
+- assertNotVisible: "(.* )?315 lb( .*)?"
+- tapOn: { id: "nav-journal" }
+- tapOn: { id: "journal-item-0" }
+- tapOn: "Delete workout"
+- tapOn: "Move to trash"
+- tapOn: { id: "nav-analytics" }
+- assertVisible: "Finish a workout to see your progress here."
