@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "pr": 145,
+  "sha": "fcd6abc20d03bfe590459da0acc09a3d0412f408",
+  "unchanged": 24,
+  "screens": [
+    {
+      "name": "journal-request-delivered",
+      "title": "Journal, a requested change has arrived (example block)",
+      "share": 0.0547,
+      "regions": [
+        {
+          "x": 0.0282,
+          "y": 0.0794,
+          "w": 0.9487,
+          "h": 0.5237
+        }
+      ],
+      "before": {
+        "file": "journal-request-delivered-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "journal-request-delivered-after.png",
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}
