@@ -42,8 +42,32 @@ screen code changes.
 - `AI_BUILD_PER_DAY` (repo variable, default 2).
 - Secrets: `CLAUDE_CODE_OAUTH_TOKEN` (triage, build; a repository secret), `FACTORY_MERGE_TOKEN` (open the PR so CI and review run; in the environment `factory`, which opens only for runs from `main`).
 
+<!-- spec: covers=worker/src/deliver.ts,src/features/delivery.ts -->
+## Back to the person who asked (AI-6)
+
+```mermaid
+sequenceDiagram
+  actor U as User who asked
+  participant A as App, new version
+  participant W as Worker
+  participant C as Claude
+  A->>W: on start or return: GET /ai/pending?catalogVersion=N
+  W-->>A: this user's requests whose issue is named by a block of version N
+  A->>W: POST /ai/deliver: request id + current layout
+  W->>W: claim it for 10 minutes, count it as one request
+  W->>C: the user's words + the ids of the blocks built for them
+  C-->>A: operations, validated like any answer
+  A->>A: new layout version (source app_update), note in the journal
+  A->>W: POST /ai/delivered: done, also for repeats of the same request
+  A-->>U: "You asked: ... I added it for you."
+```
+
+- **Nothing is marked by hand.** An entry in `catalog.ts` names its `issue`, the issue names the requests. So a block built by hand for a request also goes into `GENERATED_CATALOG`, or nobody is told.
+- **Order of a release:** the Worker first, then the app. `worker.yml` deploys dev when `src/ui/blocks/` changes on `main`; prod is deployed by hand before the Google Play build. An app that is ahead of its Worker gets nothing until the Worker has the block.
+- **An app that is behind** and asks for a block it does not have yet is told to update; no issue is filed.
+- **Nothing gets lost or doubled.** A phone that dies on the way leaves the claim to expire. If only the confirmation is lost, the layout version that carries the request id shows that the change is already there.
+- The app does not ask at all while its catalog has no generated block, during a workout, or before the first sync of a signed-in phone has brought the user's own layout.
+
 ## Not yet
 
-- Delivery to the requesting user after the release (AI-6): store the request with its catalog version,
-  and on app start ask `GET /ai/pending?catalogVersion=N` to re-run it. Next PR after this loop works.
 - A nightly canary that runs the live model on the recorded requests.

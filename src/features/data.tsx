@@ -15,6 +15,7 @@ import { onResume } from '../platform/lifecycle';
 import { reportError } from '../platform/crashes';
 import { initIdentity, requestSync } from './identity';
 import { requestMuscles } from './muscles';
+import { deliverRequests } from './delivery';
 
 const Ctx = createContext<DataContext | null>(null);
 
@@ -33,6 +34,11 @@ async function refreshMuscles(ctx: DataContext) {
   if (await requestMuscles(ctx)) void queryClient.invalidateQueries();
 }
 
+/** AI-6: what the user asked for earlier and this version can do. */
+async function refreshDelivered(ctx: DataContext) {
+  if (await deliverRequests(ctx)) void queryClient.invalidateQueries();
+}
+
 // One boot per app run (React StrictMode mounts effects twice; two migrations must never race).
 let booting: Promise<DataContext> | null = null;
 function boot(open: typeof openCapacitorDb): Promise<DataContext> {
@@ -40,7 +46,7 @@ function boot(open: typeof openCapacitorDb): Promise<DataContext> {
     const db = await open();
     await migrate(db);
     const c = await createDataContext(db);
-    initIdentity(c, () => { void queryClient.invalidateQueries(); }, () => { void refreshMuscles(c); });
+    initIdentity(c, () => { void queryClient.invalidateQueries(); }, () => { void refreshMuscles(c); void refreshDelivered(c); });
     await housekeeping(c);
     return c;
   })();
@@ -64,7 +70,7 @@ export function DataProvider({ children, open = openCapacitorDb }: { children: R
     if (!ctx) return;
     const tick = () => { void housekeeping(ctx).then((changed) => { if (changed) void queryClient.invalidateQueries(); }); };
     // AC-1: sync on resume and every 5 minutes while open (also on start and after a workout, see identity.ts).
-    const stop = onResume(() => { tick(); void requestSync(); void refreshMuscles(ctx); });
+    const stop = onResume(() => { tick(); void requestSync(); void refreshMuscles(ctx); void refreshDelivered(ctx); });
     const timer = setInterval(tick, 60_000);
     const syncTimer = setInterval(() => { void requestSync(); }, 5 * 60_000);
     return () => { stop(); clearInterval(timer); clearInterval(syncTimer); };

@@ -1,4 +1,4 @@
-// HI-1: Journal as a list or a month calendar; WR-20 notice; Profile and assistant from the header.
+// HI-1: Journal as a list or a month calendar; WR-20 and AI-6 notices; Profile and assistant from the header.
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAction, useLayout, useRead, useSettings } from '../../features/data';
@@ -45,6 +45,20 @@ export function Journal() {
         <div className="m-3 flex items-start gap-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-100" {...tid('auto-finish-notice')}>
           <span className="flex-1">Your last workout had no activity for 20 minutes, so it was finished and saved automatically.</span>
           <button className="font-semibold" onClick={() => run((ctx) => setSetting(ctx, 'autoFinishedNotice', null))}>OK</button>
+        </div>
+      )}
+      {settings.deliveredNotice.length > 0 && (
+        <div className="m-3 flex items-start gap-3 rounded-xl bg-purple-50 p-3 text-sm text-purple-900 dark:bg-purple-900/30 dark:text-purple-100" {...tid('delivered-notice')}>
+          <div className="flex-1 space-y-2">
+            {settings.deliveredNotice.map((d) => (
+              <p key={d.id}>
+                You asked: “{d.text}”. {d.applied
+                  ? 'This version of the app can do it, so I added it for you. You can undo it in the assistant.'
+                  : 'This version of the app can do it. Ask the assistant again to add it.'}
+              </p>
+            ))}
+          </div>
+          <button className="font-semibold" onClick={() => run((ctx) => setSetting(ctx, 'deliveredNotice', []))}>OK</button>
         </div>
       )}
       {active === 'journal-calendar' ? <JournalCalendar items={items} /> : <JournalList items={items} />}

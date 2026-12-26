@@ -39,7 +39,7 @@ export function issueBody(r: UnmetRequest, anon: string): string {
     `**Catalog:** v${r.catalogVersion} · **App:** ${quoted(r.appVersion, 40)}`,
     `**User:** anon-${anon}`,
     '',
-    'Filed automatically by the in-app assistant (AI-5). When a release adds what is missing, list this issue in the release PR so the app applies it for this user (AI-6).',
+    'Filed automatically by the in-app assistant (AI-5). The block built for it names this issue in src/ui/blocks/catalog.ts; the app then adds it for this user (AI-6).',
   ].join('\n');
 }
 

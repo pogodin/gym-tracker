@@ -7,12 +7,17 @@ import type { Theme } from '../../domain/theme';
 
 export type { Theme };
 
+/** `applied`: the change is on the user's screens; otherwise the app can do it now, but they have to ask again. */
+export interface DeliveredRequest { id: string; text: string; applied: boolean }
+
 export interface Settings {
   unit: WeightUnit;
   theme: Theme;
   plates: Record<WeightUnit, PlateConfig>;
   /** WR-20: id of a workout finished automatically, until the user has seen the note. */
   autoFinishedNotice: string | null;
+  /** AI-6: requests a new app version has fulfilled, until the user has seen the note. */
+  deliveredNotice: DeliveredRequest[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,6 +25,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   plates: { lb: { ...DEFAULT_PLATES.lb, plates: [...DEFAULT_PLATES.lb.plates] }, kg: { ...DEFAULT_PLATES.kg, plates: [...DEFAULT_PLATES.kg.plates] } },
   autoFinishedNotice: null,
+  deliveredNotice: [],
 };
 
 export async function getSettings(ctx: DataContext): Promise<Settings> {

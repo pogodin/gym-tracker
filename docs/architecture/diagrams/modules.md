@@ -26,12 +26,12 @@ flowchart TD
   data -->|1| domain
   data_repos -->|23| data
   data_repos -->|16| domain
-  features -->|7| data
-  features -->|8| data_repos
+  features -->|8| data
+  features -->|11| data_repos
   features -->|1| domain
   features -->|8| platform
   features -->|1| sync
-  features -->|8| ui_layout
+  features -->|12| ui_layout
   sync -->|3| data
   ui -->|1| ui_layout
   ui_kit -->|1| domain
@@ -54,12 +54,12 @@ flowchart TD
 | data | domain | 1 | yes |
 | data/repos | data | 23 | yes |
 | data/repos | domain | 16 | yes |
-| features | data | 7 | yes |
-| features | data/repos | 8 | yes |
+| features | data | 8 | yes |
+| features | data/repos | 11 | yes |
 | features | domain | 1 | yes |
 | features | platform | 8 | yes |
 | features | sync | 1 | yes |
-| features | ui/layout | 8 | yes |
+| features | ui/layout | 12 | yes |
 | sync | data | 3 | yes |
 | ui | ui/layout | 1 | yes |
 | ui/kit | domain | 1 | yes |
