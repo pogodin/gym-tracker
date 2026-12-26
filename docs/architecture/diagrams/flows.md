@@ -82,7 +82,7 @@ sequenceDiagram
   end
 ```
 
-Planned, not built yet: when a later app version ships the missing block, the app asks the Worker for its pending requests, re-runs them and applies the change for that user only (AI-6).
+When a later app version has the missing block, the app does the request for that user only (AI-6): [diagram](../ai-request-loop.md#back-to-the-person-who-asked-ai-6).
 
 <!-- spec: covers=src/data/repos/workouts.ts,src/data/repos/history.ts -->
 ## 3. Life of a workout
