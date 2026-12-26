@@ -12,7 +12,7 @@ The user changes the app's interface by **typing** to an assistant inside the ap
 
 - **AI-4 (Must)** The assistant says honestly what it can do now (part of it, or nothing) and that it has sent a request to the developer. It says "sent" only when the request was really passed on; otherwise it says that it could not pass it on and asks to try later.
 - **AI-5 (Must)** The request is filed automatically as a GitHub issue in this repository (label `ai-request`), with the user's words, the screen, and an anonymous user id. The issue also names the app version and the block catalogue version. No personal data. The same request on the same screen within 7 days is added to the existing issue as a "+1" comment instead of a new issue. At most **5** issues or comments per user and **20** for all users together in 24 hours; beyond that nothing is filed and AI-4 applies. Requests refused under AI-9 are not filed.
-- **AI-6 (Should)** *Comes after the closed beta.* The factory builds the missing block; Sergey approves the new app version at the usual gates. When that version reaches the user, the assistant applies the requested change **for that user only** and tells them.
+- **AI-6 (Must)** The factory builds the missing block; Sergey approves the new app version at the usual gates. When that version reaches the user, the assistant applies the requested change **for that user only** and tells them.
 
 ## Limits
 
