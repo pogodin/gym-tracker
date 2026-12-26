@@ -1,0 +1,54 @@
+name: play-release
+# The signed bundle for Google Play, started by hand on main. What it needs first: docs/ops/play-release.md
+# A pull request that touches this build proves it with a throwaway key and without any secret.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['android/**', '.env.play', 'scripts/play-release/**', '.github/workflows/play-release.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - name: Build and sign with a throwaway key
+        env: { TRIAL: '1', UPLOAD_PASSWORD: throwaway, UPLOAD_KEYSTORE: throwaway.jks }
+        run: |
+          keytool -genkeypair -keystore throwaway.jks -storepass throwaway -alias upload -keyalg RSA -keysize 2048 -validity 1 -dname CN=trial
+          ./scripts/play-release/build.sh
+
+  bundle:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: { name: factory, deployment: false }   # its keys open only for runs from main
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }   # no caches here: nothing another run stored gets near the key
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Build and sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+          UPLOAD_PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::ANDROID_UPLOAD_KEYSTORE is not set: docs/ops/play-release.md"; exit 1; }
+          export UPLOAD_KEYSTORE="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$UPLOAD_KEYSTORE"' EXIT
+          base64 -d <<<"$KEYSTORE_BASE64" > "$UPLOAD_KEYSTORE"
+          unset KEYSTORE_BASE64
+          ./scripts/play-release/build.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: gym-tracker-aab, path: gym-tracker.aab, retention-days: 14 }

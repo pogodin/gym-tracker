@@ -24,12 +24,22 @@ android {
             keyAlias = 'androiddebugkey'
             keyPassword = 'android'
         }
+        // The upload key for Google Play. Only play-release.yml has it; without it a release build stays unsigned.
+        if (System.getenv("UPLOAD_KEYSTORE")) {
+            upload {
+                storeFile = file(System.getenv("UPLOAD_KEYSTORE"))
+                storePassword = System.getenv("UPLOAD_PASSWORD")
+                keyAlias = 'upload'
+                keyPassword = System.getenv("UPLOAD_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig = signingConfigs.debug
         }
         release {
+            signingConfig = signingConfigs.findByName('upload')
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
