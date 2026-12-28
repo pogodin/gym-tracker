@@ -19,7 +19,7 @@ Code: `src/ui/screens/`. Default layout: `src/ui/layout/defaultLayout.ts`. Block
 | Profile | `/profile` | `Profile.tsx`, `AccountSection.tsx` | `profile.body` |
 | Trash | `/profile/trash` | `Profile.tsx` | none |
 
-Journal, Analytics and the "Last time" column count only done sets (reps entered); a past workout's page shows the other sets dimmed as "not done". Signing out (Profile → Account) saves to the account and then removes the data from the phone. "Sync now" in the same place closes the sheet with "Synced."; if the sync failed, the sheet stays open and says so.
+Journal, Analytics and the "Last time" column count only done sets (reps entered); a past workout's page shows the other sets dimmed as "not done". Above the list the Journal shows notes that stay until OK: a workout was finished automatically (WR-20), or a change the user once asked the assistant for has arrived with this version (AI-6). Signing out (Profile → Account) saves to the account and then removes the data from the phone. "Sync now" in the same place closes the sheet with "Synced."; if the sync failed, the sheet stays open and says so.
 
 Opening the app while a workout is unfinished goes straight to `/workout` (WR-8, `ResumeOnOpen` in `App.tsx`).
 

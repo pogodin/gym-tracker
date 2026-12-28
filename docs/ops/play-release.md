@@ -23,7 +23,8 @@ Only the owner of the accounts can do 1 to 4. Agents never see the key or its pa
    In the GitHub environment `factory`: `ANDROID_UPLOAD_KEYSTORE` (the file in base64) and `ANDROID_UPLOAD_PASSWORD`. A lost upload key can be replaced through Google Play; the key Google signs with is kept by Google.
 4. **Keys of the prod server** in the same environment: `ANTHROPIC_API_KEY`, `GH_ISSUES_TOKEN`.
 5. **The prod server**: run `worker.yml` with the environment `prod`, then `backup.yml` once.
-6. Run `play-release.yml`, download `gym-tracker-aab` and upload it to the internal testing track.
+6. For every later release run `worker.yml` for `prod` before the build, so that the server knows the app's new blocks (AI-6).
+   Then run `play-release.yml`, download `gym-tracker-aab` and upload it to the internal testing track.
 7. **Google sign-in**: copy the SHA-1 of the *app signing key* from Google Play (App integrity) into the Firebase project. Without it sign-in with Google fails only in the app installed from Google Play.
 
 ## Not proven yet

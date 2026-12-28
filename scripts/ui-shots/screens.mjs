@@ -168,6 +168,36 @@ async function signOutUnsaved(page, url) {
   await id(page, 'account-signin').waitFor();
 }
 
+/**
+ * AI-6: the first start after an update that brought what this user had asked for. No such block exists yet, so an
+ * example one is put into the app's catalogue as the dev server hands it out; the server is played by the test.
+ */
+async function requestDelivered(page, url) {
+  await usedApp(page, url);
+  const replace = async (file, what, by, before = '') => page.route(`**/src/ui/blocks/${file}*`, async (route) => {
+    const response = await route.fetch();
+    const code = await response.text();
+    if (!what.test(code)) throw new Error(`src/ui/blocks/${file} changed: update requestDelivered() in screens.mjs`);
+    await route.fulfill({ response, body: before + code.replace(what, by) });
+  });
+  await replace('catalog.ts', /GENERATED_CATALOG = \[/, "GENERATED_CATALOG = [{ id: 'example', slots: ['journal.footer'], description: 'Example', issue: 1 }, ");
+  // The example is drawn with the app's own copy of React, whose address the dev server puts into every screen.
+  const screen = await (await page.request.get(new URL('/src/ui/screens/Journal.tsx', url).href)).text();
+  const react = /"([^"]*react_jsx-dev-runtime[^"]*)"/.exec(screen)[1];
+  await replace('renderers.tsx', /GENERATED_RENDERERS = \{/, `GENERATED_RENDERERS = { example: () => runtime.jsxDEV('div', {
+    className: 'rounded-xl bg-gray-100 p-4 text-center font-semibold dark:bg-gray-800', children: 'Workouts in the last 30 days: 3',
+  }, undefined, false), `, `import runtime from '${react}';\n`);
+  let waiting = [{ id: 'r1', text: 'show how many workouts I did this month' }];
+  const answer = (path, json) => page.route(`http://localhost:9${path}*`, (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, json: json(),
+  }));
+  await answer('/ai/pending', () => ({ requests: waiting }));
+  await answer('/ai/deliver', () => ({ kind: 'apply', ops: [{ op: 'add', path: '/screens/journal/footer/-', value: { block: 'example', props: {} } }] }));
+  await answer('/ai/delivered', () => { waiting = []; return { ok: true }; });
+  await openApp(page, url);
+  await page.waitForTimeout(1000); // the old version shows nothing to wait for
+}
+
 const dark = { context: { colorScheme: 'dark' } };
 
 export default {
@@ -205,6 +235,7 @@ export default {
     { name: 'account-sync-offline', title: 'Account, Sync now without internet', open: (p, u) => syncNow(p, u, 'offline') },
     { name: 'account-signed-out-unsaved', title: 'Signed out without internet, some changes lost', open: signOutUnsaved },
     { name: 'assistant', title: 'Assistant', open: async (p, u) => { await openApp(p, u); await id(p, 'assistant-open').click(); await id(p, 'assistant-input').waitFor(); } },
+    { name: 'journal-request-delivered', title: 'Journal, a requested change has arrived (example block)', open: requestDelivered },
     { name: 'journal-dark', title: 'Journal, dark theme', open: usedApp, ...dark },
     { name: 'workout-dark', title: 'Workout, dark theme', open: workout, ...dark },
   ],

@@ -19,6 +19,11 @@ export async function listLayoutVersions(ctx: DataContext): Promise<LayoutVersio
   return (await ctx.db.all<Row>('SELECT * FROM layout_version ORDER BY version_no DESC')).map(toVersion);
 }
 
+/** AI-6: true when this phone (or another one, through sync) has already applied the request after an update. */
+export async function hasAppUpdateFor(ctx: DataContext, aiRequestId: string): Promise<boolean> {
+  return (await ctx.db.all("SELECT 1 FROM layout_version WHERE source = 'app_update' AND ai_request_id = ? LIMIT 1", [aiRequestId])).length > 0;
+}
+
 export async function appendLayout(ctx: DataContext, config: unknown, source: LayoutSource, aiRequestId: string | null = null): Promise<LayoutVersion> {
   return ctx.db.transaction(async (tx) => {
     const [{ max }] = await tx.all<{ max: number | null }>('SELECT MAX(version_no) AS max FROM layout_version');

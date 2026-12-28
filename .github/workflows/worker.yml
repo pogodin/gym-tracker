@@ -5,7 +5,7 @@ name: worker
 on:
   push:
     branches: [main]
-    paths: ['worker/**', 'src/ui/layout/**', '.github/workflows/worker.yml']
+    paths: ['worker/**', 'src/ui/layout/**', 'src/ui/blocks/**', '.github/workflows/worker.yml']
   workflow_dispatch:
     inputs:
       environment: { description: 'dev or prod', default: dev, required: true }

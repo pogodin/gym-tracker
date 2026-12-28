@@ -151,9 +151,70 @@ AI-5:
       replace: "all < 1000"
 
 AI-6:
-  - case: "A new block reaches the user who asked for it."
-    level: gap
-    reason: "delivery of a fulfilled request (/ai/pending) is still being built"
+  - case: "On the screen: after the update the new block is there for the user who asked, and a note says so until OK."
+    level: unit
+    check: src/ui/screens/Delivered.test.tsx
+    test: "AI-6: after the update the block is on the screen of the user who asked, and the app says so until OK"
+    break:
+      file: src/features/data.tsx
+      find: "if (await deliverRequests(ctx)) void queryClient.invalidateQueries();"
+      replace: "void deliverRequests; void ctx;"
+  - case: "Another user sees no change."
+    level: unit
+    check: worker/test/deliver.test.ts
+    test: "AI-6: only the person who asked gets it"
+    break:
+      file: worker/src/deliver.ts
+      find: "const WAITING = `user_id = ?1 AND"
+      replace: "const WAITING = `?1 IS NOT NULL AND"
+  - case: "A request waits until the app version has the block built for it."
+    level: unit
+    check: worker/test/deliver.test.ts
+    test: "AI-6: a request waits until the app version has the block built for it"
+    break:
+      file: worker/src/deliver.ts
+      find: "GENERATED_CATALOG.slice(0, Math.max(0, catalogVersion - 1))"
+      replace: "GENERATED_CATALOG.slice(0, catalogVersion + 9)"
+  - case: "Nothing changes during a workout."
+    level: unit
+    check: src/ui/screens/Delivered.test.tsx
+    test: "AI-6: nothing changes during a workout; it comes after it"
+    break:
+      file: src/features/delivery.ts
+      find: "if (await getActiveWorkout(ctx)) return false;"
+      replace: ""
+  - case: "It is done once, also when asked twice or with two phones."
+    level: unit
+    check: worker/test/deliver.test.ts
+    test: "AI-6: it is done once, also when it was asked twice or two phones start together"
+    break:
+      file: worker/src/deliver.ts
+      find: "SET status = 'fulfilled', claimed_at = ?4,"
+      replace: "SET status = 'fulfilled', claimed_at = ?4 * 0,"
+  - case: "A lost confirmation does not add the block a second time."
+    level: unit
+    check: src/ui/screens/Delivered.test.tsx
+    test: "AI-6: when the confirmation is lost, the block is not added a second time"
+    break:
+      file: src/features/delivery.ts
+      find: "await hasAppUpdateFor(ctx, request.id) || "
+      replace: ""
+  - case: "A phone that died on the way does not lose the request."
+    level: unit
+    check: worker/test/deliver.test.ts
+    test: "AI-6: a phone that died before confirming does not lose the request"
+    break:
+      file: worker/src/deliver.ts
+      find: "'duplicate', 'fulfilled')"
+      replace: "'duplicate')"
+  - case: "When the assistant cannot add it alone, the note says so."
+    level: unit
+    check: src/ui/screens/Delivered.test.tsx
+    test: "AI-6: when the assistant cannot add it alone, the user is told that the app can do it now"
+    break:
+      file: src/features/delivery.ts
+      find: "return answer.kind === 'apply' && applyAssistantOps"
+      replace: "if (answer.kind !== 'apply') return null;\n  return applyAssistantOps"
 
 AI-7:
   - case: "On the screen: a change by the assistant leaves the sets of the running workout as they were."
@@ -277,3 +338,11 @@ AI-10:
       file: worker/src/index.ts
       find: "  if (layoutTooLarge(req.layoutConfig)) return tooLarge(c);"
       replace: "  if (c.get('anonymous')) return c.json({ error: 'sign in' }, 403);"
+  - case: "A delivered request counts as one of the day's requests."
+    level: unit
+    check: worker/test/deliver.test.ts
+    test: "AI-10: a delivery counts as a request of the day; over the limit it keeps waiting"
+    break:
+      file: worker/src/index.ts
+      find: "return c.json({ error: 'limit' }, 429);"
+      replace: "void day;"

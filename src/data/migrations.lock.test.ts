@@ -12,6 +12,7 @@ const LOCKED: Record<string, string> = {
   'server/0001_init.sql': 'b081aa642cb1aed4',
   'server/0002_exercise_muscles.sql': 'd5c666b66731ba54',
   'server/0003_server_state.sql': '656aa4b36b0e974e',
+  'server/0004_request_delivery.sql': '31646221f9b4c743',
 };
 
 const dirs = { phone: new URL('./migrations/', import.meta.url), server: new URL('../../worker/migrations/', import.meta.url) };

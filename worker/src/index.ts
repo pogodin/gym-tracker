@@ -7,6 +7,7 @@ import type { Env, Vars } from './env';
 import { verifyRequest } from './auth';
 import { deleteAccountData, MAX_ROW_CHARS, MAX_SYNC_BYTES, sync, syncRequest } from './sync';
 import { aiRequest, answerRequest, addUsage, honestSummary, layoutTooLarge, MAX_AI_BYTES, quotaDay, retryAt, takeGlobalQuota, takeQuota } from './ai';
+import { claimRequest, deliveredRequest, deliverRequest, finishRequest, pendingRequests } from './deliver';
 import { fileUnmetRequest } from './issues';
 import { classifyMuscles, lookUpMuscles, MAX_MUSCLES_BYTES, musclesRequest } from './muscles';
 
@@ -95,6 +96,43 @@ app.post('/ai/layout', async (c) => {
     return c.json({ kind: 'cannot', partialOps: answer.partialOps ?? [], summary: honestSummary(answer.summary, sent), requestId: filed.id, sent });
   }
   return c.json({ kind: 'apply', ops: answer.ops, summary: answer.summary });
+});
+
+// AI-6, on app start: what this user asked for earlier and this app version can do.
+app.get('/ai/pending', async (c) => {
+  const version = Number(c.req.query('catalogVersion'));
+  if (!Number.isInteger(version)) return c.json({ error: 'bad request' }, 400);
+  return c.json({ requests: await pendingRequests(c.env.DB, c.get('uid'), version) });
+});
+
+/** Answers one of them against the phone's current layout. Nothing is filed: the block exists. */
+app.post('/ai/deliver', async (c) => {
+  const parsed = deliverRequest.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'bad request' }, 400);
+  if (layoutTooLarge(parsed.data.layoutConfig)) return tooLarge(c);
+  const req = parsed.data;
+  const uid = c.get('uid');
+  // It costs a model call like any request, so it counts like one (AI-10). Over a limit the request keeps waiting.
+  const day = quotaDay(Date.now(), req.tzOffsetMin);
+  if (!(await takeQuota(c.env.DB, uid, day))) return c.json({ error: 'limit' }, 429);
+  if (!(await takeGlobalQuota(c.env.DB))) return c.json({ error: 'assistant busy' }, 503);
+  const claimed = await claimRequest(c.env.DB, uid, req);
+  if (!claimed) return c.json({ error: 'not waiting' }, 404);
+  const recorded = c.env.ENVIRONMENT !== 'prod' && c.req.header('x-ai-mode') === 'recorded';
+  try {
+    const { answer, usage } = await answerRequest({ ...c.env, recorded }, { ...req, ...claimed });
+    await addUsage(c.env.DB, uid, day, usage);
+    return c.json(answer.kind === 'apply' ? { kind: 'apply', ops: answer.ops } : { kind: 'cannot' });
+  } catch {
+    return c.json({ error: 'assistant unavailable' }, 503);
+  }
+});
+
+app.post('/ai/delivered', async (c) => {
+  const parsed = deliveredRequest.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'bad request' }, 400);
+  await finishRequest(c.env.DB, c.get('uid'), parsed.data.id);
+  return c.json({ ok: true });
 });
 
 app.post('/exercises/muscles', async (c) => {

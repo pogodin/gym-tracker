@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { applyPatch, type PatchOp } from '../../src/ui/layout/patch';
 import { layoutConfig, MAX_LAYOUT_BYTES, validateLayout } from '../../src/ui/layout/schema';
 import { BLOCKS, CATALOG_VERSION } from '../../src/ui/layout/blocks';
+import { GENERATED_CATALOG } from '../../src/ui/blocks/catalog';
 import type { Env } from './env';
 import { RECORDED, normalize } from './recorded';
 
@@ -27,7 +28,8 @@ export const aiRequest = z.object({
   localDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   tzOffsetMin: z.number().int().min(-900).max(900),
 });
-export type AiRequest = z.infer<typeof aiRequest>;
+/** `builtBlocks`: the blocks built for this very request, when it is done after an update (AI-6). */
+export type AiRequest = z.infer<typeof aiRequest> & { builtBlocks?: string[] };
 
 export type ModelAnswer =
   | { kind: 'apply'; ops: PatchOp[]; summary: string }
@@ -43,6 +45,19 @@ export function lockedRefusal(error: string): ModelAnswer | null {
     summary: `The ${name} is a core action, so I can't remove or hide it. I can move it or change its color, size or shape instead.`,
   };
 }
+
+/**
+ * The server learns a new block before the phones do. An app without the block would refuse the answer, and the
+ * developer has nothing to build, so the user is told to update.
+ */
+export function needsNewerApp(ops: PatchOp[], catalogVersion: number): boolean {
+  const newer = new Set(GENERATED_CATALOG.slice(Math.max(0, catalogVersion - 1)).map((b) => b.id));
+  return newer.size > 0 && [...JSON.stringify(ops).matchAll(/"block":"([^"]+)"/g)].some((m) => newer.has(m[1]));
+}
+const UPDATE_FIRST: ModelAnswer = {
+  kind: 'cannot', partialOps: [], missing: '', noIssue: true,
+  summary: 'A newer version of the app can do this. Please update the app and ask me again.',
+};
 
 /**
  * AI-10: the user's local day, from the server clock and the phone's time zone only. The phone's own idea of
@@ -148,6 +163,7 @@ export async function askModel(env: Env & { recorded?: boolean }, req: AiRequest
     return { answer, usage: { input: 0, output: 0 } };
   }
   const user = `Screen: ${req.screen}\nCurrent layout config:\n${JSON.stringify(req.layoutConfig)}\n\nRequest: ${req.text}` +
+    (req.builtBlocks?.length ? `\n\nThis request was made earlier, and these blocks have since been built for it: ${req.builtBlocks.join(', ')}. Use them.` : '') +
     (retryError ? `\n\nYour previous operations were rejected: ${retryError}. Fix them or answer with cannot.` : '');
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -183,6 +199,7 @@ export async function answerRequest(env: Env & { recorded?: boolean }, req: AiRe
   let lastError = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     const ops = answer.kind === 'apply' ? answer.ops : answer.partialOps ?? [];
+    if (needsNewerApp(ops, req.catalogVersion)) return { answer: UPDATE_FIRST, usage };
     const error = ops.length ? checkOps(req.layoutConfig, ops) : null;
     if (!error) return { answer, usage };
     lastError = error;
