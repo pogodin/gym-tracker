@@ -1,0 +1,27 @@
+# AC-8: saving the bar for kilograms leaves the bar the user has set for pounds as it was.
+appId: com.gymtracker.app
+tags: [settings]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "profile" }
+- tapOn: { id: "settings-plates" }
+- tapOn: "Bar weight"
+- eraseText
+- inputText: "35"
+- tapOn: "Save"
+- assertVisible: "(Bar and plates ?)?35 lb bar"
+- tapOn: { id: "settings-units" }
+- tapOn: "kg"
+- assertVisible: "(Bar and plates ?)?20 kg bar"
+- tapOn: { id: "settings-plates" }
+- tapOn: "Bar weight"
+- eraseText
+- inputText: "15"
+- tapOn: "Save"
+- stopApp
+- launchApp
+- tapOn: { id: "profile" }
+- assertVisible: "(Bar and plates ?)?15 kg bar"
+- tapOn: { id: "settings-units" }
+- tapOn: "lb"
+- assertVisible: "(Bar and plates ?)?35 lb bar"   # not the default 45 lb

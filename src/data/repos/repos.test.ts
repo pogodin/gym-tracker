@@ -348,6 +348,21 @@ describe('workouts (WR)', () => {
     const done = await loadWorkout(ctx.db, w.id);
     expect([done.finishReason, done.finishedAt, done.exercises[0].sets.length]).toEqual(['auto_inactive', lastActivity, 1]);
   });
+
+  it.each([{ reps: 5 }, { weightG: 105000 }])('WR-20 entering a number is activity: %o keeps the workout open for 20 more minutes', async (entered) => {
+    const ctx = await testContext();
+    const w = await startWorkout(ctx, null);
+    const set = await addSet(ctx, await addWorkoutExercise(ctx, w.id, 'Squat'), 100000);
+    ctx.advance(15 * MIN);
+    await updateSet(ctx, set, entered);
+    const lastActivity = ctx.now();
+    ctx.advance(15 * MIN); // half an hour after the set was added
+    expect(await autoFinishIfIdle(ctx)).toBeNull();
+    expect((await getActiveWorkout(ctx))?.id).toBe(w.id);
+    ctx.advance(5 * MIN);
+    expect(await autoFinishIfIdle(ctx)).toBe(w.id);
+    expect((await loadWorkout(ctx.db, w.id)).finishedAt).toBe(lastActivity);
+  });
 });
 
 describe('history and trash (HI)', () => {

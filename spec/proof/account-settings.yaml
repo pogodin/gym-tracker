@@ -313,6 +313,14 @@ AC-5:
       file: src/data/repos/exportImport.ts
       find: "for (const id of parentsIn('workout_set', 'workout_exercise_id'))"
       replace: "for (const id of new Set<string>())"
+  - case: "After an import the sets of an exercise with warm-ups keep their numbers."
+    level: unit
+    check: src/sync/importOnTwoPhones.test.ts
+    test: "after an import the sets of an exercise with warm-ups keep their numbers"
+    break:
+      file: src/data/repos/exportImport.ts
+      find: "'is_warmup = 0 AND workout_exercise_id = ?'"
+      replace: "'workout_exercise_id = ?'"
 
 AC-6:
   - case: "Order: cloud, phone, login."
@@ -393,6 +401,13 @@ AC-8:
       file: src/data/repos/settings.ts
       find: "kg: { ...DEFAULT_PLATES.kg,"
       replace: "kg: { ...DEFAULT_PLATES.lb,"
+  - case: "Saving the bar for one unit leaves the other unit's as the user set it."
+    level: flow
+    check: spec/scenarios/flows/plates-other-unit-kept.yaml
+    break:
+      file: src/ui/screens/Profile.tsx
+      find: "{ ...settings.plates, [unit]:"
+      replace: "{ ...DEFAULT_PLATES, [unit]:"
 
 AC-9:
   - case: "Data saved by a newer app version stops the app and is left as it was."
