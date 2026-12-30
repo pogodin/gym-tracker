@@ -346,3 +346,19 @@ AI-10:
       file: worker/src/index.ts
       find: "return c.json({ error: 'limit' }, 429);"
       replace: "void day;"
+  - case: "What the model used for a request counts towards the daily total for everybody."
+    level: unit
+    check: worker/test/modelCost.test.ts
+    test: "AI-10: the tokens of a request count: once the day has used them, the assistant is busy for everybody"
+    break:
+      file: worker/src/index.ts
+      find: "await addUsage(c.env.DB, uid, day, result.usage);"
+      replace: ""
+  - case: "What the model used for a delivered request counts towards the daily total too."
+    level: unit
+    check: worker/test/modelCost.test.ts
+    test: "AI-10: the tokens of a delivered request count towards the day's total too"
+    break:
+      file: worker/src/index.ts
+      find: "await addUsage(c.env.DB, uid, day, usage);"
+      replace: "void usage;"

@@ -456,6 +456,14 @@ WR-20:
       file: src/domain/autoFinish.ts
       find: "20 * 60 * 1000"
       replace: "40 * 60 * 1000"
+  - case: "Entering reps or a weight is activity: the workout stays open for 20 more minutes."
+    level: unit
+    check: src/data/repos/repos.test.ts
+    test: "WR-20 entering a number is activity"
+    break:
+      file: src/data/repos/workouts.ts
+      find: "    await touchWorkout(ctx, tx, await workoutIdOfExercise(tx, await workoutExerciseIdOfSet(tx, setId)));\n"
+      replace: ""
   - case: "The next time the app opens, a note says so."
     level: unit
     check: src/ui/screens/dates.test.tsx
