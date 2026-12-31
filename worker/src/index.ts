@@ -9,6 +9,7 @@ import { deleteAccountData, MAX_ROW_CHARS, MAX_SYNC_BYTES, sync, syncRequest } f
 import { aiRequest, answerRequest, addUsage, honestSummary, layoutTooLarge, MAX_AI_BYTES, quotaDay, retryAt, takeGlobalQuota, takeQuota } from './ai';
 import { claimRequest, deliveredRequest, deliverRequest, finishRequest, pendingRequests } from './deliver';
 import { fileUnmetRequest } from './issues';
+import { deleteAccountPage, privacyPage } from './pages';
 import { classifyMuscles, lookUpMuscles, MAX_MUSCLES_BYTES, musclesRequest } from './muscles';
 
 export const app = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -26,6 +27,11 @@ app.get('/health', async (c) => {
     return c.json({ ok: false, env, error: 'database' }, 503);
   }
 });
+
+// AC-11: public pages, linked from Google Play and from the app's Profile.
+for (const [path, render] of [['/privacy', privacyPage], ['/delete-account', deleteAccountPage]] as const) {
+  app.get(path, (c) => (c.env.CONTACT_EMAIL ? c.html(render(c.env.CONTACT_EMAIL)) : c.text('This page is not set up yet.', 503)));
+}
 
 const auth = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
   const who = await verifyRequest(c.req.header('authorization'), c.env, c.env.AI_MODE === 'recorded' || c.req.header('x-ai-mode') === 'recorded');

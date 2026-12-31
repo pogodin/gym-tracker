@@ -6,7 +6,7 @@ What runs where, and who talks to whom. Hand-written; the marker above the pictu
 ```mermaid
 flowchart BT
   subgraph CF["Cloudflare"]
-    W["Worker gym-api<br/>POST /sync · POST /ai/layout<br/>POST /exercises/muscles<br/>DELETE /account · GET /health"]
+    W["Worker gym-api<br/>POST /sync · POST /ai/layout<br/>POST /exercises/muscles<br/>DELETE /account · GET /health<br/>GET /privacy · GET /delete-account"]
     D1[("D1 database<br/>row, user_seq,<br/>ai_usage, ai_request,<br/>exercise_muscles,<br/>server_state")]
     KV[("KV<br/>nightly copies of D1,<br/>30 days")]
     W --- D1
@@ -16,7 +16,7 @@ flowchart BT
     CL["Claude API<br/>layout assistant,<br/>muscles of unknown exercises"]
   end
   subgraph GH["GitHub"]
-    IS["Issues labeled ai-request<br/>in this repository"]
+    IS["Issues labeled ai-request<br/>in a private repository"]
   end
   subgraph FB["Firebase"]
     AU["Auth<br/>anonymous, Google, email"]

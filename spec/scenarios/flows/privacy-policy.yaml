@@ -1,0 +1,7 @@
+# AC-11: the privacy policy is one tap away in Profile.
+appId: com.gymtracker.app
+tags: [settings]
+---
+- launchApp: { clearState: true }
+- tapOn: { id: "profile" }
+- assertVisible: "Privacy policy"

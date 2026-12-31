@@ -70,4 +70,5 @@ sequenceDiagram
 
 ## Not yet
 
+- `ai-build.yml` still looks for issues in this repository. Requests are filed in the private `gym-tracker-requests`, so the loop finds none until it is given read access there.
 - A nightly canary that runs the live model on the recorded requests.

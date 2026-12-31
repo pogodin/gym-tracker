@@ -50,8 +50,8 @@ The renderer fills each screen's slots from the config, falling back to defaults
 <!-- spec: covers=worker/src/issues.ts -->
 ## Unmet requests → GitHub issues (AI-5, AI-6)
 
-- Worker stores `ai_request(id, user_id, text, screen, status, issue_number, fulfilled_in_version)` in D1 and files an issue in `pogodin/gym-tracker` with label `ai-request`: the user's words, screen, catalog version, anonymous id (hash of uid). No names, emails or workout data.
-- **Dedupe**: same normalized text + screen within 7 days adds a "+1 (anon id)" comment instead of a new issue. Max 5 issues or comments per user per day, and 20 for all users together, because the repository is public and logins are free to create. Text that comes from the app is written as inline code, so it cannot @mention anyone or add links.
+- Worker stores `ai_request(id, user_id, text, screen, status, issue_number, fulfilled_in_version)` in D1 and files an issue in the private repository `pogodin/gym-tracker-requests` with label `ai-request`: the user's words, screen, catalog version, anonymous id (hash of uid). No names, emails or workout data.
+- **Dedupe**: same normalized text + screen within 7 days adds a "+1 (anon id)" comment instead of a new issue. Max 5 issues or comments per user per day, and 20 for all users together, because logins are free to create. Text that comes from the app is written as inline code, so it cannot @mention anyone or add links.
 - Factory picks up `ai-request` issues; a new block goes through the normal gates. Its catalog entry names the issue it was built for.
 - An app that has the block asks for the user's waiting requests when it starts, has each one answered against the current layout, applies it as a layout version with source `app_update`, and tells the user (AI-6). Only that user's config changes. How: [ai-request-loop.md](ai-request-loop.md#back-to-the-person-who-asked-ai-6).
 

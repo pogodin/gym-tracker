@@ -11,6 +11,8 @@ export interface Env {
   GH_ISSUES_TOKEN?: string;
   GH_REPO?: string;
   ENVIRONMENT?: string;
+  /** Public address on the privacy policy and the account deletion page (AC-11). */
+  CONTACT_EMAIL?: string;
 }
 
 export interface Vars { uid: string; anonymous: boolean }

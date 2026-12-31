@@ -1,11 +1,11 @@
-// AI-5: unmet requests become GitHub issues labeled ai-request. No personal data: words, screen, anon id.
+// AI-5: unmet requests become GitHub issues labeled ai-request in a private repository. No personal data: words, screen, anon id.
 import type { Env } from './env';
 import { anonId } from './auth';
 import { normalize } from './recorded';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_ISSUES_PER_DAY = 5;
-/** All users together: the issues land in a public repository, and logins are free to create. */
+/** All users together: logins are free to create, and somebody reads every issue. */
 export const MAX_ISSUES_PER_DAY_ALL = 20;
 
 export interface UnmetRequest { text: string; screen: string; missing: string; catalogVersion: number; appVersion: string }
@@ -14,7 +14,7 @@ type Gh = (path: string, body: unknown) => Promise<{ number?: number }>;
 
 export function github(env: Env): Gh {
   return async (path, body) => {
-    const res = await fetch(`https://api.github.com/repos/${env.GH_REPO ?? 'pogodin/gym-tracker'}${path}`, {
+    const res = await fetch(`https://api.github.com/repos/${env.GH_REPO ?? 'pogodin/gym-tracker-requests'}${path}`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${env.GH_ISSUES_TOKEN}`, accept: 'application/vnd.github+json',
