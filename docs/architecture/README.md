@@ -13,7 +13,7 @@ Diagrams: [diagrams/](diagrams/README.md) (system, modules, data model, key flow
 │ React 19 + TypeScript in Capacitor 8  │      │ Worker "gym-api"           │
 │                                       │ HTTPS│  /sync   push + pull       │──► Firebase public keys
 │ screens ← blocks ← layout config      │─────►│  /ai     layout assistant  │──► Claude API (key only here)
-│ domain rules (pure TS)                │ +ID  │  /account delete           │──► GitHub API (ai-request issues)
+│ domain rules (pure TS)                │ +ID  │  /account delete           │
 │ data: SQLite (local, source of truth) │ token│ D1 (SQLite): synced rows,  │
 │ sync engine (outbox + cursor)         │      │  quotas, ai_requests       │
 │ Firebase Auth + Crashlytics SDKs      │      └───────────────────────────┘
@@ -105,10 +105,10 @@ Only the app people install sends them, to Firebase Crashlytics: not the browser
 - **Sign-out** (decided 2026-12-22): sync first, then sign out and remove all user data and the sync position from the phone (`signOutAccount` in `src/features/account.ts`); the data stays in the account. If changes could not be saved (offline), the user is asked before they are lost. So one phone holds one account's data at a time, and the next account pulls from the beginning.
 - Account delete (AC-6; copies of the server's database made earlier disappear within 30 days), in this order: Worker deletes all D1 rows for the uid, the app deletes the local data, then the Firebase user. If the first step fails nothing is deleted; if only the last one fails (Firebase asks for a recent sign-in) the user is told the data is gone and how to remove the sign-in itself (`src/features/account.ts`).
 
-<!-- spec: covers=worker/src/ai.ts,worker/src/issues.ts,src/features/assistant.ts -->
+<!-- spec: covers=worker/src/ai.ts,worker/src/requests.ts,src/features/assistant.ts -->
 ## 6. AI assistant (AI-1..AI-10)
 
-Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user's text, the screen, the current layout config and the block catalog to the Worker. The Worker checks the **daily limit (20 per user per day)**, asks Claude for either a list of layout operations or "not possible" (the day for the limit comes from the Worker's clock, not the phone's), **validates** the operations against the block schemas and locked core blocks, and returns them. The app applies them as a new layout version (undo = previous version). Requests that can't be done become **GitHub issues** labeled `ai-request` in the private repository `gym-tracker-requests` (anonymous id, no personal data, deduplicated, at most 20 a day for all users together). An app that lacks a block the Worker already knows is told to update. When a later app version ships the missing block, the app re-runs that user's stored request and applies it for them only.
+Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user's text, the screen, the current layout config and the block catalog to the Worker. The Worker checks the **daily limit (20 per user per day)**, asks Claude for either a list of layout operations or "not possible" (the day for the limit comes from the Worker's clock, not the phone's), **validates** the operations against the block schemas and locked core blocks, and returns them. The app applies them as a new layout version (undo = previous version). Requests that can't be done **wait in the server's database** for the request loop (never public, deduplicated, at most 20 a day for all users together). An app that lacks a block the Worker already knows is told to update. When a later app version ships the missing block, the app re-runs that user's stored request and applies it for them only.
 
 <!-- spec: covers=worker/src/muscles.ts,src/features/muscles.ts,src/data/repos/muscles.ts,scripts/muscles-eval.ts,.github/workflows/muscles-eval.yml -->
 ### Muscles of unknown exercises (TP-8)
@@ -137,7 +137,7 @@ Builders add scenarios with their code; what the product promises, and removing 
 <!-- spec: covers=.github/workflows/worker.yml,.github/workflows/android.yml,worker/wrangler.toml -->
 ## 8. Environments and deploy
 
-- `dev` and `prod` Worker + D1 (`gym-tracker-dev`, `gym-tracker-prod`), each accepting sign-ins of its own Firebase project (`gym-tracker-testing`, `gym-tracker-prod-a7562`), deployed by GitHub Actions with `CLOUDFLARE_API_TOKEN` (same pattern as the dim-forge dashboard). The deploy's keys are in the GitHub environment `factory`, open only to runs from `main`, so `worker.yml` cannot deploy from another branch ([factory-secrets.md](https://github.com/pogodin/dim-forge/blob/main/ops/factory-secrets.md)). Secrets in Worker settings: `ANTHROPIC_API_KEY`, `GITHUB_ISSUES_TOKEN` (fine-grained, issues:write on this repo only).
+- `dev` and `prod` Worker + D1 (`gym-tracker-dev`, `gym-tracker-prod`), each accepting sign-ins of its own Firebase project (`gym-tracker-testing`, `gym-tracker-prod-a7562`), deployed by GitHub Actions with `CLOUDFLARE_API_TOKEN` (same pattern as the dim-forge dashboard). The deploy's keys are in the GitHub environment `factory`, open only to runs from `main`, so `worker.yml` cannot deploy from another branch ([factory-secrets.md](https://github.com/pogodin/dim-forge/blob/main/ops/factory-secrets.md)). Secret in Worker settings: `ANTHROPIC_API_KEY`. `CONTACT_EMAIL` in `wrangler.toml` is the address shown on the public pages `/privacy` and `/delete-account` (AC-11).
 - `worker.yml` registers the account's workers.dev subdomain if it has none (repo variable `WORKERS_SUBDOMAIN`, default `dim-forge`), so `dev` is served at `https://gym-api-dev.<subdomain>.workers.dev`; `.env.production` points the app there. Auto-merges made by the AI reviewer dispatch `android.yml` and `worker.yml` (`POST_MERGE_DISPATCH`), and `android.yml` refreshes the `android-latest` pre-release from any run on `main` that is not a pull request, after its `release-check` job passed on that APK.
 - `worker.yml` deploys dev when the Worker, the layout code or the blocks change on `main`: the Worker must know a new block before the app that has it asks (AI-6). Prod is deployed by hand, before the Google Play build.
 - Before D1 migrations `worker.yml` writes a restore point (a D1 Time Travel bookmark, with the restore command) into the run summary. Without one it does not migrate or deploy.
@@ -157,7 +157,7 @@ Builders add scenarios with their code; what the product promises, and removing 
 1. **Capacitor 8 upgrade + SQLite plugin on iOS** (Swift Package Manager changes). Mitigation: do it first, on day 2 morning, behind the existing tests and Maestro smoke flow.
 2. **Sync bugs lose trust fast.** Mitigation: append-only versions, LWW per row, sync tests with two simulated devices, export always available.
 3. **AI returns something odd.** Mitigation: schema validation, locked core blocks, undo, reset; the AI never sees or writes workout data.
-4. **Issue spam from AI requests.** Mitigation: dedupe by normalized request, per-user cap, label for triage.
+4. **Spam in AI requests.** Mitigation: dedupe by normalized request, daily caps, triage before anything is built.
 5. **WebView feel on iPhone** (keyboard, safe areas, drag to reorder). Mitigation: Maestro on iOS simulator each PR to main; Sergey's phone at Gate 3.
 
 ## 11. Build order after approval
@@ -165,5 +165,5 @@ Builders add scenarios with their code; what the product promises, and removing 
 1. Capacitor 8 + new folders + boundary lint + migrations framework + schema v2 with data migration from today's tables.
 2. Domain rules from `spec/scenarios/rules/` (warm-up, plates, units, rest timer) and versioning/trash.
 3. Block library + layout renderer with the Figma default layout; screens rebuilt on it.
-4. Worker: auth, sync, AI endpoint, quotas, issue filing. Then app sync + assistant UI.
+4. Worker: auth, sync, AI endpoint, quotas, request queue. Then app sync + assistant UI.
 5. Maestro flows green on both simulators → Gate 3 build.

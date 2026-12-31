@@ -1,7 +1,7 @@
 // End-to-end check of the two AI scenarios on the web build against a local Worker (recorded answers):
 //   1. a request the blocks can do changes the UI at once, and undo restores it;
 //   (also: the server finds the muscles of an exercise it did not know, TP-8)
-//   2. a request they cannot do gets an honest answer and files exactly one GitHub issue with no personal data.
+//   2. a request they cannot do gets an honest answer and is saved exactly once on the server.
 // Run: npx tsx scripts/e2e-web/ai-server.ts 8787 &
 //      VITE_AUTH_MODE=test VITE_AI_MODE=recorded VITE_API_URL=http://localhost:8787 npx vite --port 5174 &
 //      node scripts/e2e-web/ai-flows.cjs
@@ -36,7 +36,7 @@ async function close(page) { await page.keyboard.press('Escape'); await page.wai
 
 const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
 const finishClass = (page) => id(page, 'finish-workout').getAttribute('class');
-const github = async () => (await fetch(`${API}/__github`)).json();
+const saved = async () => (await fetch(`${API}/__requests`)).json();
 
 const flows = {
   async 'ai-change-applies-and-undoes'(browser) {
@@ -64,28 +64,25 @@ const flows = {
   },
 
   async 'ai-locked-block-is-refused'(browser) {
-    const before = (await github()).length;
+    const before = (await saved()).length;
     const { ctx, page } = await openWorkout(browser);
     const reply = await ask(page, 'remove the finish button');
     await close(page);
     expect(await id(page, 'finish-workout').isVisible(), `finish still there (reply: ${reply})`);
     expect(/core action/.test(reply), `explains why: ${reply}`);
-    expect((await github()).length === before, 'a refused core-action request files no issue');
+    expect((await saved()).length === before, 'a refused core-action request saves nothing');
     await ctx.close();
   },
 
-  async 'ai-unmet-request-files-one-issue'(browser) {
-    const before = (await github()).length;
+  async 'ai-unmet-request-is-saved-once'(browser) {
+    const before = (await saved()).length;
     const { ctx, page } = await openWorkout(browser);
     const reply = await ask(page, 'show my heart rate during the workout');
     expect(/can.?t|cannot|not able|developer|request/i.test(reply), `honest answer: ${reply}`);
     await close(page);
-    const calls = (await github()).slice(before);
-    expect(calls.length === 1, `exactly one GitHub call, got ${calls.length}`);
-    const [c] = calls;
-    expect(c.path.endsWith('/issues') && c.body.labels.includes('ai-request'), 'issue labelled ai-request');
-    expect(/heart rate/.test(c.body.body) && /anon-/.test(c.body.body), 'issue has the words and an anonymous id');
-    expect(!/e2e-user|test:|@/.test(JSON.stringify(c.body)), 'no user id or email in the issue');
+    const rows = (await saved()).slice(before);
+    expect(rows.length === 1, `saved once, got ${rows.length}`);
+    expect(/heart rate/.test(rows[0].text) && rows[0].status === 'filed' && rows[0].issue_number > 0, 'the words are saved and wait under a number');
     await ctx.close();
   },
 

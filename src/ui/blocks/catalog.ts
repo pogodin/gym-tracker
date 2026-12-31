@@ -11,7 +11,7 @@ export interface GeneratedBlock {
   description: string;
   /** Block-specific props (enums or booleans only). */
   extra?: z.ZodRawShape;
-  /** The ai-request issue this block was built for. */
+  /** Number of the request this block was built for (request_queue in the server's database). */
   issue: number;
 }
 

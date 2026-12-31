@@ -1,7 +1,7 @@
 name: worker
 # Deploys the gym-api Worker + D1 (docs/architecture §8). Dev on every push to main that touches it;
 # prod only by hand. Needs secret CLOUDFLARE_API_TOKEN (Workers Scripts: Edit, D1: Edit);
-# ANTHROPIC_API_KEY and GH_ISSUES_TOKEN are copied into Worker secrets when present.
+# ANTHROPIC_API_KEY is copied into the Worker's secrets when present.
 on:
   push:
     branches: [main]
@@ -82,9 +82,8 @@ jobs:
         working-directory: worker
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          GH_ISSUES_TOKEN: ${{ secrets.GH_ISSUES_TOKEN }}
         run: |
-          for s in ANTHROPIC_API_KEY GH_ISSUES_TOKEN; do
+          for s in ANTHROPIC_API_KEY; do
             if [ -n "${!s}" ]; then printf '%s' "${!s}" | npx wrangler secret put "$s" --env "$TARGET"; else echo "::warning::$s not set"; fi
           done
       - name: Smoke test (the new version answers and reads the database)

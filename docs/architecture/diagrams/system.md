@@ -7,16 +7,13 @@ What runs where, and who talks to whom. Hand-written; the marker above the pictu
 flowchart BT
   subgraph CF["Cloudflare"]
     W["Worker gym-api<br/>POST /sync · POST /ai/layout<br/>POST /exercises/muscles<br/>DELETE /account · GET /health<br/>GET /privacy · GET /delete-account"]
-    D1[("D1 database<br/>row, user_seq,<br/>ai_usage, ai_request,<br/>exercise_muscles,<br/>server_state")]
+    D1[("D1 database<br/>row, user_seq,<br/>ai_usage, ai_request,<br/>request_queue,<br/>exercise_muscles,<br/>server_state")]
     KV[("KV<br/>nightly copies of D1,<br/>30 days")]
     W --- D1
     D1 -.->|"backup.yml"| KV
   end
   subgraph AN["Anthropic"]
     CL["Claude API<br/>layout assistant,<br/>muscles of unknown exercises"]
-  end
-  subgraph GH["GitHub"]
-    IS["Issues labeled ai-request<br/>in a private repository"]
   end
   subgraph FB["Firebase"]
     AU["Auth<br/>anonymous, Google, email"]
@@ -35,7 +32,6 @@ flowchart BT
     UI -.-> NO
   end
   W -->|"request + block catalog;<br/>exercise names"| CL
-  W -->|"unmet request, anonymous"| IS
   W -.->|"verify ID token<br/>with public keys"| AU
   SY -->|"HTTPS + ID token"| W
   FE -->|"assistant: text, screen, layout;<br/>names of unknown exercises<br/>never sets or weights"| W
@@ -46,6 +42,6 @@ flowchart BT
 ## Reading it
 
 - **The phone works alone.** Every screen reads and writes local SQLite. The cloud is needed only for sync between devices, for the assistant and to learn the muscles of exercises outside the catalogue (TP-8).
-- **One door to the cloud.** The app talks only to the Worker (and to Firebase to sign in). The Claude key and the GitHub token exist only in the Worker.
+- **One door to the cloud.** The app talks only to the Worker (and to Firebase to sign in). The Claude key exists only in the Worker.
 - **Identity.** Every install signs in anonymously, so it has a user id for the assistant's daily limit. Sync turns on after the user links Google or email; the Worker refuses `/sync` from an anonymous login.
 - **Not built yet:** Apple sign-in (waits for the iOS release).

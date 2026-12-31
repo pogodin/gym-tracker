@@ -40,9 +40,3 @@ export function isAnonymous(claim: unknown): boolean {
   const { sign_in_provider: provider, identities } = (claim ?? {}) as { sign_in_provider?: string; identities?: Record<string, unknown> };
   return provider === 'anonymous' && Object.keys(identities ?? {}).length === 0;
 }
-
-/** Stable anonymous id for issues and logs: never the raw uid (AI-5). */
-export async function anonId(uid: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`gym-tracker:${uid}`));
-  return Array.from(new Uint8Array(digest).slice(0, 6), (b) => b.toString(16).padStart(2, '0')).join('');
-}

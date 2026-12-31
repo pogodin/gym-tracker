@@ -70,7 +70,7 @@ it('AI-6: a phone that died before confirming does not lose the request', async 
   expect(await pending()).toEqual(['week']);
 });
 
-it('AI-6: when the assistant cannot place the block, no second issue is filed', async () => {
+it('AI-6: when the assistant cannot place the block, it is not saved a second time', async () => {
   await ask('week', { text: 'something it has no recorded answer for' });
   expect(await (await deliver('week')).json()).toEqual({ kind: 'cannot' });
   expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM ai_request').first<{ n: number }>())?.n).toBe(1);

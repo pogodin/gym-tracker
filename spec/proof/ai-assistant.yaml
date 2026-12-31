@@ -93,61 +93,53 @@ AI-5:
       file: worker/src/index.ts
       find: "const sent = filed.status !== 'not_filed';"
       replace: "const sent = false;"
-  - case: "A request nobody can fulfil yet is filed on GitHub."
+  - case: "A request nobody can fulfil yet is saved on the server, and nothing goes to another one."
     level: unit
     check: worker/test/worker.test.ts
-    test: "AI-4/AI-5: unmet request is answered honestly and filed"
+    test: "AI-4/AI-5: unmet request is answered honestly and saved, and nothing leaves the server"
     break:
       file: worker/src/index.ts
       find: "if (answer.kind === 'cannot' && answer.noIssue) {"
       replace: "if (answer.kind === 'cannot') {"
-  - case: "The issue names an anonymous id and the user's words."
+  - case: "The words are deleted with the account."
     level: unit
     check: worker/test/worker.test.ts
-    test: "issue body has no personal data: words, screen, versions, anonymous id only"
+    test: "the words go away with the account, and the number is not given again"
     break:
-      file: worker/src/issues.ts
-      find: "`**User:** anon-${anon}`"
-      replace: "`**User:** ${anon}`"
-  - case: "Text from the app cannot mention people."
+      file: worker/src/sync.ts
+      find: "db.prepare('DELETE FROM ai_request WHERE user_id = ?').bind(uid),"
+      replace: ""
+  - case: "The same request within 7 days counts as a repeat."
     level: unit
     check: worker/test/worker.test.ts
-    test: "text from the app cannot mention people or break out of its line"
+    test: "files once, then a repeat for the same request within 7 days, max 5 per user per day"
     break:
-      file: worker/src/issues.ts
-      find: "text.replace(/[\\r\\n`]+/g, ' ')"
-      replace: "text"
-  - case: "The same request within 7 days becomes a \"+1\"."
-    level: unit
-    check: worker/test/worker.test.ts
-    test: "files once, then +1 for the same request within 7 days, max 5 per user per day"
-    break:
-      file: worker/src/issues.ts
+      file: worker/src/requests.ts
       find: "now - WEEK_MS"
       replace: "now"
   - case: "The same words on another screen are another request."
     level: unit
     check: worker/test/worker.test.ts
-    test: "the same words on another screen are another request, with an issue of its own"
+    test: "the same words on another screen are another request, with a number of its own"
     break:
-      file: worker/src/issues.ts
+      file: worker/src/requests.ts
       find: "WHERE norm_text = ? AND screen = ? AND"
       replace: "WHERE norm_text = ? AND ? IS NOT NULL AND"
   - case: "At most 5 a day per user."
     level: unit
     check: worker/test/worker.test.ts
-    test: "files once, then +1 for the same request within 7 days, max 5 per user per day"
+    test: "files once, then a repeat for the same request within 7 days, max 5 per user per day"
     break:
-      file: worker/src/issues.ts
-      find: "mine < MAX_ISSUES_PER_DAY &&"
+      file: worker/src/requests.ts
+      find: "mine < MAX_REQUESTS_PER_DAY &&"
       replace: "mine < 1000 &&"
   - case: "At most 20 a day for everybody."
     level: unit
     check: worker/test/worker.test.ts
     test: "files at most 20 a day for all users together"
     break:
-      file: worker/src/issues.ts
-      find: "all < MAX_ISSUES_PER_DAY_ALL"
+      file: worker/src/requests.ts
+      find: "all < MAX_REQUESTS_PER_DAY_ALL"
       replace: "all < 1000"
 
 AI-6:

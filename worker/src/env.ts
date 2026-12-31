@@ -8,8 +8,6 @@ export interface Env {
   AI_MODE?: string;
   ANTHROPIC_API_KEY?: string;
   AI_MODEL?: string;
-  GH_ISSUES_TOKEN?: string;
-  GH_REPO?: string;
   ENVIRONMENT?: string;
   /** Public address on the privacy policy and the account deletion page (AC-11). */
   CONTACT_EMAIL?: string;

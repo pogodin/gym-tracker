@@ -36,25 +36,23 @@ export const privacyPage = (email: string) => page('Gym Tracker privacy policy',
 <p>Everything is sent over an encrypted connection.</p>
 
 <h2>Requests the assistant cannot do</h2>
-<p>If the assistant cannot do what you ask, your request is saved in our private list of planned work on GitHub, so that we can build it. The entry has your words, the screen name, the app version and a code made from your user ID. It does not have your name or email. Please do not type personal information to the assistant.</p>
+<p>If the assistant cannot do what you ask, your request is saved on our server, so that we can build it. An AI model from Anthropic reads the words and the screen name to decide what to build; it does not get your name, email or user ID. Please do not type personal information to the assistant.</p>
 
 <h2>Companies that process data for us</h2>
 <ul>
 <li><strong>Google Firebase</strong>: sign-in and crash reports.</li>
 <li><strong>Cloudflare</strong>: our server, database and backup copies.</li>
-<li><strong>Anthropic</strong>: the AI model behind the assistant and the exercise muscles. It receives the request or the exercise name, not your name or email.</li>
-<li><strong>GitHub</strong>: the private list described above.</li>
+<li><strong>Anthropic</strong>: the AI model that answers the assistant, reads saved requests and finds the muscles of exercises. It receives the request or the exercise name, not your name or email.</li>
 </ul>
 <p>These companies may process data outside your country, including in the United States. We may also disclose data if the law requires it.</p>
 
 <h2>How long data is kept</h2>
 <ul>
-<li>Account data: until you delete it or your account.</li>
+<li>Account data and saved assistant requests: until you delete your account.</li>
 <li>Backup copies of our server: 30 days.</li>
 <li>Crash reports: Google starts removing them after 90 days.</li>
 <li>Sign-in data: Google removes it from its systems within 180 days after the account is deleted. IP addresses are kept for a few weeks.</li>
 <li>Names of unknown exercises: kept without a link to you, so that the answer can be reused.</li>
-<li>Requests in our private list on GitHub: until we remove them. Write to us and we will remove yours.</li>
 </ul>
 
 <h2>Your choices</h2>
@@ -79,5 +77,5 @@ export const deleteAccountPage = (email: string) => page('Delete your Gym Tracke
 <h2>What is deleted</h2>
 <p>Your login, workouts, programs, exercises, settings, layout and stored assistant requests.</p>
 <h2>What stays for a while</h2>
-<p>Backup copies of our server, up to 30 days, and Google's own copies of sign-in data, up to 180 days. Requests in our private list on GitHub have no name or email; ask in the same message and we will remove them too.</p>
+<p>Backup copies of our server, up to 30 days, and Google's own copies of sign-in data, up to 180 days.</p>
 <p><a href="/privacy">Privacy policy</a></p>`);

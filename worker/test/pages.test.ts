@@ -14,7 +14,7 @@ describe('AC-11: public pages', () => {
     const html = await res.text();
     expect(html).toContain('<h1>Gym Tracker privacy policy</h1>');
     expect(html).toContain('mailto:help@example.com');
-    expect(html).toContain('saved in our private list');
+    expect(html).toContain('your request is saved on our server');
   });
 
   it('the page about deleting an account says how to do it without the app', async () => {

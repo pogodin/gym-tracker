@@ -1,5 +1,5 @@
 // AI-6: a request that needed a new block is done for the person who asked, once their app has that block.
-// The block's catalogue entry names the issue it was built for, and the issue names the requests: nothing has to be
+// The block's catalogue entry names the request number it was built for, and equal requests share a number (issue_number): nothing has to be
 // marked by hand at a release.
 import { z } from 'zod';
 import { GENERATED_CATALOG } from '../../src/ui/blocks/catalog';
@@ -28,7 +28,7 @@ const WAITING = `user_id = ?1 AND status IN ('filed', 'duplicate', 'fulfilled') 
 
 export interface PendingRequest { id: string; text: string }
 
-/** The user's requests this app version can do, oldest first. Asking twice for one thing (one issue) counts once. */
+/** The user's requests this app version can do, oldest first. Asking twice for one thing (one number) counts once. */
 export async function pendingRequests(db: D1Database, uid: string, catalogVersion: number, now = Date.now()): Promise<PendingRequest[]> {
   const { results } = await db.prepare(
     `SELECT id, text, MAX(created_at) AS asked_at FROM ai_request WHERE ${WAITING} GROUP BY issue_number ORDER BY asked_at LIMIT ${MAX_AT_ONCE}`)
@@ -48,7 +48,7 @@ export async function claimRequest(db: D1Database, uid: string, req: z.infer<typ
   return { text: row.text, screen: row.screen, builtBlocks: blocksOf(req.catalogVersion).filter((b) => b.issue === row.issue_number).map((b) => b.id) };
 }
 
-/** The phone has told the user: every request of theirs behind the same issue is done. */
+/** The phone has told the user: every request of theirs with the same number is done. */
 export async function finishRequest(db: D1Database, uid: string, id: string) {
   await db.prepare(
     `UPDATE ai_request SET status = 'applied' WHERE user_id = ?1 AND issue_number = (SELECT issue_number FROM ai_request WHERE id = ?2 AND user_id = ?1 AND status = 'fulfilled')`)
