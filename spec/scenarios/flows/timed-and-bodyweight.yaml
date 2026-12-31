@@ -1,5 +1,5 @@
 # WR-11: a timed exercise records seconds, a bodyweight exercise records reps without weight.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

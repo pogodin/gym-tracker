@@ -1,5 +1,5 @@
 # WR-18, AC-8: with kg chosen, the plate calculator in a workout uses the kg bar and the kg plates.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

@@ -1,5 +1,5 @@
 # TP-1: exercises of a template are reordered, and it is renamed.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [templates]
 ---
 - launchApp: { clearState: true }

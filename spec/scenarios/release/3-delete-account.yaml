@@ -1,6 +1,6 @@
 # AC-6: delete the account with everything in the cloud. Also cleans up after the other flows.
 androidWebViewHierarchy: devtools
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 ---
 - stopApp
 - launchApp

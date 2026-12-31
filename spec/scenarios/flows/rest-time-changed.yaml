@@ -1,5 +1,5 @@
 # WR-14, WR-21: the rest time is changed with +15 and by typing, and remembered for the exercise; elapsed time runs.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

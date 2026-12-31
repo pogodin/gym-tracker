@@ -1,5 +1,5 @@
 # WR-10, HI-1, PR-4: a set whose reps are changed to 0, or emptied, is not done any more and counts nowhere.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

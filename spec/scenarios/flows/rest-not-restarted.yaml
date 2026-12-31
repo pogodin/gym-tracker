@@ -1,5 +1,5 @@
 # WR-13: correcting the reps of a set that is already done does not start another rest.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

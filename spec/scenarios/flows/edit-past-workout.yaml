@@ -1,5 +1,5 @@
 # HI-2, HI-3: edit a finished workout; previous version is kept and restorable.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [history]
 ---
 - launchApp: { clearState: true }

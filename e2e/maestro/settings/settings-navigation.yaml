@@ -1,7 +1,7 @@
 # Settings Navigation
 # User navigates to settings and views options
 
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags:
   - settings
 ---

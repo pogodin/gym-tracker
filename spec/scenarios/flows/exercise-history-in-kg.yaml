@@ -1,5 +1,5 @@
 # AC-3, PR-5: after switching to kg, the list of past sets of an exercise is in kg too.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [settings]
 ---
 - launchApp: { clearState: true }

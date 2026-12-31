@@ -1,6 +1,6 @@
 # After a cold launch, wait for the first screen; restart the app once if the WebView stayed blank.
 androidWebViewHierarchy: devtools
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 ---
 - extendedWaitUntil: { visible: { id: "start-workout" }, timeout: 30000, optional: true }
 - runFlow:

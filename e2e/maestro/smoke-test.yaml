@@ -1,7 +1,7 @@
 # Full Smoke Test - Complete User Journey
 # Tests the entire app flow from template creation to workout completion
 
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags:
   - smoke
   - critical

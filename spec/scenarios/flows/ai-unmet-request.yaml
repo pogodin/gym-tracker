@@ -1,5 +1,5 @@
 # AI-4: a request no block can do gets an honest answer and is sent to the developer.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [ai]
 ---
 - launchApp: { clearState: true }

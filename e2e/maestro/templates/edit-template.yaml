@@ -1,7 +1,7 @@
 # Edit Existing Template
 # User modifies an existing workout template
 
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags:
   - templates
 ---

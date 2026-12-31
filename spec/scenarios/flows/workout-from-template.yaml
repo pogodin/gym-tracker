@@ -1,5 +1,5 @@
 # WR-9, WR-10, WR-13, WR-19: log a workout from a template; second workout shows previous values.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

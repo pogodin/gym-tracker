@@ -1,5 +1,5 @@
 # AC-3: lb by default; switching to kg converts past data without re-entry.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [settings]
 ---
 - launchApp: { clearState: true }

@@ -1,7 +1,7 @@
 # Start Workout from Template
 # User starts a workout session from an existing template
 
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags:
   - workout
   - smoke

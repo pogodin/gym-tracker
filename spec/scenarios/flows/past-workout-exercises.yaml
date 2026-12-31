@@ -1,5 +1,5 @@
 # HI-1, HI-2, WR-20: a finished workout shows which sets were not done; exercises can be added to it and removed.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [history]
 ---
 - launchApp: { clearState: true }

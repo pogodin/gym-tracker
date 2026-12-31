@@ -1,5 +1,5 @@
 # AC-11: the privacy policy is one tap away in Profile.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [settings]
 ---
 - launchApp: { clearState: true }

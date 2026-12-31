@@ -1,6 +1,6 @@
 # WR-2, WR-4, WR-5: the first workout of a template has its exercises and no sets; a new set takes the weight and the
 # number that follow the last one, also after a set in the middle was removed.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

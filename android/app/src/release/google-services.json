@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:133572176184:android:9b042be35250d306bfb9cd",
+        "mobilesdk_app_id": "1:133572176184:android:b43f7b9fd4313e7fbfb9cd",
         "android_client_info": {
-          "package_name": "com.gymtracker.app"
+          "package_name": "ai.pogodin.gymtracker"
         }
       },
       "oauth_client": [

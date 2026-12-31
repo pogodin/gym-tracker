@@ -3,7 +3,7 @@
 # Firebase has no way to ask what arrived, so this reads what the SDK says in the phone's log.
 # Usage: scripts/release-check/crash-report.sh   (the app is installed, an emulator is running)
 set -uo pipefail
-APP=com.gymtracker.app
+APP=ai.pogodin.gymtracker
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 cd "$(dirname "$0")"
 

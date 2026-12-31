@@ -3,8 +3,8 @@
 
 # App identifiers
 appId:
-  android: com.gymtracker.app
-  ios: com.gymtracker.app
+  android: ai.pogodin.gymtracker
+  ios: ai.pogodin.gymtracker
 
 # Default settings
 executionOrder:

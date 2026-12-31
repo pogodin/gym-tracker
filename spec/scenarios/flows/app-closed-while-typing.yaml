@@ -1,5 +1,5 @@
 # WR-22: the app is stopped while a number is being typed; on reopening, every set is still there.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

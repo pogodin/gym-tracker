@@ -1,5 +1,5 @@
 # TP-4, HI-4, HI-5: deleting a template keeps its workouts; deleted items go to trash and can be restored.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [templates, history]
 ---
 - launchApp: { clearState: true }

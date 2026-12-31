@@ -1,5 +1,5 @@
 # WR-7, WR-6, WR-10: a workout without a template; exercises are reordered and removed, a set is removed.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

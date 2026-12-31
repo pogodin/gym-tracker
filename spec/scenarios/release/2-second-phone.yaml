@@ -1,6 +1,6 @@
 # AC-2: the same account on an empty phone shows the workout, so the first phone's data reached the server.
 androidWebViewHierarchy: devtools
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 ---
 - launchApp: { clearState: true }
 - runFlow: _ready.yaml

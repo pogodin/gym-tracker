@@ -1,7 +1,7 @@
 # Log Exercise Sets
 # User logs weight and reps for exercise sets during workout
 
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags:
   - workout
 ---

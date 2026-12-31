@@ -7,17 +7,17 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:683419063930:android:36ff089632b72ea40f0dc3",
+        "mobilesdk_app_id": "1:683419063930:android:ac00f7cd3ae87f7b0f0dc3",
         "android_client_info": {
-          "package_name": "com.gymtracker.app"
+          "package_name": "ai.pogodin.gymtracker"
         }
       },
       "oauth_client": [
         {
-          "client_id": "683419063930-qujfckg52mt1jf2ut8vsgigp0v2tdtk9.apps.googleusercontent.com",
+          "client_id": "683419063930-ckdfce6d83593nllprvcl09i511ermhi.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.gymtracker.app",
+            "package_name": "ai.pogodin.gymtracker",
             "certificate_hash": "2ec294682e2175146c9904d16e52999e7e8e3b44"
           }
         },

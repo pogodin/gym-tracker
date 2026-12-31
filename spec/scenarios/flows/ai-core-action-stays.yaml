@@ -1,6 +1,6 @@
 # AI-7, AI-9, AI-3: the assistant cannot take away the Finish button; its changes leave the workout as it was and are still
 # there after a restart. Runs with AI_MODE=recorded on the Worker.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [ai]
 ---
 - launchApp: { clearState: true }

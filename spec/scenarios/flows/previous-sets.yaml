@@ -1,6 +1,6 @@
 # WR-1, WR-9, WR-10: an exercise done before opens with last time's sets; only entered reps count;
 # a skipped set comes back; "Last time" stays visible next to other numbers.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

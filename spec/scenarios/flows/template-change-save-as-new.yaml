@@ -1,5 +1,5 @@
 # WR-12: "Save as new template" creates a second template and leaves the first as it was.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout, templates]
 ---
 - launchApp: { clearState: true }

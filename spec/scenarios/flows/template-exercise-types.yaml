@@ -1,5 +1,5 @@
 # TP-5, WR-11: the type picked for a new exercise in the template editor is saved and decides what a workout records.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [templates]
 ---
 - launchApp: { clearState: true }

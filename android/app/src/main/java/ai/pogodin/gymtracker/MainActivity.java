@@ -1,4 +1,4 @@
-package com.gymtracker.app;
+package ai.pogodin.gymtracker;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

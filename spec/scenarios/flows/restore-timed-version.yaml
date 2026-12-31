@@ -1,5 +1,5 @@
 # HI-3, WR-11: restoring an earlier version of a workout brings back the seconds of a timed exercise.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [history]
 ---
 - launchApp: { clearState: true }

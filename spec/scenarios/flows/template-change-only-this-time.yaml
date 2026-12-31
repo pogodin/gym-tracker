@@ -1,5 +1,5 @@
 # WR-12: "Only this time" leaves the template as it was; the workout keeps the added exercise.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout, templates]
 ---
 - launchApp: { clearState: true }
