@@ -11,5 +11,5 @@ d1_databases = [{ binding = "DB", database_name = "gym-tracker-dev", database_id
 
 [env.prod]
 name = "gym-api-prod"
-vars = { ENVIRONMENT = "prod", AI_MODE = "live", FIREBASE_PROJECT_ID = "gym-tracker-prod", GH_REPO = "pogodin/gym-tracker" }
+vars = { ENVIRONMENT = "prod", AI_MODE = "live", FIREBASE_PROJECT_ID = "gym-tracker-prod-a7562", GH_REPO = "pogodin/gym-tracker" }
 d1_databases = [{ binding = "DB", database_name = "gym-tracker-prod", database_id = "REPLACED_BY_CI", migrations_dir = "migrations" }]
