@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "pr": 155,
+  "sha": "466e81f9e6e5f2e1e673f6116616c1b22dcaec44",
+  "unchanged": 20,
+  "screens": [
+    {
+      "name": "profile",
+      "title": "Profile",
+      "share": 0.00389,
+      "regions": [
+        {
+          "x": 0.3359,
+          "y": 0.5249,
+          "w": 0.3333,
+          "h": 0.0782
+        }
+      ],
+      "before": {
+        "file": "profile-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "profile-after.png",
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "account-synced",
+      "title": "Account, after Sync now",
+      "share": 0.00389,
+      "regions": [
+        {
+          "x": 0.3359,
+          "y": 0.6576,
+          "w": 0.3333,
+          "h": 0.0782
+        }
+      ],
+      "before": {
+        "file": "account-synced-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "account-synced-after.png",
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "account-signed-out-unsaved",
+      "title": "Signed out without internet, some changes lost",
+      "share": 0.00389,
+      "regions": [
+        {
+          "x": 0.3359,
+          "y": 0.705,
+          "w": 0.3333,
+          "h": 0.0782
+        }
+      ],
+      "before": {
+        "file": "account-signed-out-unsaved-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "account-signed-out-unsaved-after.png",
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "account-signin",
+      "title": "Sign in",
+      "share": 0.00364,
+      "regions": [
+        {
+          "x": 0.3359,
+          "y": 0.5912,
+          "w": 0.3333,
+          "h": 0.0782
+        }
+      ],
+      "before": {
+        "file": "account-signin-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "account-signin-after.png",
+        "width": 390,
+        "height": 844
+      }
+    },
+    {
+      "name": "account",
+      "title": "Account",
+      "share": 0.00112,
+      "regions": [
+        {
+          "x": 0.3359,
+          "y": 0.5912,
+          "w": 0.3333,
+          "h": 0.0308
+        }
+      ],
+      "before": {
+        "file": "account-before.png",
+        "width": 390,
+        "height": 844
+      },
+      "after": {
+        "file": "account-after.png",
+        "width": 390,
+        "height": 844
+      }
+    }
+  ]
+}
