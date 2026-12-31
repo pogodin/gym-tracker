@@ -1,7 +1,7 @@
 # View Workout History
 # User navigates to history and views past workouts
 
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags:
   - history
   - smoke

@@ -1,5 +1,5 @@
 # WR-14: text that is not a time is ignored, and a time outside 15 s to 60 min is brought into that range, on the real timer.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

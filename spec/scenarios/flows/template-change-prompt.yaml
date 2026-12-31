@@ -1,5 +1,5 @@
 # WR-12: adding an exercise mid-workout asks whether to update the template.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout, templates]
 ---
 - launchApp: { clearState: true }

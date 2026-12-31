@@ -1,5 +1,5 @@
 # WR-19, WR-8: "Cancel" asks first. Answering "Keep going" leaves the workout as it is, also after the app is reopened.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }

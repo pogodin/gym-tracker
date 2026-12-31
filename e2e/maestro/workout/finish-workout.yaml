@@ -1,7 +1,7 @@
 # Finish Workout Session
 # User completes workout and saves to history
 
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags:
   - workout
   - smoke

@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.gymtracker.app',
+  appId: 'ai.pogodin.gymtracker',
   appName: 'Gym Tracker',
   webDir: 'dist',
   plugins: {

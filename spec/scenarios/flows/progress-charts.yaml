@@ -1,5 +1,5 @@
 # PR-1, PR-3, PR-5: charts show the best weight and its change; exercises are picked; a name opens its history.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [progress]
 ---
 - launchApp: { clearState: true }

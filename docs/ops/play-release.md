@@ -16,8 +16,8 @@ It stops with a clear message when the upload key or the Firebase file is missin
 
 Only the owner of the accounts can do 1 to 4. Agents never see the key or its password.
 
-1. **Google Play developer account**, and in it the app `com.gymtracker.app` with Play App Signing (the default).
-2. **Firebase project `gym-tracker-prod-a7562`** (shown as `gym-tracker-prod`; set up on 2026-12-31): sign-in with email and Google, anonymous sign-in, an Android app `com.gymtracker.app`. Crashlytics starts by itself with the first launch of the build. Stay on the free Spark plan and never press "Upgrade" in Authentication: Identity Platform allows only 3,000 daily users for free. Its `google-services.json` goes to `android/app/src/release/google-services.json`; it is not a secret.
+1. **Google Play developer account**, and in it the app `ai.pogodin.gymtracker` with Play App Signing (the default); created on 2026-12-31. The package name can never change after the first upload; the first one, taken by another app, had to be replaced for this reason.
+2. **Firebase project `gym-tracker-prod-a7562`** (shown as `gym-tracker-prod`; set up on 2026-12-31): sign-in with email and Google, anonymous sign-in, an Android app `ai.pogodin.gymtracker`. Crashlytics starts by itself with the first launch of the build. Stay on the free Spark plan and never press "Upgrade" in Authentication: Identity Platform allows only 3,000 daily users for free. Its `google-services.json` goes to `android/app/src/release/google-services.json`; it is not a secret.
 3. **Upload key**, made on the owner's computer and kept in a password manager together with its password:
    `keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`
    In the GitHub environment `factory`: `ANDROID_UPLOAD_KEYSTORE` (the file in base64) and `ANDROID_UPLOAD_PASSWORD`. A lost upload key can be replaced through Google Play; the key Google signs with is kept by Google.

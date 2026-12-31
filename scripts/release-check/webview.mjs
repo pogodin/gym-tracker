@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
-const pid = adb('shell', 'pidof', 'com.gymtracker.app').split(' ')[0];
+const pid = adb('shell', 'pidof', 'ai.pogodin.gymtracker').split(' ')[0];
 adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
 const pages = await (await fetch('http://localhost:9333/json')).json();
 const page = pages.find((p) => p.type === 'page');

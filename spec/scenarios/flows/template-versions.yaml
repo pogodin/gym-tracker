@@ -1,5 +1,5 @@
 # TP-2, TP-3: duplicate a template; edits create versions; restoring an old version adds a new one.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [templates]
 ---
 - launchApp: { clearState: true }

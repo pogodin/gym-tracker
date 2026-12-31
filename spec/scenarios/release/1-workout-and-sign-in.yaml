@@ -1,7 +1,7 @@
 # AC-1, WR-13, WR-19, PR-1: log a workout signed out, then create an account with email.
 # Regression: Profile kept "Sign in" and nothing synced although the banner said "Signed in" (#46).
 androidWebViewHierarchy: devtools
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 ---
 - launchApp: { clearState: true }
 - runFlow: _ready.yaml

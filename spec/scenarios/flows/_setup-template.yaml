@@ -1,5 +1,5 @@
 # Shared sub-flow: create template ${NAME} with exercises ${EX1} and ${EX2}.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 ---
 - tapOn: { id: "start-workout" }
 - tapOn: "New template"

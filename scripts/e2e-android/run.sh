@@ -32,9 +32,9 @@ adb shell am force-stop com.google.android.apps.nexuslauncher || true
 sleep 20
 # The first launch after a cold boot is slow enough to lose the first tap of the first flow. Take that launch
 # here, outside any flow; every flow starts the app again from an empty state.
-adb shell am start -W -n com.gymtracker.app/.MainActivity
+adb shell am start -W -n ai.pogodin.gymtracker/.MainActivity
 sleep 20
-adb shell am force-stop com.gymtracker.app
+adb shell am force-stop ai.pogodin.gymtracker
 
 failed() { # names of the failed flows in a JUnit report
   python3 -c "import sys, xml.etree.ElementTree as E; print(' '.join(t.get('name') for t in E.parse(sys.argv[1]).iter('testcase') if t.find('failure') is not None or t.find('error') is not None))" "$1"

@@ -212,7 +212,7 @@ npm run test:e2e:cloud:ios
 ### Basic Syntax
 
 ```yaml
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 ---
 - launchApp
 - tapOn: "Button Text"

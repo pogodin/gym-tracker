@@ -1,7 +1,7 @@
 # Delete Workout Template
 # User deletes a workout template with confirmation
 
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags:
   - templates
 ---

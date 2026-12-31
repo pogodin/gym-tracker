@@ -1,7 +1,7 @@
 # Create New Workout Template
 # User creates a new workout template with exercises
 
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags:
   - templates
   - smoke

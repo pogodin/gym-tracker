@@ -1,5 +1,5 @@
 # TP-5, TP-6, TP-7: suggestions from the catalogue and from own exercises; a rest mark for a muscle trained today.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [templates]
 ---
 - launchApp: { clearState: true }

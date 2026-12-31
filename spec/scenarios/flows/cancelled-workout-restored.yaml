@@ -1,5 +1,5 @@
 # WR-19, HI-5: a cancelled workout goes to the trash and comes back to the journal with its sets.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout, history]
 ---
 - launchApp: { clearState: true }

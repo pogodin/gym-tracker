@@ -1,5 +1,5 @@
 # WR-17, WR-18: warm-up sets for a barbell exercise; plate calculator.
-appId: com.gymtracker.app
+appId: ai.pogodin.gymtracker
 tags: [workout]
 ---
 - launchApp: { clearState: true }
