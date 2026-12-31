@@ -45,14 +45,15 @@ The renderer fills each screen's slots from the config, falling back to defaults
 3. Worker calls Claude with the block catalog (cached prompt) and a tool with two outputs: `apply({ops, summary})` or `cannot({partialOps?, missing, summary})`. `ops` are JSON Patch operations on the layout config.
 4. Worker **validates**: patch applies, result passes every block schema, no locked block removed or hidden, size limit. Invalid → one retry with the error, then answered as `cannot`. Operations with a block that this app version does not have yet are not retried: the user is told to update, and nothing is filed.
 5. App applies ops as a new `layout_version` (source `ai`) and shows the result immediately (AI-2). **Undo** = new version equal to the previous one; **Reset** = new version equal to the default (AI-8). Nothing is ever overwritten.
-6. `cannot`: assistant tells the user what it did (partial) and that the request went to the developer (AI-4). The Worker files the request first and corrects the answer to what really happened: if nothing was filed (GitHub down, no token, per-user cap reached) the answer says the request could not be passed on, and the response carries `sent: false`.
+6. `cannot`: assistant tells the user what it did (partial) and that the request went to the developer (AI-4). The Worker files the request first and corrects the answer to what really happened: if nothing was filed (the database refused it, or a daily cap is reached) the answer says the request could not be passed on, and the response carries `sent: false`.
 
-<!-- spec: covers=worker/src/issues.ts -->
-## Unmet requests → GitHub issues (AI-5, AI-6)
+<!-- spec: covers=worker/src/requests.ts,worker/ops/requests.mjs -->
+## Unmet requests (AI-5, AI-6)
 
-- Worker stores `ai_request(id, user_id, text, screen, status, issue_number, fulfilled_in_version)` in D1 and files an issue in `pogodin/gym-tracker` with label `ai-request`: the user's words, screen, catalog version, anonymous id (hash of uid). No names, emails or workout data.
-- **Dedupe**: same normalized text + screen within 7 days adds a "+1 (anon id)" comment instead of a new issue. Max 5 issues or comments per user per day, and 20 for all users together, because the repository is public and logins are free to create. Text that comes from the app is written as inline code, so it cannot @mention anyone or add links.
-- Factory picks up `ai-request` issues; a new block goes through the normal gates. Its catalog entry names the issue it was built for.
+- The Worker saves the request in D1. `ai_request` holds the user's words, the screen, what was missing and the user id; `request_queue` holds a number and a state (`new`, `started`, `pr`, `declined`, `needs-owner`, `failed`), no words. `ai_request.issue_number` points to it (the name is older than the queue).
+- **Nothing is public.** This repository is, so the words never become an issue and are never printed by a run. They are deleted with the account; the number stays.
+- **Dedupe**: the same normalized text + screen within 7 days gets the number of the first one. Max 5 requests per user per day, and 20 for all users together, because logins are free to create.
+- The request loop takes the oldest new number with `worker/ops/requests.mjs`; a new block goes through the normal gates. Its catalog entry names the number it was built for.
 - An app that has the block asks for the user's waiting requests when it starts, has each one answered against the current layout, applies it as a layout version with source `app_update`, and tells the user (AI-6). Only that user's config changes. How: [ai-request-loop.md](ai-request-loop.md#back-to-the-person-who-asked-ai-6).
 
 ## Tests

@@ -47,10 +47,10 @@ Conflict rules applied on the phone when a pulled row arrives:
 
 These rules are checked by a randomized test (`src/sync/convergence.test.ts`): 100 seeded runs of random offline edits and syncs on two devices must leave both, and a newly signed-in third device, with identical data. `src/sync/convergenceDeletes.test.ts` does the same with everything that deletes for good. `src/sync/everythingOnTwoPhones.test.ts` does it with every kind of write (`src/sync/testing/steps.ts`), a connection that loses requests and clocks that differ. Phones on different app versions are covered by `src/sync/versions.test.ts`.
 
-<!-- spec: covers=src/features/assistant.ts,worker/src/ai.ts,worker/src/issues.ts -->
+<!-- spec: covers=src/features/assistant.ts,worker/src/ai.ts,worker/src/requests.ts -->
 ## 2. An assistant request
 
-Code: `src/features/assistant.ts`, `worker/src/ai.ts`, `worker/src/issues.ts`.
+Code: `src/features/assistant.ts`, `worker/src/ai.ts`, `worker/src/requests.ts`.
 
 ```mermaid
 sequenceDiagram
@@ -58,7 +58,7 @@ sequenceDiagram
   participant A as App
   participant W as Worker /ai/layout
   participant C as Claude
-  participant G as GitHub issues
+  participant D as D1
   U->>A: "remove the rest timer"
   A->>W: text, screen, layout config, catalog version (no workout data)
   W->>W: daily limit: 20 per user per local day<br/>(day from the Worker's clock + phone time zone)
@@ -73,9 +73,9 @@ sequenceDiagram
       A->>A: apply patch, validate again,<br/>save as a new layout version
       A-->>U: screen changes at once, undo available
     else would remove a core action
-      W-->>A: cannot + explanation (no issue filed)
+      W-->>A: cannot + explanation (nothing saved)
     else no block can do it
-      W->>G: issue "AI request: ..." (anonymous id, deduplicated, max 5 per user and 20 in total per day)
+      W->>D: save the words, give a number (deduplicated, max 5 per user and 20 in total per day)
       W-->>A: cannot + what was possible + request id + sent yes/no
       A-->>U: honest answer: sent to the developer,<br/>or "could not pass it on, ask again later" if filing failed
     end

@@ -1,6 +1,9 @@
 // Worker API client. The base URL comes from the build (VITE_API_URL); auth is added once sign-in lands.
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 
+/** AC-11: the policy is a page of the same server the app talks to. */
+export const PRIVACY_URL = `${BASE}/privacy`;
+
 export const apiConfigured = () => BASE !== '';
 
 type TokenProvider = (fresh?: boolean) => Promise<string | null>;

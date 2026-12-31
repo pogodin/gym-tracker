@@ -8,7 +8,8 @@ import { verifyRequest } from './auth';
 import { deleteAccountData, MAX_ROW_CHARS, MAX_SYNC_BYTES, sync, syncRequest } from './sync';
 import { aiRequest, answerRequest, addUsage, honestSummary, layoutTooLarge, MAX_AI_BYTES, quotaDay, retryAt, takeGlobalQuota, takeQuota } from './ai';
 import { claimRequest, deliveredRequest, deliverRequest, finishRequest, pendingRequests } from './deliver';
-import { fileUnmetRequest } from './issues';
+import { fileUnmetRequest, pretendToFile } from './requests';
+import { deleteAccountPage, privacyPage } from './pages';
 import { classifyMuscles, lookUpMuscles, MAX_MUSCLES_BYTES, musclesRequest } from './muscles';
 
 export const app = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -26,6 +27,11 @@ app.get('/health', async (c) => {
     return c.json({ ok: false, env, error: 'database' }, 503);
   }
 });
+
+// AC-11: public pages, linked from Google Play and from the app's Profile.
+for (const [path, render] of [['/privacy', privacyPage], ['/delete-account', deleteAccountPage]] as const) {
+  app.get(path, (c) => (c.env.CONTACT_EMAIL ? c.html(render(c.env.CONTACT_EMAIL)) : c.text('This page is not set up yet.', 503)));
+}
 
 const auth = createMiddleware<{ Bindings: Env; Variables: Vars }>(async (c, next) => {
   const who = await verifyRequest(c.req.header('authorization'), c.env, c.env.AI_MODE === 'recorded' || c.req.header('x-ai-mode') === 'recorded');
@@ -86,12 +92,11 @@ app.post('/ai/layout', async (c) => {
     return c.json({ kind: 'cannot', partialOps: [], summary: answer.summary });
   }
   if (answer.kind === 'cannot') {
-    // Acceptance runs against a real deployment (recorded header, live Worker) must not file real issues,
-    // yet they check the answer a user gets when filing works: GitHub is played by a stand-in.
-    const pretend = recorded && c.env.AI_MODE !== 'recorded';
-    const filed = await fileUnmetRequest(pretend ? { ...c.env, GH_ISSUES_TOKEN: 'pretend' } : c.env, c.env.DB, uid, {
+    // Acceptance runs against a real deployment (recorded header, live Worker) must not put work in the queue.
+    const file = recorded && c.env.AI_MODE !== 'recorded' ? pretendToFile : fileUnmetRequest;
+    const filed = await file(c.env.DB, uid, {
       text: req.text, screen: req.screen, missing: answer.missing, catalogVersion: req.catalogVersion, appVersion: req.appVersion,
-    }, Date.now(), pretend ? async () => ({}) : undefined);
+    }).catch(() => ({ id: undefined, status: 'not_filed' }));
     const sent = filed.status !== 'not_filed';
     return c.json({ kind: 'cannot', partialOps: answer.partialOps ?? [], summary: honestSummary(answer.summary, sent), requestId: filed.id, sent });
   }

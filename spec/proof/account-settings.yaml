@@ -444,3 +444,28 @@ AC-10:
       file: src/platform/crashes.ts
       find: "const MAX_PER_START = 20;"
       replace: "const MAX_PER_START = 2000;"
+
+AC-11:
+  - case: "Profile links to the privacy policy."
+    level: flow
+    check: spec/scenarios/flows/privacy-policy.yaml
+    break:
+      file: src/ui/screens/Profile.tsx
+      find: ">Privacy policy</a>"
+      replace: "></a>"
+  - case: "The policy opens without signing in and names an address."
+    level: unit
+    check: worker/test/pages.test.ts
+    test: "the privacy policy opens without a login and names who to write to"
+    break:
+      file: worker/src/index.ts
+      find: "['/privacy', privacyPage], "
+      replace: ""
+  - case: "The page about deleting an account says how to do it without the app."
+    level: unit
+    check: worker/test/pages.test.ts
+    test: "the page about deleting an account says how to do it without the app"
+    break:
+      file: worker/src/pages.ts
+      find: "<h2>Without the app</h2>"
+      replace: ""

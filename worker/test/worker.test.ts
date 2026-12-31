@@ -4,7 +4,7 @@ import { fakeD1 } from './fakeD1';
 import type { Env } from '../src/env';
 import { DEFAULT_LAYOUT } from '../../src/ui/layout/defaultLayout';
 import { applyPatch } from '../../src/ui/layout/patch';
-import { fileUnmetRequest, issueBody, MAX_ISSUES_PER_DAY, MAX_ISSUES_PER_DAY_ALL } from '../src/issues';
+import { fileUnmetRequest, MAX_REQUESTS_PER_DAY, MAX_REQUESTS_PER_DAY_ALL } from '../src/requests';
 import { addUsage, DAILY_LIMIT, GLOBAL_DAILY_TOKENS, honestSummary, lockedRefusal, MAX_AI_BYTES, quotaDay, takeGlobalQuota } from '../src/ai';
 import { isAnonymous, verifyRequest } from '../src/auth';
 import { sync } from '../src/sync';
@@ -140,8 +140,8 @@ describe('AI assistant', () => {
     }
   });
 
-  it('recorded acceptance runs against a live deployment get the "sent" answer but never file real issues', async () => {
-    const e = await env({ AI_MODE: 'live', GH_ISSUES_TOKEN: 'x' });
+  it('recorded acceptance runs against a live deployment get the "sent" answer but never put work in the queue', async () => {
+    const e = await env({ AI_MODE: 'live' });
     const spy = vi.spyOn(globalThis, 'fetch');
     try {
       const res = await app.request('/ai/layout', { method: 'POST', headers: { authorization: 'Bearer test:alice', 'content-type': 'application/json', 'x-ai-mode': 'recorded' }, body: JSON.stringify(ai('show my heart rate during the workout')) }, e);
@@ -150,13 +150,14 @@ describe('AI assistant', () => {
       expect(answer.summary).toMatch(/sent.*developer/); // what spec/scenarios/flows/ai-unmet-request.yaml looks for
       expect(spy).not.toHaveBeenCalled();
       expect((await e.DB.prepare('SELECT issue_number FROM ai_request').first<{ issue_number: number | null }>())?.issue_number).toBeNull();
+      expect((await e.DB.prepare('SELECT COUNT(*) AS n FROM request_queue').first<{ n: number }>())?.n).toBe(0);
     } finally {
       spy.mockRestore();
     }
   });
 
   it('a live dev Worker rejects test logins unless the request asks for recorded answers', async () => {
-    const e = await env({ AI_MODE: 'live', GH_ISSUES_TOKEN: 'x', ANTHROPIC_API_KEY: 'x' });
+    const e = await env({ AI_MODE: 'live', ANTHROPIC_API_KEY: 'x' });
     const spy = vi.spyOn(globalThis, 'fetch');
     try {
       const res = await app.request('/ai/layout', { method: 'POST', headers: { authorization: 'Bearer test:mallory', 'content-type': 'application/json' }, body: JSON.stringify(ai('show my heart rate during the workout')) }, e);
@@ -175,8 +176,8 @@ describe('AI assistant', () => {
     expect(res.status).toBe(401);
   });
 
-  it('AI-9: a refused core-action request is not filed as a GitHub issue', async () => {
-    const e = await env({ GH_ISSUES_TOKEN: 'x' });
+  it('AI-9: a refused core-action request is not saved', async () => {
+    const e = await env();
     const spy = vi.spyOn(globalThis, 'fetch');
     try {
       await call(e, '/ai/layout', ai('remove the finish button'));
@@ -256,94 +257,78 @@ describe('AI assistant', () => {
     expect(quotaDay(Date.parse('2026-12-20T12:00:00Z'), 900)).toBe(quotaDay(Date.parse('2026-12-20T12:00:00Z'), 720));
   });
 
-  it('AI-4/AI-5: unmet request is answered honestly and filed', async () => {
-    const e = await env({ GH_ISSUES_TOKEN: 't' });
-    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ number: 7 }), { status: 201 }));
+  it('AI-4/AI-5: unmet request is answered honestly and saved, and nothing leaves the server', async () => {
+    const e = await env();
+    const spy = vi.spyOn(globalThis, 'fetch');
     try {
       const res = await (await call(e, '/ai/layout', ai('show my heart rate during the workout'))).json() as { kind: string; summary: string; sent: boolean };
       expect(res.kind).toBe('cannot');
       expect(res.sent).toBe(true);
       expect(res.summary).toMatch(/sent.*developer/);
-      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy).not.toHaveBeenCalled();
+      expect(await e.DB.prepare('SELECT r.text, r.screen, q.state FROM ai_request r JOIN request_queue q ON q.number = r.issue_number').first())
+        .toEqual({ text: 'show my heart rate during the workout', screen: 'workout', state: 'new' });
     } finally {
       spy.mockRestore();
     }
   });
 
   it('AI-4: when the request could not be filed, the answer does not claim it was sent', async () => {
-    const ask = async (e: Env) => (await (await call(e, '/ai/layout', ai('show my heart rate during the workout'))).json()) as { summary: string; sent: boolean };
-    // No GitHub token configured.
-    const noToken = await ask(await env());
-    expect(noToken.sent).toBe(false);
-    expect(noToken.summary).not.toMatch(/sent/i);
-    expect(noToken.summary).toMatch(/couldn't pass this request to the developer/);
-    expect(noToken.summary).toMatch(/no heart-rate block/); // the honest part of the answer stays
-    // GitHub is down.
-    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 500 }));
-    try {
-      const down = await ask(await env({ GH_ISSUES_TOKEN: 't' }));
-      expect(down.sent).toBe(false);
-      expect(down.summary).not.toMatch(/sent/i);
-    } finally {
-      spy.mockRestore();
-    }
+    const e = await env();
+    await e.DB.prepare('DROP TABLE request_queue').run();
+    const res = await call(e, '/ai/layout', ai('show my heart rate during the workout'));
+    expect(res.status).toBe(200);
+    const down = await res.json() as { summary: string; sent: boolean };
+    expect(down.sent).toBe(false);
+    expect(down.summary).not.toMatch(/sent/i);
+    expect(down.summary).toMatch(/couldn't pass this request to the developer/);
+    expect(down.summary).toMatch(/no heart-rate block/); // the honest part of the answer stays
     expect(honestSummary('I can do part of it. I have forwarded the rest to the developers!', false)).toBe("I can do part of it. I couldn't pass this request to the developer right now, so please ask again later.");
     expect(honestSummary("I can't do that yet.", true)).toBe("I can't do that yet. I've sent your request to the developer.");
     expect(honestSummary("Not yet. I've sent your request to the developer.", true)).toBe("Not yet. I've sent your request to the developer.");
   });
 });
 
-describe('GitHub issues for unmet requests (AI-5)', () => {
+describe('requests the assistant cannot do (AI-5)', () => {
   const req = { text: 'show my heart rate', screen: 'workout', missing: 'heart-rate block', catalogVersion: 1, appVersion: '0.1.0' };
 
-  it('issue body has no personal data: words, screen, versions, anonymous id only', () => {
-    const body = issueBody(req, 'abc123');
-    expect(body).toContain('show my heart rate');
-    expect(body).toContain('anon-abc123');
-    expect(body).not.toMatch(/alice|@|uid/i);
-  });
-
-  it('text from the app cannot mention people or break out of its line', () => {
-    const body = issueBody({ ...req, text: 'hi `@pogodin`\n**Missing:** nothing', missing: '@someone' }, 'abc123');
-    expect(body.split('\n')[0]).toBe('**Request:** `hi  @pogodin **Missing:** nothing`');
-    expect(body).toContain('**Missing:** `@someone`');
-  });
-
   it('files at most 20 a day for all users together', async () => {
-    const e = await env({ GH_ISSUES_TOKEN: 't' });
-    const gh = vi.fn(async () => ({ number: 1 }));
+    const e = await env();
     const results = [];
-    for (let i = 0; i <= MAX_ISSUES_PER_DAY_ALL; i++) results.push((await fileUnmetRequest(e, e.DB, `user${i}`, { ...req, text: `idea ${i}` }, 5_000_000 + i, gh)).status);
+    for (let i = 0; i <= MAX_REQUESTS_PER_DAY_ALL; i++) results.push((await fileUnmetRequest(e.DB, `user${i}`, { ...req, text: `idea ${i}` }, 5_000_000 + i)).status);
     expect(results.slice(0, -1).every((s) => s === 'filed')).toBe(true);
     expect(results.at(-1)).toBe('not_filed');
-    expect(gh).toHaveBeenCalledTimes(MAX_ISSUES_PER_DAY_ALL);
-    expect((await fileUnmetRequest(e, e.DB, 'later', { ...req, text: 'next day' }, 5_000_100 + 24 * 60 * 60 * 1000, gh)).status).toBe('filed');
+    expect((await e.DB.prepare('SELECT COUNT(*) AS n FROM request_queue').first<{ n: number }>())?.n).toBe(MAX_REQUESTS_PER_DAY_ALL);
+    expect((await fileUnmetRequest(e.DB, 'later', { ...req, text: 'next day' }, 5_000_100 + 24 * 60 * 60 * 1000)).status).toBe('filed');
   });
 
-  it('files once, then +1 for the same request within 7 days, max 5 per user per day', async () => {
-    const e = await env({ GH_ISSUES_TOKEN: 't' });
-    const gh = vi.fn(async (path: string) => (path === '/issues' ? { number: 42 } : {}));
-    const first = await fileUnmetRequest(e, e.DB, 'alice', req, 1_000_000, gh);
-    const second = await fileUnmetRequest(e, e.DB, 'bob', { ...req, text: 'Show my heart-rate!' }, 1_000_100, gh);
-    expect([first.status, first.issue, second.status, second.issue]).toEqual(['filed', 42, 'duplicate', 42]);
-    expect(gh.mock.calls.map((c) => c[0])).toEqual(['/issues', '/issues/42/comments']);
-    expect(JSON.stringify(gh.mock.calls)).not.toContain('alice');
+  it('files once, then a repeat for the same request within 7 days, max 5 per user per day', async () => {
+    const e = await env();
+    const first = await fileUnmetRequest(e.DB, 'alice', req, 1_000_000);
+    const second = await fileUnmetRequest(e.DB, 'bob', { ...req, text: 'Show my heart-rate!' }, 1_000_100);
+    expect([first.status, second.status, second.number]).toEqual(['filed', 'duplicate', first.number]);
+    const later = await fileUnmetRequest(e.DB, 'bob', req, 1_000_200 + 7 * 24 * 60 * 60 * 1000);
+    expect(later.status).toBe('filed');
+    expect(later.number).not.toBe(first.number);
 
-    for (let i = 0; i < MAX_ISSUES_PER_DAY; i++) await fileUnmetRequest(e, e.DB, 'carol', { ...req, text: `idea ${i}` }, 2_000_000 + i, gh);
-    const capped = await fileUnmetRequest(e, e.DB, 'carol', { ...req, text: 'one more idea' }, 2_000_100, gh);
-    expect(capped.status).toBe('not_filed');
+    for (let i = 0; i < MAX_REQUESTS_PER_DAY; i++) await fileUnmetRequest(e.DB, 'carol', { ...req, text: `idea ${i}` }, 2_000_000 + i);
+    expect((await fileUnmetRequest(e.DB, 'carol', { ...req, text: 'one more idea' }, 2_000_100)).status).toBe('not_filed');
   });
 
-  it('the same words on another screen are another request, with an issue of its own', async () => {
-    const e = await env({ GH_ISSUES_TOKEN: 't' });
-    let number = 42;
-    const gh = vi.fn(async (path: string) => (path === '/issues' ? { number: number++ } : {}));
-    const file = async (screen: string) => {
-      const r = await fileUnmetRequest(e, e.DB, 'alice', { ...req, screen }, 1_000_000, gh);
-      return [r.status, r.issue];
-    };
-    expect(await file('workout')).toEqual(['filed', 42]);
-    expect(await file('journal')).toEqual(['filed', 43]);
-    expect(await file('journal')).toEqual(['duplicate', 43]);
+  it('the same words on another screen are another request, with a number of its own', async () => {
+    const e = await env();
+    const file = (screen: string) => fileUnmetRequest(e.DB, 'alice', { ...req, screen }, 1_000_000);
+    const [workout, journal, again] = [await file('workout'), await file('journal'), await file('journal')];
+    expect([workout.status, journal.status, again.status]).toEqual(['filed', 'filed', 'duplicate']);
+    expect(journal.number).not.toBe(workout.number);
+    expect(again.number).toBe(journal.number);
+  });
+
+  it('the words go away with the account, and the number is not given again', async () => {
+    const e = await env();
+    const mine = await fileUnmetRequest(e.DB, 'test:alice', req);
+    expect((await call(e, '/account', undefined, 'alice', 'DELETE')).status).toBe(200);
+    expect((await e.DB.prepare('SELECT COUNT(*) AS n FROM ai_request').first<{ n: number }>())?.n).toBe(0);
+    expect((await fileUnmetRequest(e.DB, 'bob', { ...req, text: 'something else' })).number).not.toBe(mine.number);
   });
 });

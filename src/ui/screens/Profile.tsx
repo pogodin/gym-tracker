@@ -16,6 +16,7 @@ import { fmtDate } from '../kit/format';
 import { Slot } from '../layout/Slot';
 import { APP_VERSION } from '../../features/assistant';
 import { AccountSection } from './AccountSection';
+import { PRIVACY_URL } from '../../features/api';
 
 function Row({ label, value, onClick, testId, danger }: { label: string; value?: string; onClick: () => void; testId?: string; danger?: boolean }) {
   return (
@@ -68,7 +69,10 @@ export function Profile() {
           </div>
         ),
       }} />
-      <p className="px-4 py-6 text-center text-xs text-gray-400">Gym Tracker {APP_VERSION}</p>
+      <div className="px-4 py-6 text-center text-xs text-gray-400">
+        <a {...tid('privacy-policy')} href={PRIVACY_URL} target="_blank" rel="noreferrer" className="inline-block p-2 text-sm text-gray-500 underline">Privacy policy</a>
+        <p>Gym Tracker {APP_VERSION}</p>
+      </div>
 
       <Choice open={sheet === 'units'} title="Units" value={unit} onClose={() => setSheet(null)}
         options={[{ value: 'lb', label: 'lb' }, { value: 'kg', label: 'kg' }]}

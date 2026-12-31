@@ -21,7 +21,7 @@ Only the owner of the accounts can do 1 to 4. Agents never see the key or its pa
 3. **Upload key**, made on the owner's computer and kept in a password manager together with its password:
    `keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`
    In the GitHub environment `factory`: `ANDROID_UPLOAD_KEYSTORE` (the file in base64) and `ANDROID_UPLOAD_PASSWORD`. A lost upload key can be replaced through Google Play; the key Google signs with is kept by Google.
-4. **Keys of the prod server** in the same environment: `ANTHROPIC_API_KEY`, `GH_ISSUES_TOKEN`.
+4. **The key of the prod server** in the same environment: `ANTHROPIC_API_KEY`.
 5. **The prod server**: run `worker.yml` with the environment `prod`, then `backup.yml` once.
 6. For every later release run `worker.yml` for `prod` before the build, so that the server knows the app's new blocks (AI-6).
    Then run `play-release.yml`, download `gym-tracker-aab` and upload it to a closed testing track. A new personal account needs a closed test with at least 12 testers for 14 days in a row before the app can open to everyone; the internal track does not count ([Google](https://support.google.com/googleplay/android-developer/answer/14151465)).

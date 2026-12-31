@@ -13,3 +13,4 @@
 
 - **AC-9 (Must)** Data from a newer app version is never touched. If an older version of the app finds data saved by a newer one, it changes nothing and asks the user to update.
 - **AC-10 (Must)** Error reports. The app people install sends crashes and errors to Firebase Crashlytics: the kind of error, its text with every quoted part removed, and the place in the code, plus what Crashlytics itself adds about the phone and the app version. Workouts and what the user typed are not sent on purpose. Being offline is not reported. The same error is sent once per app start, and at most 20 errors.
+- **AC-11 (Must)** Privacy policy. Profile links to it, and it opens in the browser without signing in. A second public page says how to delete an account without the app. Both name an address to write to. They are pages of the app's own server and change together with what the app sends or keeps.

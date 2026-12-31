@@ -23,7 +23,7 @@ vi.mock('../../platform/files', () => ({
   saveJsonFile: async (_name: string, json: string) => { io.json = json; },
   pickJsonFile: async () => io.json,
 }));
-vi.mock('../../features/api', () => ({ apiConfigured: () => true, apiFetch: server.fetch }));
+vi.mock('../../features/api', () => ({ apiConfigured: () => true, apiFetch: server.fetch, PRIVACY_URL: 'http://api/privacy' }));
 vi.mock('../../features/identity', () => ({ initIdentity: vi.fn(), requestSync: vi.fn() }));
 vi.mock('../../features/muscles', () => ({ requestMuscles: vi.fn(async () => false) }));
 vi.mock('../../platform/lifecycle', () => ({ onResume: () => () => {} }));
