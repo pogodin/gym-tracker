@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "133572176184",
+    "project_id": "gym-tracker-prod-a7562",
+    "storage_bucket": "gym-tracker-prod-a7562.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:133572176184:android:9b042be35250d306bfb9cd",
+        "android_client_info": {
+          "package_name": "com.gymtracker.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "133572176184-jfgmv7rfc29vlnfrgdocfo67apklg075.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBnzKEUKeGEjM8Ofk2dCBarswIEhv4mcjQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "133572176184-jfgmv7rfc29vlnfrgdocfo67apklg075.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
