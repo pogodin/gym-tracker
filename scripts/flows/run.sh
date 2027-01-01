@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Plays spec/scenarios/flows in Chromium: web build + a Worker started for this run (recorded AI answers).
 # Usage: npm run test:e2e:flows [-- flow name...]   (fetches the player first; set PW_CHROMIUM to use a preinstalled Chromium)
+# RECORD=NAME OUT=FILE.mp4 [CAPTIONS=FILE.json] records docs/demos/NAME.yaml as a video instead (npm run demo).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 API_PORT=${FLOW_API_PORT:-8789}; APP_PORT=${FLOW_APP_PORT:-5175}
@@ -20,8 +21,15 @@ for u in "http://localhost:$API_PORT/health" "http://localhost:$APP_PORT/"; do
 done
 for p in "${PIDS[@]}"; do kill -0 "$p" || { echo "::error::A server stopped: is its port taken?"; cat "$WORK"/*.log; exit 1; }; done
 
+export FLOW_READY_ID='start-workout|finish-workout'
+TOOLS=node_modules/.cache/dim-forge/factory/testing
+if [ -n "${RECORD:-}" ]; then
+  node "$TOOLS/record.mjs" --url "http://localhost:$APP_PORT/" --out "${OUT:?the video file to write}" ${CAPTIONS:+--captions "$CAPTIONS"} "docs/demos/$RECORD.yaml"
+  exit
+fi
+
 if [ $# -gt 0 ]; then FLOWS=("${@/#/spec/scenarios/flows/}"); FLOWS=("${FLOWS[@]/%/.yaml}")
 else # every flow, except those that need a real phone (scripts/flows/device-only.json)
   mapfile -t FLOWS < <(node -p "const skip = require('./scripts/flows/device-only.json'); require('fs').readdirSync('spec/scenarios/flows').filter((f) => f.endsWith('.yaml') && !f.startsWith('_') && !(f.slice(0, -5) in skip)).map((f) => 'spec/scenarios/flows/' + f).join('\n')")
 fi
-FLOW_READY_ID='start-workout|finish-workout' node node_modules/.cache/dim-forge/factory/testing/play.mjs --url "http://localhost:$APP_PORT/" "${FLOWS[@]}"
+node "$TOOLS/play.mjs" --url "http://localhost:$APP_PORT/" "${FLOWS[@]}"

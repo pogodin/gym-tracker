@@ -26,7 +26,8 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci
-      - run: npm run build
+      - name: Build the web part
+        run: VITE_APP_VERSION="$(scripts/play-release/version.sh)-dev.$GITHUB_RUN_NUMBER" npm run build
       - run: npx cap sync android
       - name: Assemble debug APK
         working-directory: android
@@ -40,6 +41,12 @@ jobs:
           keytool -genkeypair -keystore "$UPLOAD_KEYSTORE" -storepass throwaway -alias upload -keyalg RSA -keysize 2048 -validity 1 -dname CN=trial
           (cd android && ./gradlew assembleRelease --no-daemon)
           cp android/app/build/outputs/apk/release/app-release.apk store-name.apk
+      - name: Both carry the released version, and the development app a number that grows
+        run: |
+          V=$(scripts/play-release/version.sh)
+          of() { jq -r ".elements[0].$2" "android/app/build/outputs/apk/$1/output-metadata.json"; }
+          echo "debug $(of debug versionName) ($(of debug versionCode)), release $(of release versionName) ($(of release versionCode))" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$(of debug versionName)" = "$V-dev.$GITHUB_RUN_NUMBER" ] && [ "$(of debug versionCode)" = "$GITHUB_RUN_NUMBER" ] && [ "$(of release versionName)" = "$V" ]
       - uses: actions/upload-artifact@v7
         with: { name: store-name-apk, path: store-name.apk, retention-days: 1 }
       - uses: actions/upload-artifact@v7

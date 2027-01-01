@@ -10,6 +10,8 @@ Workout tracker for iPhone and Android (React + TypeScript + Capacitor + SQLite)
 | `docs/product/` | Product requirements and the review of the existing code |
 | `docs/screens/` | Screen specs (format to be moved into `spec/screens/`) |
 | `src/domain/` | Pure business rules with unit tests (rule IDs `WR-n`) |
+| `CHANGELOG.md` | What each version brought; a new entry is a release ([docs/ops/release.md](docs/ops/release.md)) |
+| `docs/demos/` | Scripts of the demo videos |
 | `e2e/maestro/` | End-to-end flows (Maestro) |
 
 ## Develop

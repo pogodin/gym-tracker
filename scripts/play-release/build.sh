@@ -12,13 +12,16 @@ UPLOAD_KEYSTORE=$(realpath "${UPLOAD_KEYSTORE:?the file with the upload key}")
 [ -n "${UPLOAD_PASSWORD:-}" ] || stop "UPLOAD_PASSWORD is empty"
 [ -n "$WANTED" ] || stop "worker/wrangler.toml names no Firebase project for prod"
 
+VITE_APP_VERSION=$(scripts/play-release/version.sh)   # shown in Profile; Gradle reads the same entry itself
+export VITE_APP_VERSION
 if [ "${TRIAL:-}" != 1 ]; then
+  [ "$VITE_APP_VERSION" != 0.0.0 ] || stop "CHANGELOG.md has no released version"
   # Without this file Gradle would silently take the one of the test project.
   [ -f "$FIREBASE" ] || stop "$FIREBASE is missing: the app would sign in with the test project"
   HAS=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).project_info.project_id' "$FIREBASE")
   [ "$HAS" = "$WANTED" ] || stop "$FIREBASE belongs to $HAS, the server accepts sign-ins of $WANTED"
   URL=$(sed -n 's/^VITE_API_URL=//p' .env.play)
-  curl -fsS --retry 5 --retry-all-errors --max-time 10 "$URL/health" || stop "$URL does not answer: deploy the prod server first (worker.yml, environment prod)"
+  curl -fsS --retry 5 --retry-all-errors --max-time 10 "$URL/health" || stop "$URL does not answer: the server for real users must be deployed before the app (release.yml)"
 fi
 
 npx tsc -b

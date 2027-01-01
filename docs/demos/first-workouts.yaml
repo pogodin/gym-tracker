@@ -1,0 +1,44 @@
+# The app from an empty journal to the second workout. Recorded by npm run demo (docs/demos/README.md).
+appId: ai.pogodin.gymtracker.dev
+---
+- launchApp: { clearState: true }
+- caption: "This is a workout journal. It is still empty"
+- caption: "1. Make your own workout: tap +"
+- tapOn: { id: "start-workout" }
+- tapOn: "New template"
+- caption: "Give it a name"
+- tapOn: { id: "template-name-input" }
+- inputText: "Push Day"
+- caption: "Add an exercise: type and choose"
+- tapOn: { id: "add-exercise" }
+- inputText: "Bench Press"
+- tapOn: "Barbell"
+- tapOn: { id: "add-exercise" }
+- inputText: "Overhead Press"
+- tapOn: "Barbell"
+- tapOn: "Save"
+- caption: "2. Start the workout"
+- tapOn: { id: "template-start-Push Day" }
+- caption: "Add a set, enter weight and reps"
+- tapOn: { id: "add-set-0" }
+- tapOn: { id: "set-0-0-weight" }
+- eraseText
+- inputText: "135"
+- tapOn: { id: "set-0-0-reps" }
+- eraseText
+- inputText: "8"
+- pressKey: Enter
+- assertVisible: { id: "rest-timer" }
+- caption: "The set counts, and the rest timer runs"
+- caption: "3. Finish the workout"
+- tapOn: { id: "finish-workout" }
+- assertVisible: { id: "journal-item-0" }
+- caption: "It is in the journal"
+- caption: "4. Next time the last weights are already there"
+- tapOn: { id: "start-workout" }
+- tapOn: { id: "template-start-Push Day" }
+- caption: "5. Charts show how the weight grows"
+- tapOn: { id: "finish-workout" }
+- tapOn: { id: "nav-analytics" }
+- assertVisible: { id: "chart-card-0" }
+- caption: "Now try it yourself on the phone"

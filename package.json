@@ -30,6 +30,7 @@
     "typecheck": "tsc -b",
     "test:e2e:ai": "scripts/e2e-web/run-ai.sh && npm run test:e2e:flows",
     "test:e2e:flows": "scripts/factory.sh && scripts/flows/run.sh",
+    "demo": "scripts/factory.sh && scripts/flows/run.sh",
     "eval:muscles": "tsx scripts/muscles-eval.ts"
   },
   "dependencies": {

@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// The released version is the top entry of CHANGELOG.md (docs/ops/release.md), 0.0.0 before the first release.
+def entry = file('../../CHANGELOG.md').text =~ /(?m)^## (\d+)\.(\d+)\.(\d+) \(/
+def released = entry.find() ? (1..3).collect { entry.group(it) as int } : [0, 0, 0]
+def runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int
+
 android {
     namespace = "ai.pogodin.gymtracker"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +12,9 @@ android {
         applicationId "ai.pogodin.gymtracker"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
-        versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // Google Play takes a number only if it is higher than the last one: 1.5.0 is 1005000.
+        versionCode = Math.max(1, released[0] * 1000000 + released[1] * 1000 + released[2])
+        versionName = released.join('.')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -39,7 +45,7 @@ android {
         // from Google Play and never touches its data.
         debug {
             applicationIdSuffix ".dev"
-            versionNameSuffix "-dev"
+            versionNameSuffix "-dev.$runNumber"
             signingConfig = signingConfigs.debug
         }
         release {
@@ -48,6 +54,11 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+}
+
+// The development app is built many times between two releases, and a phone refuses a lower number than it has.
+androidComponents {
+    onVariants(selector().withBuildType('debug')) { variant -> variant.outputs.each { it.versionCode.set(runNumber) } }
 }
 
 repositories {
