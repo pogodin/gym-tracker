@@ -1,6 +1,7 @@
 name: android
 # Builds an installable debug APK, then runs the release check on that exact file: real sign-in, a
-# logged workout, sync to a second phone, account deletion (spec/scenarios/release). A failed check
+# logged workout, sync to a second phone, account deletion (spec/scenarios/release), and that it lives
+# beside the app from Google Play. A failed check
 # blocks the pull request. On main (a push, or the dispatch the auto-merge sends after merging) a
 # build that passed also becomes the "android-latest" pre-release, so the newest build is one tap away.
 on:
@@ -32,6 +33,15 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
       - name: Rename APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk gym-tracker-debug.apk
+      - name: Assemble the same app under the store's name, signed with a throwaway key
+        env: { UPLOAD_PASSWORD: throwaway }
+        run: |
+          export UPLOAD_KEYSTORE="$RUNNER_TEMP/throwaway.jks"
+          keytool -genkeypair -keystore "$UPLOAD_KEYSTORE" -storepass throwaway -alias upload -keyalg RSA -keysize 2048 -validity 1 -dname CN=trial
+          (cd android && ./gradlew assembleRelease --no-daemon)
+          cp android/app/build/outputs/apk/release/app-release.apk store-name.apk
+      - uses: actions/upload-artifact@v7
+        with: { name: store-name-apk, path: store-name.apk, retention-days: 1 }
       - uses: actions/upload-artifact@v7
         with:
           name: gym-tracker-debug-apk
@@ -48,6 +58,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: gym-tracker-debug-apk }
+      - uses: actions/download-artifact@v8
+        with: { name: store-name-apk }
       - name: The dev Worker must answer (otherwise this is an outage, not an app bug)
         run: |
           URL=$(sed -n 's/^VITE_API_URL=//p' .env.production)
@@ -74,6 +86,7 @@ jobs:
           script: |
             ./scripts/release-check/run.sh gym-tracker-debug.apk release-check
             ./scripts/release-check/crash-report.sh
+            ./scripts/release-check/side-by-side.sh store-name.apk
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: release-check, path: release-check, retention-days: 14 }
@@ -95,5 +108,5 @@ jobs:
           gh release delete android-latest --yes --cleanup-tag || true
           gh release create android-latest gym-tracker-debug.apk \
             --prerelease --target "$GITHUB_SHA" \
-            --title "Android test build (latest main)" \
-            --notes "Debug build of ${GITHUB_SHA::7}, run ${GITHUB_RUN_NUMBER}. Open this page on the phone, tap gym-tracker-debug.apk, allow install from this source."
+            --title "Gym Tracker Dev (latest main)" \
+            --notes "Development build of ${GITHUB_SHA::7}, run ${GITHUB_RUN_NUMBER}. Open this page on the phone, tap gym-tracker-debug.apk, allow install from this source."

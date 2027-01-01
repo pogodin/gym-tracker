@@ -88,6 +88,7 @@ Only the app people install sends them, to Firebase Crashlytics: not the browser
 - **What leaves the phone**: the kind of error, its text with every quoted part removed (it can repeat what the user typed), the place in the code, the app version, the phone model and Android version, and Crashlytics' own random installation id. Never workouts, names, the email or the account id: `setUserId` is not used.
 - One error is sent once per app start, at most 20 in all.
 - **Reading one**: the version is `0.1.<run>`, where `<run>` is the number of the `android` run that built it. A frame is `file:line:column` of the built file; `npx vite build --sourcemap` on that commit gives the map.
+- Gym Tracker Dev reports to the dev Firebase project, the app from Google Play to the prod one.
 - The release check causes a JavaScript error and a crash in the APK and waits until the SDK says that both reports were sent.
 
 <!-- spec: covers=src/sync/**,worker/src/sync.ts,worker/src/auth.ts,src/platform/auth.ts,src/features/identity.ts -->
@@ -143,7 +144,7 @@ Builders add scenarios with their code; what the product promises, and removing 
 - Before D1 migrations `worker.yml` writes a restore point (a D1 Time Travel bookmark, with the restore command) into the run summary. Without one it does not migrate or deploy.
 - After a deploy `/health` must answer, which includes a read from the database. If it does not, `worker.yml` returns to the version that ran before and fails. Copies of the database and all other ways back: [server-rescue.md](../ops/server-rescue.md).
 - Every pull request runs `e2e-web.yml` (AI assistant scenarios in a browser) and `e2e-android.yml` (the spec flows on an Android emulator: a test build against a Worker started from the same commit, so nothing deployed is involved; the flows are shared out over four emulators).
-- Two Firebase projects (dev, prod). App builds point to dev until Gate 4.
+- Two Firebase projects (dev, prod) and two apps from the same code. The debug build is **Gym Tracker Dev** (`ai.pogodin.gymtracker.dev`, orange icon, server and Firebase of dev); the release build is **Gym Tracker** (`ai.pogodin.gymtracker`, prod), only for Google Play. They stand on one phone side by side, which the release check proves.
 - Minimum OS: iOS 15, Android 7 (Capacitor 8 / modern WebView); confirmed on Sergey's phones at Gate 3.
 
 ## 9. Cost (est.)

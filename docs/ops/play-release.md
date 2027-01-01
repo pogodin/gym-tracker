@@ -5,12 +5,13 @@
 
 It stops with a clear message when the upload key or the Firebase file is missing, when that file belongs to another project than the one the server accepts, or when the server for real users does not answer.
 
-| | Test build (`android.yml`) | Google Play (`play-release.yml`) |
+| | Gym Tracker Dev (`android.yml`) | Google Play (`play-release.yml`) |
 |---|---|---|
+| Package and icon | `ai.pogodin.gymtracker.dev`, orange | `ai.pogodin.gymtracker`, blue |
 | Server | `gym-api-dev` | `gym-api-prod` |
-| Sign-in and crash reports | Firebase `gym-tracker-testing` | Firebase `gym-tracker-prod-a7562` |
+| Sign-in and crash reports | Firebase `gym-tracker-dev-96014` | Firebase `gym-tracker-prod-a7562` |
 | Signed with | the shared debug key in this repository | the upload key; Google signs again with its own |
-| Installs over the other | no: remove the test build first, export the data before | |
+| On one phone | side by side: two apps, each with its own data (`scripts/release-check/side-by-side.sh` proves it) | |
 
 ## What it needs first, in this order
 
@@ -29,4 +30,4 @@ Only the owner of the accounts can do 1 to 4. Agents never see the key or its pa
 
 ## Not proven yet
 
-`release-check` drives the test build. The app installed from Google Play cannot be driven the same way, because its WebView is closed to tools. Before the first tester: install it from the closed track once, sign in with Google and see one workout on the server.
+`release-check` drives Gym Tracker Dev. The app installed from Google Play cannot be driven the same way, because its WebView is closed to tools. Before the first tester: install it from the closed track once, sign in with Google and see one workout on the server.

@@ -1,41 +1,41 @@
 {
   "project_info": {
-    "project_number": "683419063930",
-    "project_id": "gym-tracker-testing",
-    "storage_bucket": "gym-tracker-testing.firebasestorage.app"
+    "project_number": "775861841386",
+    "project_id": "gym-tracker-dev-96014",
+    "storage_bucket": "gym-tracker-dev-96014.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:683419063930:android:ac00f7cd3ae87f7b0f0dc3",
+        "mobilesdk_app_id": "1:775861841386:android:7bf95d377ac0f84d5bd693",
         "android_client_info": {
-          "package_name": "ai.pogodin.gymtracker"
+          "package_name": "ai.pogodin.gymtracker.dev"
         }
       },
       "oauth_client": [
         {
-          "client_id": "683419063930-ckdfce6d83593nllprvcl09i511ermhi.apps.googleusercontent.com",
+          "client_id": "775861841386-2q6t2lhv4qj72o6emctg4t2i0t2c183m.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "ai.pogodin.gymtracker",
+            "package_name": "ai.pogodin.gymtracker.dev",
             "certificate_hash": "2ec294682e2175146c9904d16e52999e7e8e3b44"
           }
         },
         {
-          "client_id": "683419063930-gpjm3olt8808fou7o2uvggtnn9ku9f4r.apps.googleusercontent.com",
+          "client_id": "775861841386-ljdd0a81m9q898kqheeffs68nanilbhe.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyB-BSJtlpF3RCAYrigeb_7xwphkaxn3Cmw"
+          "current_key": "AIzaSyBp0F3nrxjxvvKdAVkfAvSp0A6iFP5BqR8"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "683419063930-gpjm3olt8808fou7o2uvggtnn9ku9f4r.apps.googleusercontent.com",
+              "client_id": "775861841386-ljdd0a81m9q898kqheeffs68nanilbhe.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
