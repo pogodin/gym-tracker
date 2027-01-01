@@ -1,4 +1,4 @@
-# Files that hold the trust of the merge path. A change to any of them always goes to Sergey
+# Files that hold the trust of the merge path. A change to any of them always goes to the owner
 # (escalate.py, rule 3). Changing this list is itself a trust-core change. Globs: ** any depth, * one segment.
 .github/ai-review/**
 .github/ai-build/**

@@ -1,6 +1,6 @@
 // How well the model names muscles (TP-8): the prompt in worker/src/muscles.ts against the catalogue and a
 // list of rarer names. Real model calls through Claude Code on the subscription (CLAUDE_CODE_OAUTH_TOKEN):
-// the API key pays only for the app itself (Sergey, 2026-12-22). Same prompt, schema and model as the Worker;
+// the API key pays only for the app itself (the owner, 2026-12-22). Same prompt, schema and model as the Worker;
 // only the transport differs.
 // Usage: npx tsx scripts/muscles-eval.ts   (needs the `claude` CLI, signed in or with CLAUDE_CODE_OAUTH_TOKEN)
 import { execFile } from 'node:child_process';

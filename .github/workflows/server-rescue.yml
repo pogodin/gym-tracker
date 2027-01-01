@@ -1,6 +1,6 @@
 name: server-rescue
 # The ways back when the server or its data is broken, started by hand. Which one to use: docs/ops/server-rescue.md
-# `rehearse` plays all of them on a throwaway server; the others change the real one. Sergey decides about restoring data.
+# `rehearse` plays all of them on a throwaway server; the others change the real one. The owner decides about restoring data.
 on:
   workflow_dispatch:
     inputs:

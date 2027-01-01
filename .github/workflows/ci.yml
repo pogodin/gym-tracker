@@ -21,7 +21,7 @@ jobs:
         run: npm run build
 
   spec-guard:
-    # Agents add scenarios freely; what the product promises, and weakening a scenario, need gate:spec (Sergey).
+    # Agents add scenarios freely; what the product promises, and weakening a scenario, need gate:spec (the owner).
     # What counts as weakening: .github/spec-guard/guard.py
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -51,5 +51,5 @@ jobs:
             if [ -z "$other" ] && [ "$(names -)" = "$(names +)" ]; then echo "Only action versions changed: allowed"; exit 0; fi
             echo "More than action versions changed:"; echo "$lines"
           fi
-          echo "::error::This removes or changes something that was promised or checked. It needs the label gate:spec and Sergey's approval."
+          echo "::error::This removes or changes something that was promised or checked. It needs the label gate:spec and the owner's approval."
           exit 1

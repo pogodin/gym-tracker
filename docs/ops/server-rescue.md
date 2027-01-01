@@ -7,8 +7,8 @@ Phones keep working without the server: every phone holds its own data. So there
 |---|---|---|---|
 | A new version does not answer after a deploy | `worker.yml` returns to the previous version by itself | Nothing | Nobody needs to |
 | A new version answers but does the wrong thing | `code-back` with the version id from the summary of the deploy that brought it | Nothing. The database keeps its new tables, the old code ignores them | The agent, who reports it |
-| Data was damaged in the last 7 days | `restore-point` with the bookmark from the summary of the last deploy, or one for a moment in time | What the server got after that moment and no phone holds | Sergey |
-| Data was damaged earlier, or a table is gone | `restore-copy` with the key of a nightly copy (last 30 days) | What the server got after that night and no phone holds | Sergey |
+| Data was damaged in the last 7 days | `restore-point` with the bookmark from the summary of the last deploy, or one for a moment in time | What the server got after that moment and no phone holds | the owner |
+| Data was damaged earlier, or a table is gone | `restore-copy` with the key of a nightly copy (last 30 days) | What the server got after that night and no phone holds | the owner |
 
 7 days is what D1 keeps on Cloudflare's free plan (30 on the paid one). How to start one: Actions → `server-rescue` → Run workflow on `main`, choose the action and the environment. Every action prints how to undo it.
 

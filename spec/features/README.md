@@ -1,6 +1,6 @@
 # Gym-tracker spec v1 (MVP)
 
-Status: **v1, proposed** (gate:spec). Source: feature interview with Sergey, 2026-12-20, plus the best of the existing code and the Figma Make mockups ([Weightlifting Tracker App](https://www.figma.com/make/v56XSCVEERyAKkpQQg605V/Weightlifting-Tracker-App)).
+Status: **v1, proposed** (gate:spec). Source: feature interview with the owner, 2026-12-20, plus the best of the existing code and the Figma Make mockups ([Weightlifting Tracker App](https://www.figma.com/make/v56XSCVEERyAKkpQQg605V/Weightlifting-Tracker-App)).
 
 ## Product in one paragraph
 

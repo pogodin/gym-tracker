@@ -1,3 +1,3 @@
-# The spec and CI define what "correct" means; Sergey owns them.
+# The spec and CI define what "correct" means; the owner owns them.
 /spec/features/ @pogodin
 /.github/ @pogodin
