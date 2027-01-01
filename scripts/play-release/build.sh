@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the signed bundle for Google Play: gym-tracker.aab in the current folder (the root of the repository).
 # Usage: UPLOAD_KEYSTORE=<file> UPLOAD_PASSWORD=<password> scripts/play-release/build.sh
-# TRIAL=1: a pull request proves the build with a throwaway key; the parts only Sergey can make are not required.
+# TRIAL=1: a pull request proves the build with a throwaway key; the parts only the developer can make are not required.
 set -euo pipefail
 FIREBASE=android/app/src/release/google-services.json
 WANTED=$(sed -n '/^\[env.prod\]/,/^\[env/ s/.*FIREBASE_PROJECT_ID = "\([^"]*\)".*/\1/p' worker/wrangler.toml)

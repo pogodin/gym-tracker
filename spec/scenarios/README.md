@@ -1,6 +1,6 @@
 # Acceptance scenarios
 
-Builders add scenarios, cases and steps together with their code, without asking. Removing or weakening one needs the label `gate:spec` and Sergey ([what counts as weakening](../../docs/testing/test-keeper.md)). A new scenario counts only when it was seen to fail on a planted break; the break goes into the [proof map](../proof) and CI plants it.
+Builders add scenarios, cases and steps together with their code, without asking. Removing or weakening one needs the label `gate:spec` and the developer ([what counts as weakening](../../docs/testing/test-keeper.md)). A new scenario counts only when it was seen to fail on a planted break; the break goes into the [proof map](../proof) and CI plants it.
 
 Three kinds:
 - **`rules/*.json`: tests-as-data** for business rules. Each file names its rule ID and lists input → expected cases. A Vitest suite in `src/domain/` must load every file here and run every case; CI fails if a file has no runner.

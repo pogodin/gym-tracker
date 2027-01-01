@@ -133,7 +133,7 @@ Short version (full in [adaptive-ui.md](adaptive-ui.md)): the app sends the user
 | What the PR changes on screen | before/after screenshots of every changed screen for the decision card ([ui-screenshots.md](../testing/ui-screenshots.md)) | every PR that can change a screen |
 | Real phones | a person, only what a machine cannot check: Google's own sign-in window, locked-screen sound and vibration | Gate 3 |
 
-Builders add scenarios with their code; what the product promises, and removing or weakening a scenario, is Sergey's (`spec-guard`). A weekly test keeper breaks the app in new ways and adds the tests that were missing ([test-keeper.md](../testing/test-keeper.md)). Existing `e2e/maestro/` flows are retired once `spec/scenarios/flows/` passes.
+Builders add scenarios with their code; what the product promises, and removing or weakening a scenario, is the developer's (`spec-guard`). A weekly test keeper breaks the app in new ways and adds the tests that were missing ([test-keeper.md](../testing/test-keeper.md)). Existing `e2e/maestro/` flows are retired once `spec/scenarios/flows/` passes.
 
 <!-- spec: covers=.github/workflows/worker.yml,.github/workflows/android.yml,worker/wrangler.toml -->
 ## 8. Environments and deploy
@@ -145,7 +145,7 @@ Builders add scenarios with their code; what the product promises, and removing 
 - After a deploy `/health` must answer, which includes a read from the database. If it does not, `worker.yml` returns to the version that ran before and fails. Copies of the database and all other ways back: [server-rescue.md](../ops/server-rescue.md).
 - Every pull request runs `e2e-web.yml` (AI assistant scenarios in a browser) and `e2e-android.yml` (the spec flows on an Android emulator: a test build against a Worker started from the same commit, so nothing deployed is involved; the flows are shared out over four emulators).
 - Two Firebase projects (dev, prod) and two apps from the same code. The debug build is **Gym Tracker Dev** (`ai.pogodin.gymtracker.dev`, orange icon, server and Firebase of dev); the release build is **Gym Tracker** (`ai.pogodin.gymtracker`, prod), only for Google Play. They stand on one phone side by side, which the release check proves.
-- Minimum OS: iOS 15, Android 7 (Capacitor 8 / modern WebView); confirmed on Sergey's phones at Gate 3.
+- Minimum OS: iOS 15, Android 7 (Capacitor 8 / modern WebView); confirmed on the developer's phones at Gate 3.
 
 ## 9. Cost (est.)
 
@@ -159,7 +159,7 @@ Builders add scenarios with their code; what the product promises, and removing 
 2. **Sync bugs lose trust fast.** Mitigation: append-only versions, LWW per row, sync tests with two simulated devices, export always available.
 3. **AI returns something odd.** Mitigation: schema validation, locked core blocks, undo, reset; the AI never sees or writes workout data.
 4. **Spam in AI requests.** Mitigation: dedupe by normalized request, daily caps, triage before anything is built.
-5. **WebView feel on iPhone** (keyboard, safe areas, drag to reorder). Mitigation: Maestro on iOS simulator each PR to main; Sergey's phone at Gate 3.
+5. **WebView feel on iPhone** (keyboard, safe areas, drag to reorder). Mitigation: Maestro on iOS simulator each PR to main; the developer's phone at Gate 3.
 
 ## 11. Build order after approval
 

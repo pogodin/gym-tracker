@@ -1,7 +1,7 @@
 <!-- spec: covers=scripts/proof/**,scripts/factory.sh,vitest.config.ts,.github/workflows/proof.yml -->
 # Proof map
 
-`spec/proof/*.yaml` says for each rule of `spec/features` which cases it has, which test proves each case, and **a planted break that this test must notice**. A test that merely mentions a rule counts for nothing. Accepted by Sergey on 2026-12-23 ([design](https://github.com/pogodin/dim-forge/blob/main/docs/design/product-testing-framework.md)).
+`spec/proof/*.yaml` says for each rule of `spec/features` which cases it has, which test proves each case, and **a planted break that this test must notice**. A test that merely mentions a rule counts for nothing. Accepted by the developer on 2026-12-23 ([design](https://github.com/pogodin/dim-forge/blob/main/docs/design/product-testing-framework.md)).
 
 ```yaml
 HI-4:
@@ -33,4 +33,4 @@ Set `PW_CHROMIUM` to use a preinstalled Chromium. Breaks are planted in a tempor
 
 ## Who decides
 
-Free: adding cases, closing a gap, repairing a break, raising a floor. Sergey decides (`spec-guard`): removing or rewording a case, a lower level, a new gap or manual check, a lower floor.
+Free: adding cases, closing a gap, repairing a break, raising a floor. The developer decides (`spec-guard`): removing or rewording a case, a lower level, a new gap or manual check, a lower floor.

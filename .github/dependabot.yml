@@ -1,4 +1,4 @@
-# Dependency updates. Accepted by Sergey on 2026-12-22 (dim-forge, engineering practices, point 2).
+# Dependency updates. Accepted by the developer on 2026-12-22 (dim-forge, engineering practices, point 2).
 # One grouped pull request a week per ecosystem. Security fixes come at once, whatever the schedule.
 # A major version changes behaviour, so each one gets a pull request of its own.
 version: 2
