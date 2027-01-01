@@ -22,7 +22,7 @@ Only the owner of the accounts can do 1 to 4. Agents never see the key or its pa
 3. **Upload key**, made on the owner's computer and kept in a password manager together with its password:
    `keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`
    In the GitHub environment `factory`: `ANDROID_UPLOAD_KEYSTORE` (the file in base64) and `ANDROID_UPLOAD_PASSWORD`. A lost upload key can be replaced through Google Play; the key Google signs with is kept by Google.
-4. **The key of the prod server** in the same environment: `ANTHROPIC_API_KEY`.
+4. **The AI key of the prod server**, `ANTHROPIC_API_KEY`: set on 2026-12-31. How to replace it: [release.md](release.md).
 5. **The prod server** and one run of `backup.yml`; done on 2026-12-31.
 6. **Make a release** ([release.md](release.md)), download `gym-tracker-aab` from its run and upload it to a closed testing track. A new personal account needs a closed test with at least 12 testers for 14 days in a row before the app can open to everyone; the internal track does not count ([Google](https://support.google.com/googleplay/android-developer/answer/14151465)).
 7. **Google sign-in**: copy the SHA-1 of the *app signing key* from Google Play (App integrity) into the Firebase project. Without it sign-in with Google fails only in the app installed from Google Play.

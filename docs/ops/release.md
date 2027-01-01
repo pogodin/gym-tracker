@@ -28,4 +28,5 @@ flowchart LR
 - **Stopped halfway?** Re-run the failed jobs, or start `release` by hand: it finishes the version on top of CHANGELOG.md and never makes a new one.
 - **Worse than before?** [server-rescue.md](server-rescue.md) for the server. People keep an installed app, so its way out is a patch.
 - Google Play gets a number computed from the version (1.5.0 is 1005000). The development app shows `0.2.0-dev.<run>` and is numbered by the run.
+- A release does not touch the AI key of the prod server: the Worker keeps the one it has. To replace it, its owner sets `ANTHROPIC_API_KEY` in Cloudflare, in the settings of `gym-api-prod`.
 - Not built yet: a patch made from an old tag when `main` cannot go out.

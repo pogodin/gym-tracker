@@ -71,7 +71,6 @@ jobs:
     with: { environment: prod, ref: '${{ needs.tag.outputs.tag }}' }
     secrets:   # kept in the environment `factory`, so empty here; a called job gets them only when they are named
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 
   app:
     needs: [tag, server]   # the server must know a new block before the app that has it asks (AI-6)

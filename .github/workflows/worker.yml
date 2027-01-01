@@ -1,7 +1,7 @@
 name: worker
 # Deploys the gym-api Worker + D1 (docs/architecture §8). Dev on every push to main that touches it, or by hand;
 # prod only when release.yml calls it with a released tag. Needs secret CLOUDFLARE_API_TOKEN (Workers Scripts: Edit, D1: Edit);
-# ANTHROPIC_API_KEY is copied into the Worker's secrets when present.
+# ANTHROPIC_API_KEY is copied into the secrets of the dev Worker when present; prod keeps its own (docs/ops/release.md).
 on:
   push:
     branches: [main]
@@ -13,7 +13,6 @@ on:
       ref: { type: string, required: true }
     secrets:
       CLOUDFLARE_API_TOKEN: { required: false }
-      ANTHROPIC_API_KEY: { required: false }
 
 concurrency: { group: worker-deploy, cancel-in-progress: false }
 
@@ -85,7 +84,7 @@ jobs:
           echo "Version before this deploy: \`$PREVIOUS\`" >> "$GITHUB_STEP_SUMMARY"
           npx wrangler deploy --env "$TARGET" | tee deploy.log
       - name: Worker secrets
-        if: env.SKIP != '1'
+        if: env.SKIP != '1' && env.TARGET == 'dev'   # a release never touches the key of the server for real users
         working-directory: worker
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
