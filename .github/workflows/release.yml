@@ -60,6 +60,8 @@ jobs:
             [ -n "$COMMIT" ] || { echo "::error::No commit on main added $VERSION"; exit 1; }
             git tag "$TAG" "$COMMIT"
             git push origin "refs/tags/$TAG"
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            echo "$TAG is released already: CHANGELOG.md changed without a new version"; exit 0
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "**$TAG** is \`$(git rev-parse --short "$TAG^{commit}")\`" >> "$GITHUB_STEP_SUMMARY"

@@ -11,7 +11,7 @@ The rule for the numbers and for what comes before a release is the factory's: [
 - Charts show progress for each exercise.
 ```
 
-The notes are for the people who use the app. The developer approves it; its merge is the release, and nothing has to be started by hand.
+The notes are for the people who use the app. The owner approves it; its merge is the release, and nothing has to be started by hand.
 
 ```mermaid
 flowchart LR
@@ -25,7 +25,7 @@ flowchart LR
 
 - Server and app are built from the tag, never from a newer `main`.
 - The check refuses a number that does not follow the last one, a changed old entry, and, unless it is a patch, a release while a `severity:1` or `severity:2` issue is open.
-- **Stopped halfway?** Re-run the failed jobs, or start `release` by hand: it finishes the version on top of CHANGELOG.md and never makes a new one.
+- **Stopped halfway?** Re-run the failed jobs, or start `release` by hand: it finishes the version on top of CHANGELOG.md and never makes a new one. Any other merge that touches CHANGELOG.md without a new version deploys nothing.
 - **Worse than before?** [server-rescue.md](server-rescue.md) for the server. People keep an installed app, so its way out is a patch.
 - Google Play gets a number computed from the version (1.5.0 is 1005000). The development app shows `0.2.0-dev.<run>` and is numbered by the run.
 - A release does not touch the AI key of the prod server: the Worker keeps the one it has. To replace it, its owner sets `ANTHROPIC_API_KEY` in Cloudflare, in the settings of `gym-api-prod`.
