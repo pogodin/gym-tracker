@@ -1,7 +1,7 @@
 name: ai-review
 # Independent AI reviewer and merge. The reviewer itself lives in the factory and is the same for every product:
 # https://github.com/pogodin/dim-forge/blob/main/.github/workflows/ai-review.yml
-# This repository keeps two files, read from main: .github/ai-review/trust-core.txt (always goes to the developer) and
+# This repository keeps two files, read from main: .github/ai-review/trust-core.txt (always goes to the owner) and
 # .github/ai-review/reviewer-notes.md (what to look at here). pull_request_target runs this file from main, never
 # the pull request's copy.
 on:

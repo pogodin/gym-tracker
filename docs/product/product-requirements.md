@@ -50,7 +50,7 @@ This is the most uncertain part of the product and the main candidate for the **
 
 ## 5. Existing groundwork
 
-The developer's existing app: https://github.com/pogodin/gym-tracker (React + TypeScript + Capacitor, local SQLite). It already covers most of workout logging (templates, sessions, sets, history, JSON export). Full review: [existing-code-review.md](existing-code-review.md).
+The owner's existing app: https://github.com/pogodin/gym-tracker (React + TypeScript + Capacitor, local SQLite). It already covers most of workout logging (templates, sessions, sets, history, JSON export). Full review: [existing-code-review.md](existing-code-review.md).
 
 ## 6. Open questions
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Adding a scenario is free; changing what the product promises, or weakening a scenario, is the developer's.
+"""Adding a scenario is free; changing what the product promises, or weakening a scenario, is the owner's.
 
-Accepted by the developer on 2026-12-23. CI runs this file from the base commit, never from the pull request.
+Accepted by the owner on 2026-12-23. CI runs this file from the base commit, never from the pull request.
 Usage: guard.py BASE HEAD   Exit 1 and one line per finding when the change needs the label gate:spec.
 
 Free: new files under spec/scenarios, new cases in rules/*.json, new steps in a flow, Markdown there; in spec/proof new
 cases with a test, a gap that got its test, another test or break for a case (CI plants the break again); a higher floor.
-The developer: spec/ outside scenarios and proof; a scenario or case removed; a check removed, changed, reordered or made optional;
+The owner: spec/ outside scenarios and proof; a scenario or case removed; a check removed, changed, reordered or made optional;
 a flow added to the list of flows the browser skips; a case removed, reworded, proven on a lower level, or handed to a
 person or to the list of gaps; a coverage floor lowered or removed; the guard and ci.yml themselves.
 A changed tap or input is not caught here: the reviewer looks at it.
@@ -89,7 +89,7 @@ def weaker_proof(old, new):
     for (r, c), level in new.items():
         if RANK[level] < RANK.get(old.get((r, c)), 1):
             out.append(f'case without a test: {r} "{c}"' if RANK[level] == 0 else f'case proven on a lower level: {r} "{c}"')
-    # A gap may become a manual check only by the developer's decision too: both rank 0, but the promise differs.
+    # A gap may become a manual check only by the owner's decision too: both rank 0, but the promise differs.
     out += [f'gap turned into a check by hand: {r} "{c}"' for (r, c), level in new.items() if level == 'manual' and old.get((r, c)) == 'gap']
     return out
 
