@@ -22,10 +22,14 @@ export async function verifyRequest(header: string | undefined, env: Env, accept
     return /^[\w-]{1,128}$/.test(uid) ? { uid: token, anonymous: false } : null;
   }
   try {
+    // One project, or two with a comma between them while the dev app moves from one to the other.
+    const projects = env.FIREBASE_PROJECT_ID.split(',');
     const { payload } = await jwtVerify(token, JWKS, {
-      issuer: `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,
-      audience: env.FIREBASE_PROJECT_ID,
+      issuer: projects.map((p) => `https://securetoken.google.com/${p}`),
+      audience: projects,
     });
+    // Both must name the same project.
+    if (payload.iss !== `https://securetoken.google.com/${String(payload.aud)}`) return null;
     return typeof payload.sub === 'string' && payload.sub ? { uid: payload.sub, anonymous: isAnonymous(payload.firebase) } : null;
   } catch {
     return null;

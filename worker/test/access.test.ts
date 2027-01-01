@@ -19,10 +19,10 @@ beforeAll(async () => {
 });
 afterAll(() => { vi.restoreAllMocks(); });
 
-const token = (uid: string, provider: string, identities: Record<string, unknown>) =>
+const token = (uid: string, provider: string, identities: Record<string, unknown>, issuer = PROJECT, audience = issuer) =>
   new SignJWT({ firebase: { sign_in_provider: provider, identities } })
     .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
-    .setSubject(uid).setIssuer(`https://securetoken.google.com/${PROJECT}`).setAudience(PROJECT)
+    .setSubject(uid).setIssuer(`https://securetoken.google.com/${issuer}`).setAudience(audience)
     .setIssuedAt().setExpirationTime('1h').sign(privateKey);
 
 const prod = async (): Promise<Env> => ({ DB: await fakeD1(), FIREBASE_PROJECT_ID: PROJECT, AI_MODE: 'live', ENVIRONMENT: 'prod' });
@@ -60,6 +60,15 @@ describe('access to /sync (AC-1)', () => {
     expect(res.status).toBe(413);
     expect(await stored(e)).toBe(0);
   });
+});
+
+it('a server told about two Firebase projects takes sign-ins of both, and of nothing else', async () => {
+  const e = { ...await prod(), FIREBASE_PROJECT_ID: 'new,old' };
+  const status = async (...projects: string[]) => (await push(e, await token('u1', 'google.com', { 'google.com': ['1'] }, ...projects), [])).status;
+  expect(await status('new')).toBe(200);
+  expect(await status('old')).toBe(200);
+  expect(await status('other')).toBe(401);
+  expect(await status('new', 'old')).toBe(401); // issued by one, meant for the other
 });
 
 it('AI-10: the assistant answers people who have not signed in', async () => {
