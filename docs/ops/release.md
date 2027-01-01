@@ -11,7 +11,7 @@ The rule for the numbers and for what comes before a release is the factory's: [
 - Charts show progress for each exercise.
 ```
 
-The notes are for the people who use the app. Sergey approves it; its merge is the release, and nothing has to be started by hand.
+The notes are for the people who use the app. The developer approves it; its merge is the release, and nothing has to be started by hand.
 
 ```mermaid
 flowchart LR
