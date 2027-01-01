@@ -20,5 +20,6 @@ Set `PW_CHROMIUM` to use a preinstalled Chromium. The script builds the web app 
 
 The player's rules and how it differs from Maestro are in [the factory's document](https://github.com/pogodin/dim-forge/blob/main/factory/testing.md). Here:
 
+- The same script records [demo videos](../demos/README.md): `npm run demo`.
 - `npm test` checks that every flow uses only steps the player knows.
 - A flow that only a phone can prove is listed with its reason in `scripts/flows/device-only.json`. It still runs on the emulator.

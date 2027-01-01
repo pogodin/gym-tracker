@@ -14,7 +14,7 @@ Phones keep working without the server: every phone holds its own data. So there
 
 **After `restore-point` and `restore-copy` the phones fill the gap.** Both actions set `restored_at` in the table `server_state`. A phone that sees a new value sends everything it holds once more, so what was saved after that moment returns to the server as soon as each phone syncs. Really lost is only what no signed-in phone holds any more. What was deleted for good after that moment comes back.
 
-A copy made before a later migration lacks its tables: after `restore-copy` run the `worker` workflow, which applies the missing migrations.
+A copy made before a later migration lacks its tables: after `restore-copy` apply the missing migrations: for dev run the `worker` workflow, for prod run `release`, which deploys the released version again.
 
 ## Copies
 

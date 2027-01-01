@@ -65,7 +65,7 @@ sequenceDiagram
 ```
 
 - **Nothing is marked by hand.** An entry in `catalog.ts` names the request number (`issue`), and equal requests share it. So a block built by hand for a request also goes into `GENERATED_CATALOG`, or nobody is told.
-- **Order of a release:** the Worker first, then the app. `worker.yml` deploys dev when `src/ui/blocks/` changes on `main`; prod is deployed by hand before the Google Play build. An app that is ahead of its Worker gets nothing until the Worker has the block.
+- **Order of a release:** the Worker first, then the app. `worker.yml` deploys dev when `src/ui/blocks/` changes on `main`; `release.yml` deploys prod and then builds the app for Google Play, both from the released tag. An app that is ahead of its Worker gets nothing until the Worker has the block.
 - **An app that is behind** and asks for a block it does not have yet is told to update; nothing is saved.
 - **Nothing gets lost or doubled.** A phone that dies on the way leaves the claim to expire. If only the confirmation is lost, the layout version that carries the request id shows that the change is already there.
 - The app does not ask at all while its catalog has no generated block, during a workout, or before the first sync of a signed-in phone has brought the user's own layout.

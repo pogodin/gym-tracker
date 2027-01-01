@@ -1,14 +1,19 @@
 name: worker
-# Deploys the gym-api Worker + D1 (docs/architecture §8). Dev on every push to main that touches it;
-# prod only by hand. Needs secret CLOUDFLARE_API_TOKEN (Workers Scripts: Edit, D1: Edit);
+# Deploys the gym-api Worker + D1 (docs/architecture §8). Dev on every push to main that touches it, or by hand;
+# prod only when release.yml calls it with a released tag. Needs secret CLOUDFLARE_API_TOKEN (Workers Scripts: Edit, D1: Edit);
 # ANTHROPIC_API_KEY is copied into the Worker's secrets when present.
 on:
   push:
     branches: [main]
     paths: ['worker/**', 'src/ui/layout/**', 'src/ui/blocks/**', '.github/workflows/worker.yml']
   workflow_dispatch:
+  workflow_call:
     inputs:
-      environment: { description: 'dev or prod', default: dev, required: true }
+      environment: { type: string, required: true }
+      ref: { type: string, required: true }
+    secrets:
+      CLOUDFLARE_API_TOKEN: { required: false }
+      ANTHROPIC_API_KEY: { required: false }
 
 concurrency: { group: worker-deploy, cancel-in-progress: false }
 
@@ -19,14 +24,16 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: 339083714f495cd22be859989f67bc22
-      TARGET: ${{ github.event.inputs.environment || 'dev' }}
+      TARGET: ${{ inputs.environment || 'dev' }}
     steps:
       - uses: actions/checkout@v7
+        with: { ref: '${{ inputs.ref }}' }   # empty for dev: the commit that started the run
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Check token
         run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] && [ "$TARGET" = prod ]; then echo "::error::CLOUDFLARE_API_TOKEN is not set: a release must not skip its server"; exit 1; fi
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::CLOUDFLARE_API_TOKEN is not set; skipping deploy"; echo "SKIP=1" >> "$GITHUB_ENV"; fi
       - name: Worker tests
         if: env.SKIP != '1'

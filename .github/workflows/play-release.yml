@@ -1,8 +1,13 @@
 name: play-release
-# The signed bundle for Google Play, started by hand on main. What it needs first: docs/ops/play-release.md
+# The signed bundle for Google Play, called by release.yml with a released tag. What it needs first: docs/ops/play-release.md
 # A pull request that touches this build proves it with a throwaway key and without any secret.
 on:
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref: { type: string, required: true }
+    secrets:
+      ANDROID_UPLOAD_KEYSTORE: { required: false }
+      ANDROID_UPLOAD_PASSWORD: { required: false }
   pull_request:
     paths: ['android/**', '.env.play', 'scripts/play-release/**', '.github/workflows/play-release.yml']
 
@@ -28,12 +33,13 @@ jobs:
           ./scripts/play-release/build.sh
 
   bundle:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: { name: factory, deployment: false }   # its keys open only for runs from main
     steps:
       - uses: actions/checkout@v7
+        with: { ref: '${{ inputs.ref }}' }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }   # no caches here: nothing another run stored gets near the key
       - uses: actions/setup-java@v6

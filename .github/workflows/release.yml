@@ -1,0 +1,101 @@
+name: release
+# A merged pull request that adds a version to CHANGELOG.md is a release: tag, server for real users, signed bundle for
+# Google Play, GitHub release. All of it is built from the tag. How: docs/ops/release.md
+on:
+  pull_request:
+    paths: [CHANGELOG.md, .github/workflows/release.yml]
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+  workflow_dispatch:   # finishes a release that stopped halfway; it never makes a new version
+
+permissions:
+  contents: read
+
+concurrency: { group: 'release-${{ github.ref }}', cancel-in-progress: false }
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read, issues: read }
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: The version follows the rule, and nothing else is in the pull request
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scripts/factory.sh
+          node node_modules/.cache/dim-forge/factory/release/release.mjs "$BASE" | tee result.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -q '^Release ' result.txt || exit 0
+          if grep -q '(patch,' result.txt; then exit 0; fi   # repairs may go out while other things are still broken
+          OPEN=$(for s in 1 2; do gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=severity:$s&per_page=100" --jq '.[] | "#\(.number) \(.title)"'; done)
+          [ -z "$OPEN" ] || { echo "::error::Serious problems are open. Repair them first: ${OPEN//$'\n'/; }"; exit 1; }
+
+  tag:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }   # the tag
+    outputs: { tag: '${{ steps.tag.outputs.tag }}' }
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: tag
+        name: Tag the commit that added the version
+        run: |
+          set -euo pipefail
+          VERSION=$(scripts/play-release/version.sh)
+          if [ "$VERSION" = 0.0.0 ]; then echo "CHANGELOG.md has no version yet"; exit 0; fi
+          TAG="v$VERSION"
+          if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            # Not the newest main: something else may have landed in the meantime.
+            COMMIT=$(git log --first-parent -m --format=%H -S"## $VERSION (" -- CHANGELOG.md | tail -1)
+            [ -n "$COMMIT" ] || { echo "::error::No commit on main added $VERSION"; exit 1; }
+            git tag "$TAG" "$COMMIT"
+            git push origin "refs/tags/$TAG"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "**$TAG** is \`$(git rev-parse --short "$TAG^{commit}")\`" >> "$GITHUB_STEP_SUMMARY"
+
+  server:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    uses: ./.github/workflows/worker.yml
+    with: { environment: prod, ref: '${{ needs.tag.outputs.tag }}' }
+    secrets:   # kept in the environment `factory`, so empty here; a called job gets them only when they are named
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+  app:
+    needs: [tag, server]   # the server must know a new block before the app that has it asks (AI-6)
+    uses: ./.github/workflows/play-release.yml
+    with: { ref: '${{ needs.tag.outputs.tag }}' }
+    secrets:
+      ANDROID_UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
+      ANDROID_UPLOAD_PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+
+  publish:
+    needs: [tag, app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }   # the GitHub release
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ needs.tag.outputs.tag }}' }
+      - name: Publish the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          scripts/play-release/version.sh notes > notes.md
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --latest --title "Gym Tracker ${TAG#v}" --notes-file notes.md
+          { echo "The signed bundle is the artifact \`gym-tracker-aab\` of this run. Uploading it to Google Play is done by hand."; cat notes.md; } >> "$GITHUB_STEP_SUMMARY"
