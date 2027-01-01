@@ -1,5 +1,5 @@
 // WR-20: a workout with no activity for 20 minutes is finished automatically.
-export const AUTO_FINISH_AFTER_MS = 20 * 60 * 1000;
+export const AUTO_FINISH_AFTER_MS = 45 * 60 * 1000;
 
 export function shouldAutoFinish(lastActivityAt: number, now: number): boolean {
   return now - lastActivityAt >= AUTO_FINISH_AFTER_MS;
