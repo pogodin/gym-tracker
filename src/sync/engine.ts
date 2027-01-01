@@ -250,7 +250,7 @@ async function applyChange(ctx: DataContext, tx: DataContext['db'], c: Change, d
     await tx.run(`DELETE FROM ${c.entity} WHERE ${key} = ?`, [c.id]);
     return;
   }
-  if (HAS_UPDATED_AT.has(c.entity) && local && String(local.updated_at) > c.updatedAt) return; // local is newer
+  if (HAS_UPDATED_AT.has(c.entity) && local && String(local.updated_at) < c.updatedAt) return; // remote is older
   if (!c.row) return;
   const columns = (await tx.all<{ name: string }>(`PRAGMA table_info(${c.entity})`)).map((r) => r.name);
   const row: Record<string, unknown> = { ...c.row };
