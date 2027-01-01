@@ -3,7 +3,10 @@
 # Usage: scripts/release-check/run.sh <apk> [output folder]
 set -uo pipefail
 APK=${1:?usage: run.sh <apk> [output folder]}; OUT=${2:-release-check}
-FLOWS="$(cd "$(dirname "$0")/../.." && pwd)/spec/scenarios/release"
+# The flows name the app as the store knows it; the build under test is the development app.
+FLOWS=$(mktemp -d)
+cp "$(dirname "$0")"/../../spec/scenarios/release/*.yaml "$FLOWS/"
+sed -i 's/^appId: ai\.pogodin\.gymtracker$/&.dev/' "$FLOWS"/*.yaml
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 mkdir -p "$OUT"
 
@@ -14,9 +17,9 @@ adb shell am force-stop com.google.android.apps.nexuslauncher || true
 sleep 15
 # The first launch after a cold boot is slow enough to lose the first tap of the first flow. Take that launch
 # here, outside any flow; every flow starts the app again from an empty state.
-adb shell am start -W -n ai.pogodin.gymtracker/.MainActivity
+adb shell am start -W -n ai.pogodin.gymtracker.dev/ai.pogodin.gymtracker.MainActivity
 sleep 20
-adb shell am force-stop ai.pogodin.gymtracker
+adb shell am force-stop ai.pogodin.gymtracker.dev
 
 flow() { # flow <name> <attempt>
   maestro test -e EMAIL="$EMAIL" -e PASSWORD="$PASSWORD" --debug-output "$OUT/$1-$2" --flatten-debug-output "$FLOWS/$1.yaml"

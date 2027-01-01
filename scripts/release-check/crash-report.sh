@@ -3,7 +3,7 @@
 # Firebase has no way to ask what arrived, so this reads what the SDK says in the phone's log.
 # Usage: scripts/release-check/crash-report.sh   (the app is installed, an emulator is running)
 set -uo pipefail
-APP=ai.pogodin.gymtracker
+APP=ai.pogodin.gymtracker.dev
 SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
 cd "$(dirname "$0")"
 
@@ -27,7 +27,7 @@ accepted() {
   done
   failed "the Crashlytics server did not accept a report"
 }
-start() { adb shell am start -W -n "$APP/.MainActivity" >/dev/null; sleep 15; }
+start() { adb shell am start -W -n "$APP/ai.pogodin.gymtracker.MainActivity" >/dev/null; sleep 15; }
 
 adb shell setprop log.tag.FirebaseCrashlytics DEBUG
 adb shell setprop log.tag.TRuntime.CctTransportBackend DEBUG

@@ -23,6 +23,8 @@ curl -fsS --retry 30 --retry-delay 1 --retry-all-errors "http://localhost:$PORT/
 rm -rf "$FLOWS"; mkdir -p "$FLOWS"
 cp spec/scenarios/flows/*.yaml .github/e2e-diag/_ready.yaml "$FLOWS/"
 sed -i '1i androidWebViewHierarchy: devtools' "$FLOWS"/*.yaml
+# The flows name the app as the store knows it; the build under test is the development app.
+sed -i 's/^appId: ai\.pogodin\.gymtracker$/&.dev/' "$FLOWS"/*.yaml
 sed -i -E 's/^- launchApp: \{ clearState: true \}$/&\n- runFlow: _ready.yaml/' "$FLOWS"/*.yaml
 
 adb reverse "tcp:$PORT" "tcp:$PORT"   # localhost on the phone is this machine
@@ -32,9 +34,9 @@ adb shell am force-stop com.google.android.apps.nexuslauncher || true
 sleep 20
 # The first launch after a cold boot is slow enough to lose the first tap of the first flow. Take that launch
 # here, outside any flow; every flow starts the app again from an empty state.
-adb shell am start -W -n ai.pogodin.gymtracker/.MainActivity
+adb shell am start -W -n ai.pogodin.gymtracker.dev/ai.pogodin.gymtracker.MainActivity
 sleep 20
-adb shell am force-stop ai.pogodin.gymtracker
+adb shell am force-stop ai.pogodin.gymtracker.dev
 
 failed() { # names of the failed flows in a JUnit report
   python3 -c "import sys, xml.etree.ElementTree as E; print(' '.join(t.get('name') for t in E.parse(sys.argv[1]).iter('testcase') if t.find('failure') is not None or t.find('error') is not None))" "$1"

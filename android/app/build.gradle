@@ -35,7 +35,11 @@ android {
         }
     }
     buildTypes {
+        // The development app: its own package, name and icon (src/debug/res), so it stands on a phone beside the one
+        // from Google Play and never touches its data.
         debug {
+            applicationIdSuffix ".dev"
+            versionNameSuffix "-dev"
             signingConfig = signingConfigs.debug
         }
         release {
