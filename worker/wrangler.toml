@@ -5,8 +5,9 @@ compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
 [env.dev]
+# Two Firebase projects while the development app moves to its own one; gym-tracker-testing goes when that app is out.
 name = "gym-api-dev"
-vars = { ENVIRONMENT = "dev", AUTH_MODE = "test", AI_MODE = "live", FIREBASE_PROJECT_ID = "gym-tracker-testing", CONTACT_EMAIL = "sergii.pogodin@gmail.com" }
+vars = { ENVIRONMENT = "dev", AUTH_MODE = "test", AI_MODE = "live", FIREBASE_PROJECT_ID = "gym-tracker-dev-96014,gym-tracker-testing", CONTACT_EMAIL = "sergii.pogodin@gmail.com" }
 d1_databases = [{ binding = "DB", database_name = "gym-tracker-dev", database_id = "REPLACED_BY_CI", migrations_dir = "migrations" }]
 
 [env.prod]
