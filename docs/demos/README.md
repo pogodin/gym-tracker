@@ -1,7 +1,7 @@
 <!-- spec: covers=docs/demos/*.yaml -->
 # Demo videos
 
-Before a release the developer sees the new part as a video. A demo here is a scenario file with captions; the factory's [recorder](https://github.com/pogodin/dim-forge/blob/main/factory/testing.md#demo-videos) plays it slowly in a phone-sized browser and shows every tap.
+Before a release the owner sees the new part as a video. A demo here is a scenario file with captions; the factory's [recorder](https://github.com/pogodin/dim-forge/blob/main/factory/testing.md#demo-videos) plays it slowly in a phone-sized browser and shows every tap.
 
 ```bash
 RECORD=first-workouts OUT=demo.mp4 npm run demo
